@@ -23,7 +23,7 @@ class job_verifica_comissao implements ShouldQueue
     {
         $comissao = $this->comissao();
         $email = "claudemir@plannersolucoes.com.br;claudemirconzatti@gmail.com";
-        $nome = "Grupo D. Schmitt";
+        $nome = "Werk";
         $mail = explode(';',$email);
         // $nome = explode(';',$nome);
         foreach($mail as $key => $email)

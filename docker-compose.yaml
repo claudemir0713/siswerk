@@ -19,7 +19,7 @@ services:
     environment:
       # Coolify injeta a URL publica aqui e cria o certificado.
       - SERVICE_FQDN_APP_80
-      - APP_NAME=${APP_NAME:-Grupo D. Schmitt}
+      - APP_NAME=${APP_NAME:-Werk}
       - APP_ENV=production
       - APP_DEBUG=false
       - APP_KEY=${APP_KEY:?defina a APP_KEY (pode ser nova; nada e cifrado com ela)}
@@ -58,7 +58,7 @@ services:
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
       - MAIL_ENCRYPTION=tls
       - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-nao-responda@dschmitt.com.br}
-      - MAIL_FROM_NAME=${APP_NAME:-Grupo D. Schmitt}
+      - MAIL_FROM_NAME=${APP_NAME:-Werk}
 
       # Bot de compras no Telegram (DEPLOY.md, secao 10). Tudo opcional: sem o
       # token o bot fica desligado; sem a chave da IA ele nao le pedidos.

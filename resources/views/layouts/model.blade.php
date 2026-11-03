@@ -44,7 +44,7 @@
         <button type="button" class="schmitt-nav-toggle toggle-nav" aria-label="Recolher ou expandir menu"><i class="fas fa-bars"></i></button>
         <a href="{{ route('home') }}" class="schmitt-brand">
             <span class="schmitt-brand-mark">S</span>
-            <span class="schmitt-brand-copy"><strong>Grupo D. Schmitt</strong><small>SISTEMA DE GESTÃO</small></span>
+            <span class="schmitt-brand-copy"><strong>Werk</strong><small>SISTEMA DE GESTÃO</small></span>
         </a>
         <div class="schmitt-topbar-spacer"></div>
         @include('layouts.partials.company-switcher')

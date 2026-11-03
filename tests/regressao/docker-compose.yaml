@@ -18,7 +18,7 @@ services:
     ports:
       - "127.0.0.1:${PORTA_APP:-8088}:80"
     environment:
-      - APP_NAME=Grupo D. Schmitt
+      - APP_NAME=Werk
       - APP_ENV=production
       - APP_DEBUG=false
       # Chave so de teste. Nada cifrado com ela sai deste ambiente.
@@ -45,7 +45,7 @@ services:
       - SESSION_SECURE_COOKIE=false
       - MAIL_MAILER=log
       - MAIL_FROM_ADDRESS=nao-responda@dschmitt.com.br
-      - MAIL_FROM_NAME=Grupo D. Schmitt
+      - MAIL_FROM_NAME=Werk
       # Bot desligado: sem token, sem chave de IA. A rede nunca chama servico externo.
       - TELEGRAM_BOT_TOKEN=
       - TELEGRAM_WEBHOOK_SECRET=segredo-de-teste

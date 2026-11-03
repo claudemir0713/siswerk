@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Grupo D. Schmitt') }} | Acesso</title>
+    <title>{{ config('app.name', 'Werk') }} | Acesso</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,21 +13,21 @@
 <body>
 <div class="login-page">
     <aside class="login-visual">
-        <div class="login-brand"><span class="login-brand-mark">S</span><span>Grupo D. Schmitt<small>SISTEMA DE GESTÃO</small></span></div>
+        <div class="login-brand"><span class="login-brand-mark">S</span><span>Werk<small>SISTEMA DE GESTÃO</small></span></div>
         <div class="login-copy">
             <span class="login-eyebrow">Ambiente corporativo</span>
             <h1>Gestão integrada para decisões mais seguras.</h1>
             <p>Acesse informações financeiras, administrativas e operacionais das empresas do grupo em um único ambiente.</p>
             <div class="login-features"><span>✓ Acesso protegido</span><span>✓ Empresas integradas</span><span>✓ Dados centralizados</span></div>
         </div>
-        <div class="login-footer"><span>© {{ date('Y') }} Grupo D. Schmitt</span><span>Ambiente seguro e monitorado</span></div>
+        <div class="login-footer"><span>© {{ date('Y') }} Werk</span><span>Ambiente seguro e monitorado</span></div>
     </aside>
     <main class="login-panel">
         <div class="login-status"><i></i> Ambiente operacional</div>
         <form id="formLogin" class="login-card" method="POST" action="{{ route('login') }}" novalidate>
             @csrf
             <input type="hidden" name="appurl" id="appurl" value="{{ url('/') }}">
-            <div class="login-brand login-brand-mobile"><span class="login-brand-mark">S</span><span>Grupo D. Schmitt<small>SISTEMA DE GESTÃO</small></span></div>
+            <div class="login-brand login-brand-mobile"><span class="login-brand-mark">S</span><span>Werk<small>SISTEMA DE GESTÃO</small></span></div>
             <h2>Bem-vindo</h2>
             <p class="login-subtitle">Informe suas credenciais e selecione a empresa para acessar o sistema.</p>
             <div class="login-field">
