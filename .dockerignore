@@ -1,0 +1,25 @@
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.editorconfig
+.styleci.yml
+
+# NUNCA copiar o .env para dentro da imagem.
+# A configuracao vem das variaveis de ambiente do Coolify.
+.env
+.env.*
+!.env.example
+
+node_modules
+vendor
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+public/storage
+package-lock.json
+tests
+phpunit.xml
+DEPLOY.md

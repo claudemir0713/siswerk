@@ -1,0 +1,6 @@
+/* SweetAlert sempre acima de modais, backdrops, menus e overlays do projeto.
+ * Maior z-index em uso hoje: 100000 (style.css). A classe e aplicada ao container
+ * do Swal por js/schmitt-swal.js; nenhum outro componente e alterado. */
+.swal2-container.schmitt-swal-container {
+    z-index: 200000 !important;
+}

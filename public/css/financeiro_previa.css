@@ -1,0 +1,231 @@
+/* Escopo .fvx: reproduz as previas aprovadas (Visao Financeira e Fluxo de Caixa Previsto) sem afetar o restante do sistema. */
+.fvx{--yellow:#fce966;--cream:#f7f6f1;--cream2:#fffbe1;--brown:#b96e57;--blue:#3a6ea5;--red:#eb5757;--green:#2f7f7b;--violet:#6a4c93;--amber:#e39a2e;--slate:#1f2937;--line:#eadfb5}
+.fvx,.fvx *{box-sizing:border-box}
+.fvx{margin:0;background:var(--cream);color:#243047;font-family:Inter,Segoe UI,Arial,sans-serif}
+.fvx .top{position:sticky;top:0;z-index:30;height:68px;background:rgba(255,255,255,.96);border-bottom:1px solid #eadca4;display:flex;align-items:center;padding:0 24px;gap:18px}
+.fvx .brand{display:flex;align-items:center;gap:11px;min-width:250px}
+.fvx .logo{width:44px;height:44px;border-radius:12px;background:var(--yellow);display:grid;place-items:center;font-weight:900}
+.fvx .brand b{display:block}
+.fvx .brand small{color:#738096}
+.fvx .tabs{display:flex;gap:6px;flex:1}
+.fvx .tab{border:0;background:transparent;padding:11px 15px;border-radius:12px;font-weight:700;color:#667085;cursor:pointer}
+.fvx .tab.active,.fvx .tab:hover{background:var(--yellow);color:#1f2937}
+.fvx .btn{border:0;border-radius:11px;background:#263246;color:white;padding:11px 16px;font-weight:700;cursor:pointer}
+.fvx .wrap{max-width:1680px;margin:auto;padding:20px}
+.fvx .filterbox{background:var(--cream2);border:1px solid #ead98a;border-radius:18px;padding:15px;box-shadow:0 2px 8px #0000000a}
+.fvx .filterhead{font-weight:800;display:flex;justify-content:space-between;margin-bottom:12px}
+.fvx .filtergrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fvx .selectbox{background:white;border:1px solid #ead98a;border-radius:12px;padding:8px 12px}
+.fvx .selectbox label{display:block;font-size:10px;text-transform:uppercase;font-weight:800;color:#9099a8;margin-bottom:4px}
+.fvx .selectbox select{width:100%;border:0;background:white;font-weight:700;color:#243047;outline:0}
+.fvx .cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:18px 0}
+.fvx .card{background:white;border-radius:16px;padding:16px;border-left:4px solid var(--blue);box-shadow:0 2px 10px #0000000c;min-height:92px}
+.fvx .card.red{border-color:var(--red)}
+.fvx .card.green{border-color:#28a879}
+.fvx .card.yellow{border-color:var(--amber)}
+.fvx .card.violet{border-color:var(--violet)}
+.fvx .card.cyan{border-color:#18a9b5}
+.fvx .card .k{font-size:10px;text-transform:uppercase;font-weight:800;color:#8b96a8}
+.fvx .card .v{font-size:20px;font-weight:900;margin-top:7px;color:#202b3d}
+.fvx .card .s{font-size:11px;color:#7a8598;margin-top:4px}
+.fvx .grid2{display:grid;grid-template-columns:3fr 2fr;gap:18px;margin-bottom:18px}
+.fvx .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.fvx .panel{background:white;border:1px solid #eee3bf;border-radius:17px;box-shadow:0 2px 10px #0000000b;overflow:hidden}
+.fvx .ph{height:52px;border-bottom:1px solid #eee3bf;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-weight:800}
+.fvx .detail{border:0;background:transparent;color:#667085;cursor:pointer;font-weight:700}
+.fvx .pc{padding:16px;min-height:286px}
+.fvx .bars{height:250px;display:flex;flex-direction:column;justify-content:space-around}
+.fvx .barrow{display:grid;grid-template-columns:150px 1fr 74px;gap:10px;align-items:center;font-size:12px}
+.fvx .track{height:18px;background:#eef1f5;border-radius:9px;overflow:hidden}
+.fvx .fill{height:100%;border-radius:9px;background:var(--blue)}
+.fvx .fill.red{background:var(--red)}
+.fvx table{border-collapse:collapse;width:100%;font-size:12px}
+.fvx th{background:var(--brown);color:white;text-align:left;padding:11px}
+.fvx td{padding:10px;border-bottom:1px solid #eee}
+.fvx td.num{text-align:right;font-weight:800}
+.fvx .pos{color:#177a59}
+.fvx .neg{color:#d43d3d}
+.fvx .blue{color:#245f9d}
+.fvx .drawerback{position:fixed;inset:0;background:#10182870;display:none;justify-content:flex-end;z-index:100}
+.fvx .drawerback.open{display:flex}
+.fvx .drawer{width:min(1050px,95vw);height:100%;background:var(--cream);overflow:auto}
+.fvx .dh{position:sticky;top:0;background:white;border-bottom:1px solid #ddd;padding:20px;z-index:3}
+.fvx .dhrow{display:flex;align-items:center}
+.fvx .close{margin-left:auto;border:0;background:#f0f2f5;border-radius:10px;width:38px;height:38px;cursor:pointer;font-size:20px}
+.fvx .search{width:100%;padding:12px;border:1px solid #d4d9e1;border-radius:11px;margin-top:14px}
+.fvx .dp{padding:20px}
+.fvx .tag{font-size:11px;padding:5px 9px;border-radius:20px;background:#fff2b1;color:#896c00}
+.fvx .hidden{display:none!important}
+.fvx .chart{width:100%;height:250px}
+.fvx .legend{display:flex;gap:16px;font-size:11px;margin-bottom:10px}
+.fvx .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+@media(max-width:1100px){.fvx .cards{grid-template-columns:repeat(3,1fr)}
+.fvx .filtergrid{grid-template-columns:repeat(2,1fr)}
+.fvx .grid2,.fvx .grid3{grid-template-columns:1fr}
+.fvx .tabs{overflow:auto}
+}
+@media(max-width:650px){.fvx .cards{grid-template-columns:1fr}
+.fvx .filtergrid{grid-template-columns:1fr}
+.fvx .brand{min-width:auto}
+.fvx .brand div:last-child{display:none}
+.fvx .wrap{padding:10px}
+.fvx .top{padding:0 10px}
+.fvx .barrow{grid-template-columns:110px 1fr 55px}
+}
+.fvx .switch{display:flex;align-items:center;justify-content:space-between}
+.fvx .toggle{width:45px;height:24px;border-radius:20px;background:#23aa75;border:0;position:relative;cursor:pointer}
+.fvx .toggle:after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;right:3px;transition:.2s}
+.fvx .toggle.off{background:#cbd1da}
+.fvx .toggle.off:after{right:24px}
+.fvx .flowtable{min-width:1450px}
+.fvx .flowtable th:first-child,.fvx .flowtable td:first-child{position:sticky;left:0;z-index:2;min-width:290px;background:inherit}
+.fvx .flowtable th{background:#f1f3f6;color:#253047;text-align:right}
+.fvx .flowtable th:first-child{text-align:left}
+.fvx .groupin td{background:#eaf3ff;color:#245f9d;font-weight:900}
+.fvx .groupout td{background:#fff0f0;color:#c43c3c;font-weight:900}
+.fvx .month td{background:#fff4b8;font-weight:900}
+.fvx .acc td{background:#dcedc8;font-weight:900}
+.fvx .click{cursor:pointer}
+.fvx .scroll{overflow-x:auto}
+.fvx .accounts .acct{display:flex;align-items:center;padding:13px;border-bottom:1px solid #eee;cursor:pointer}
+.fvx .acct:hover{background:#fff9dc}
+.fvx .bank{width:38px;height:38px;border-radius:10px;background:#f1eafb;color:#6a4c93;display:grid;place-items:center;margin-right:10px}
+.fvx .av{margin-left:auto;font-weight:900;color:#6a4c93}
+.fvx .svgchart{width:100%;height:250px}
+.fvx .expand{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer}
+
+/* ===== Integracao com o layout do sistema (nao altera o visual aprovado) ===== */
+/* A pagina aprovada ocupa toda a area de conteudo (fundo creme), anulando o padding do wrapper do sistema. */
+.fvx{margin:-35px -36px;min-height:calc(100vh - var(--st-top, 90px));font-size:16px;line-height:normal;font-weight:400;text-align:left}
+@media(max-width:991px){.fvx{margin:-24px -18px}}
+/* A barra da previa fica no fluxo normal: o topo fixo do sistema ja ocupa o alto da tela. */
+.fvx .top{position:relative;z-index:2}
+.fvx button,.fvx input,.fvx select{font-family:inherit}
+
+/* Resets contra o Bootstrap 4 do sistema (mesmos nomes de classe da previa). */
+.fvx .card{display:block;position:static;min-width:0;border-top:0;border-right:0;border-bottom:0;word-wrap:normal}
+.fvx .btn{display:inline-block;font-size:13.333px;line-height:normal;text-align:center;white-space:nowrap;vertical-align:baseline;border:0}
+.fvx .close{float:none;font-size:20px;font-weight:400;line-height:normal;color:inherit;text-shadow:none;opacity:1;display:inline-block;padding:0}
+.fvx .tab{display:inline-block;font-size:13.333px;line-height:normal;border:0}
+.fvx .detail{font-size:13.333px;padding:0}
+.fvx table{margin:0;color:inherit;background:transparent}
+.fvx th,.fvx td{vertical-align:middle;line-height:normal}
+.fvx td,.fvx th{border-top:0}
+.fvx h2{font-size:1.5em;font-weight:700;line-height:normal;color:inherit;margin:0}
+.fvx h6{margin:0}
+.fvx small{font-size:80%;font-weight:inherit}
+.fvx label{margin:0;max-width:none}
+.fvx b{font-weight:bolder}
+
+/* Selects: texto e seta centralizados na vertical dentro da caixa. */
+.fvx .selectbox select{display:block;height:26px;padding:0;margin:0;line-height:26px;cursor:pointer;box-shadow:none;border-radius:0;font-size:13.333px}
+.fvx .selectbox label{line-height:normal;font-size:10px}
+.fvx .selectbox.switch b{display:block;font-size:13.333px;line-height:26px}
+.fvx .search{height:auto;font-size:13.333px;line-height:normal;box-shadow:none}
+
+/* Textos longos nao quebram o desenho das barras e do cartao. */
+.fvx .barrow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.fvx .barrow>span{text-align:right}
+.fvx .card .v{overflow-wrap:anywhere}
+.fvx .fv-click{cursor:pointer}
+.fvx .barrow.fv-click:hover b{text-decoration:underline}
+.fvx .bars{min-height:250px}
+
+/* Painel lateral acima da barra e do menu do sistema (Swal fica acima dele: z-index 200000). */
+.fvx .drawerback{z-index:1300}
+.fvx .drawer{box-shadow:-8px 0 30px #0003}
+.fvx .dh h2{margin:0}
+.fvx #dt{font-size:12px}
+.fvx #dt td:nth-child(5),.fvx #dt th:nth-child(5){white-space:nowrap}
+.fvx #dt td.num,.fvx .fv-par td.num{white-space:nowrap}
+.fvx .fv-sub{margin:4px 0 8px;font-weight:800;font-size:13px}
+.fvx .fv-sub small{font-weight:400;color:#7b8798}
+.fvx .fv-par{margin-bottom:18px}
+.fvx .fv-par tbody tr:hover,.fvx #dt tbody tr:hover{background:#fff9dc}
+.fvx #dt tfoot td{background:#fff4b8;font-weight:900;border-bottom:0}
+.fvx .fv-nota{margin-top:10px;font-size:11px;color:#7a8598}
+
+/* Estados */
+.fvx .fv-vazio{padding:18px;text-align:center;color:#7a8598;font-size:12px}
+.fvx .fv-aviso{margin-top:12px;padding:10px 14px;border-radius:12px;background:#fdecec;color:#b02a2a;font-size:12px;font-weight:700}
+.fvx.fv-carregando .wrap{opacity:.55;transition:opacity .15s}
+.fvx.fv-carregando{cursor:progress}
+.fvx .accounts #fv-contas{max-height:330px;overflow:auto}
+.fvx .acct.sel{background:#fff9dc}
+.fvx .toggle:focus{outline:0}
+.fvx .toggle{padding:0}
+.fvx .flowtable td,.fvx .flowtable th{white-space:nowrap}
+/* Colisoes com o custom.css do sistema (.switch, .scroll e th globais). */
+.fvx .switch{position:static;width:auto;height:auto;display:flex}
+.fvx .scroll{height:auto;overflow-y:visible;overflow-x:auto}
+.fvx th{cursor:default;user-select:auto}
+.fvx .selectbox select{background-color:#fff;border:0;outline:0}
+/* Ajustes finos: botao-aba com a fonte da previa, colunas numericas e nomes longos nos cartoes. */
+.fvx .tab{font-size:16px}
+.fvx button.tab{font-size:13.333px}
+.fvx .card .v{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fvx .fv-par th:nth-child(n+2){text-align:right}
+.fvx #dt.fv-dt2 th:nth-last-child(-n+2),.fvx #dt.fv-dtf th:last-child{text-align:right}
+.fvx #dt.fv-dtf td:nth-child(6){white-space:nowrap}
+.fvx .neutro{color:#9aa4b5;font-weight:400}
+.fvx .tab{white-space:nowrap}
+
+/* ===== V5: multi-selecao de bancos, niveis hierarquicos e saldo dos bancos ===== */
+.fvx .bank-balance-row td{background:#f3ecff;font-weight:800;border-top:2px solid #ded0f3}
+.fvx .bank-child td{background:#fbf9ff}
+.fvx .bank-child td:first-child{padding-left:38px!important}
+.fvx .bank-child.hidden{display:none}
+.fvx .bank-balance-row td:first-child{color:#5f3f86}
+.fvx .multi{position:relative}
+.fvx .multiBtn{width:100%;border:0;background:#fff;text-align:left;font-weight:700;color:#243047;cursor:pointer;padding:2px 0}
+.fvx .multiMenu{display:none;position:absolute;z-index:40;top:62px;left:0;right:0;background:#fff;border:1px solid #d9dee7;border-radius:12px;box-shadow:0 14px 35px #0002;padding:10px;max-height:260px;overflow:auto}
+.fvx .multi.open .multiMenu{display:block}
+.fvx .multiMenu label{display:flex!important;align-items:center;gap:8px;padding:8px;border-radius:8px;font-size:12px!important;color:#334155!important;text-transform:none!important;cursor:pointer}
+.fvx .multiMenu label:hover{background:#fff8d5}
+.fvx .typepill{font-size:10px;font-weight:800;border-radius:20px;padding:4px 7px;margin-left:7px}
+.fvx .corrente{background:#e8f2ff;color:#245f9d}
+.fvx .aplicacao{background:#efe7fb;color:#6a4c93}
+.fvx .child td:first-child{padding-left:38px!important}
+.fvx .child td{background:#fafbfc}
+.fvx .child.hidden{display:none}
+.fvx .drill{display:inline-block;width:17px;color:#64748b}
+.fvx .balanceNote{font-size:11px;color:#7a8598;margin-top:3px}
+.fvx .cards.seven{grid-template-columns:repeat(7,1fr)}
+@media(max-width:1350px){.fvx .cards.seven{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:800px){.fvx .cards.seven{grid-template-columns:repeat(2,1fr)}
+}
+.fvx .flowtable .groupin td:first-child,.fvx .flowtable .groupout td:first-child{padding-left:18px!important}
+.fvx .flowtable .inrow td:first-child,.fvx .flowtable .outrow td:first-child{padding-left:42px!important}
+.fvx .flowtable .child td:first-child{padding-left:68px!important}
+.fvx .flowtable .bank-balance-row td:first-child{padding-left:42px!important}
+.fvx .flowtable .bank-child td:first-child{padding-left:68px!important}
+.fvx .level-guide{display:inline-block;width:18px;border-left:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;height:10px;margin-right:7px;vertical-align:4px}
+.fvx .level-parent{display:inline-block;width:18px;margin-right:5px}
+/* Multi-selecao: fonte menor e opcao "Selecionar todas". */
+.fvx .multiBtn{font-size:13.333px;line-height:26px;padding:0;cursor:pointer}
+.fvx .multiMenu{top:100%;margin-top:6px}
+.fvx .multiMenu label{font-size:11.5px!important;font-weight:600;line-height:1.25;margin:0;gap:7px}
+.fvx .multiMenu label input{margin:0;flex:0 0 auto}
+.fvx .multiMenu .typepill{font-size:9px;padding:3px 6px;margin-left:auto;white-space:nowrap}
+.fvx .multiMenu label.multiTodas{position:sticky;top:-10px;background:#fff;border-bottom:1px solid #eee;border-radius:8px 8px 0 0;margin-bottom:4px;font-weight:800;color:#243047!important;z-index:1}
+.fvx .selectbox .multiBtn{font-size:13.333px!important;line-height:26px!important;font-weight:700}
+/* Multi-selecao compacta, com grupos (contas correntes x aplicacoes). */
+.fvx .selectbox .multiBtn{font-size:12px!important;font-weight:700}
+.fvx .multiMenu{padding:6px;max-height:300px}
+.fvx .multiMenu label{font-size:10.5px!important;font-weight:600;padding:5px 6px;gap:6px}
+.fvx .multiMenu .typepill{font-size:8px;padding:2px 5px}
+.fvx .multiMenu label.multiTodas{top:-6px;font-size:10.5px!important}
+.fvx .multiGrupo{margin:6px 0 2px;padding:0;background:#f4f1fb;border-radius:6px;position:sticky;top:22px;z-index:1}
+.fvx .multiGrupo label{font-size:9.5px!important;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#5f3f86!important;padding:5px 6px}
+.fvx .multiGrupo small{font-weight:600;opacity:.8;text-transform:none;letter-spacing:0}
+.fvx .multiMenu input[type=checkbox]{width:12px;height:12px}
+.fvx .multiMenu .multiGrupo label{text-transform:uppercase!important;color:#5f3f86!important;font-size:9.5px!important;font-weight:800}
+.fvx .multiMenu .multiGrupo small{text-transform:none}
+/* Recuo por nivel no mapa mensal (1 = ENTRADAS/SAIDAS, 2 = grupos financeiros, 3 = contas e bancos). */
+.fvx table.flowtable tbody tr.group-toggle>td:first-child{padding-left:16px!important}
+.fvx table.flowtable tbody tr.inrow>td:first-child,.fvx table.flowtable tbody tr.outrow>td:first-child,.fvx table.flowtable tbody tr.bank-balance-row>td:first-child{padding-left:40px!important}
+.fvx table.flowtable tbody tr.child>td:first-child,.fvx table.flowtable tbody tr.bank-child>td:first-child{padding-left:72px!important}
+.fvx table.flowtable tbody tr.child>td:first-child,.fvx table.flowtable tbody tr.bank-child>td:first-child{border-left:0}
+.fvx table.flowtable .level-parent{width:0;margin:0}
+.fvx table.flowtable tbody tr.inrow:not(.account-parent)>td:first-child,.fvx table.flowtable tbody tr.outrow:not(.account-parent)>td:first-child{padding-left:57px!important}

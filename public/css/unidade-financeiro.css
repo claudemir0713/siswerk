@@ -1,0 +1,64 @@
+/* Financeiro da unidade (edicao da unidade) - padrao visual do Werk */
+:root{--fu-verde:#0ea5a5;--fu-verde-escuro:#078484;--fu-verde-claro:#e7f8f8;--fu-azul:#17324d;--fu-cinza:#718399;--fu-borda:#dbe4ec}
+#financeiro-unidade{margin-top:15px}
+.fu-texto .fu-badge{display:inline-flex;margin-top:7px}
+.fu-badge--cub{background:#eef2f6;color:#44546a;margin-left:6px}
+.unidade-acoes-werk{margin-top:6px}
+.modal-backdrop.show{opacity:.58;background:#0b1f31}
+.fu-modal .modal-dialog:not(.modal-lg){max-width:620px}
+.fu-card{display:flex;align-items:center;gap:15px;background:#fff;border:1px solid var(--fu-borda);border-radius:14px;padding:17px 18px}
+.fu-card--alerta{border-color:#f0d59c}
+.fu-icone{flex:0 0 48px;height:48px;border-radius:12px;background:var(--fu-verde-claro);color:var(--fu-verde-escuro);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+.fu-texto{flex:1 1 auto;min-width:0}
+.fu-titulo{color:var(--fu-azul);font-weight:700;font-size:17px;margin-bottom:4px}
+.fu-descricao{color:var(--fu-cinza);font-size:13px}
+.fu-acoes{display:flex;align-items:center;gap:12px;margin-left:auto}
+.fu-badge{display:inline-flex;font-size:10px;font-weight:800;border-radius:20px;padding:5px 9px;white-space:nowrap}
+.fu-badge--amarelo{background:#fff3dc;color:#936100}
+.fu-badge--verde{background:#e2f6e8;color:#19743a}
+.fu-badge--cinza{background:#eef2f6;color:#44546a}
+.btn.fu-btn-principal{background:var(--fu-verde);border-color:var(--fu-verde);color:#fff;font-weight:600;border-radius:9px;height:43px;padding:0 19px;white-space:nowrap;box-shadow:0 8px 20px rgba(14,165,165,.18)}
+.btn.fu-btn-principal:hover,.btn.fu-btn-principal:focus{background:var(--fu-verde-escuro);border-color:var(--fu-verde-escuro);color:#fff}
+.btn.fu-btn-principal:disabled{opacity:.7}
+.btn.fu-btn-cancelar{background:#fff;border:1px solid var(--fu-borda);color:var(--fu-azul);font-weight:700;border-radius:9px;height:43px;padding:0 19px}
+.fu-modal .modal-content{border:0;border-radius:18px;box-shadow:0 25px 80px rgba(0,0,0,.3);overflow:hidden}
+.fu-modal .modal-header{border:0;flex-direction:column;align-items:center;padding:26px 28px 6px;text-align:center}
+.fu-modal .modal-title{color:var(--fu-azul);font-weight:700;font-size:20px}
+.fu-modal .modal-body{padding:8px 28px 12px;max-height:68vh;overflow-y:auto}
+.fu-modal .modal-footer{border-top:1px solid var(--fu-borda);padding:14px 24px;justify-content:flex-end}
+.fu-modal-icone{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:10px}
+.fu-modal-icone--verde{background:var(--fu-verde-claro);color:var(--fu-verde-escuro)}
+.fu-modal-texto{color:var(--fu-cinza);text-align:center;font-size:14px;margin-bottom:14px}
+.fu-resumo{border:1px solid var(--fu-borda);border-radius:11px;overflow:hidden;margin-bottom:14px}
+.fu-resumo-linha{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;font-size:13px;border-bottom:1px solid #eef2f6}
+.fu-resumo-linha:last-child{border-bottom:0}
+.fu-resumo-linha span{color:var(--fu-cinza)}
+.fu-resumo-linha b{color:var(--fu-azul);text-align:right}
+.fu-aviso{background:#fff8eb;border:1px solid #f0d59c;border-radius:9px;padding:10px 12px;font-size:11px;color:#805714}
+.fu-cards-resumo{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fu-mini{flex:1 1 90px;border:1px solid var(--fu-borda);border-radius:10px;text-align:center;padding:8px 6px}
+.fu-mini b{display:block;font-size:20px;color:var(--fu-azul)}
+.fu-mini span{font-size:11px;color:var(--fu-cinza);text-transform:uppercase;display:block}
+.fu-mini .fu-badge{display:inline-flex}
+.fu-motivo{border:1px solid var(--fu-borda);border-radius:9px;padding:8px 12px;margin-bottom:8px;font-size:12px;color:var(--fu-azul)}
+.fu-motivo small{display:block;color:var(--fu-cinza);margin-top:2px;word-break:break-word}
+@media (max-width:767px){
+    .fu-card{flex-direction:column;align-items:stretch}
+    .fu-acoes{margin-left:0}
+    .fu-acoes .btn{width:100%}
+    .fu-modal .modal-dialog{margin:.5rem}
+    .fu-modal .modal-body{padding:8px 16px}
+    .fu-modal .modal-footer{flex-direction:column-reverse;align-items:stretch}
+    .fu-modal .modal-footer .btn{width:100%}
+}
+
+.fu-modal-icone--aviso{background:#fff4d1;color:#b78103}
+.fu-opcoes{display:flex;gap:12px}
+.fu-opcao{flex:1 1 0;position:relative;text-align:left;background:#fff;border:2px solid var(--fu-borda);border-radius:12px;padding:16px 14px;cursor:pointer;transition:.15s}
+.fu-opcao:hover{border-color:var(--fu-verde);box-shadow:0 4px 12px rgba(26,163,145,.15)}
+.fu-opcao--recomendada{border-color:var(--fu-verde);background:var(--fu-verde-claro)}
+.fu-opcao b{display:block;color:var(--fu-azul);font-size:15px;margin-bottom:6px}
+.fu-opcao small{display:block;color:var(--fu-cinza);font-size:12px;line-height:1.4}
+.fu-opcao .fu-badge{position:absolute;top:-10px;right:10px;background:var(--fu-verde);color:#fff;border:0;font-size:10px}
+.fu-rodape-obs{font-size:12px;color:var(--fu-cinza);margin-right:auto}
+@media (max-width:767px){.fu-opcoes{flex-direction:column}.fu-rodape-obs{margin:0 0 6px}}

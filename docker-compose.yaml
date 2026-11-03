@@ -1,0 +1,159 @@
+# Deploy do sistema D. Schmitt no Coolify.
+#
+# No Coolify: New Resource > Docker Compose (Based on Git repository),
+# apontando para este repositorio/branch. As variaveis vem do painel
+# "Environment Variables" — nao commite valor nenhum aqui.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # `expose` e nao `ports`: a porta fica so na rede interna, alcancavel pelo
+    # proxy do Coolify, e nao publicada no host. O Coolify le o compose (nao o
+    # Dockerfile) para saber para onde rotear o dominio — sem isto ele avisa
+    # que o servico nao tem porta interna e o Traefik nao gera a rota.
+    expose:
+      - "80"
+    environment:
+      # Coolify injeta a URL publica aqui e cria o certificado.
+      - SERVICE_FQDN_APP_80
+      - APP_NAME=${APP_NAME:-Grupo D. Schmitt}
+      - APP_ENV=production
+      - APP_DEBUG=false
+      - APP_KEY=${APP_KEY:?defina a APP_KEY (pode ser nova; nada e cifrado com ela)}
+      - APP_URL=${SERVICE_FQDN_APP_80}
+
+      - LOG_CHANNEL=stderr
+      - LOG_LEVEL=warning
+
+      - VERSAO_JS=${VERSAO_JS:-1.40}
+      - VERSAO_CS=${VERSAO_CS:-1.07}
+
+      - FILESYSTEM_DRIVER=public
+
+      - DB_CONNECTION=mysql
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+      - DB_DATABASE=${DB_DATABASE:-schmitt_acesso}
+      - DB_USERNAME=${DB_USERNAME:?defina um usuario de aplicacao, nao use root}
+      - DB_PASSWORD=${DB_PASSWORD:?defina a senha do usuario de aplicacao}
+
+      - CACHE_DRIVER=file
+      - QUEUE_CONNECTION=sync
+      - SESSION_DRIVER=file
+      - SESSION_LIFETIME=120
+      # config/session.php ja fixa same_site=lax; so o secure vem de env.
+      - SESSION_SECURE_COOKIE=true
+
+      # `log` de proposito: a conta de e-mail do .env antigo era resquicio de
+      # outro projeto. Como ReservasProjetosController chama Mail::send sem
+      # try/catch, um SMTP quebrado derrubaria a tela; com `log` vira log.
+      # Para voltar a enviar: MAIL_MAILER=smtp + as credenciais.
+      - MAIL_MAILER=${MAIL_MAILER:-log}
+      - MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
+      - MAIL_PORT=${MAIL_PORT:-587}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_ENCRYPTION=tls
+      - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-nao-responda@dschmitt.com.br}
+      - MAIL_FROM_NAME=${APP_NAME:-Grupo D. Schmitt}
+
+      # Bot de compras no Telegram (DEPLOY.md, secao 10). Tudo opcional: sem o
+      # token o bot fica desligado; sem a chave da IA ele nao le pedidos.
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
+      - BOT_COMPRAS_IA=${BOT_COMPRAS_IA:-claude}
+      - BOT_COMPRAS_MODELO=${BOT_COMPRAS_MODELO:-}
+      - BOT_COMPRAS_ESFORCO=${BOT_COMPRAS_ESFORCO:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      # Anexos de projeto, XMLs de NF-e e planilhas. Precisa sobreviver a deploy.
+      - app-storage:/var/www/html/storage/app/public
+      # Anexos dos itens da solicitacao de compra. O controller grava no disco
+      # `local` (storage/app, privado, fora de public) — sem este volume os
+      # arquivos sumiriam a cada deploy.
+      - app-anexos:/var/www/html/storage/app/solicitacao_compra
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      # Duas redes de proposito: `interna` para falar com o banco, `coolify`
+      # so para o proxy alcancar o app. O MariaDB fica FORA da `coolify` —
+      # ela e compartilhada com os outros sistemas da VPS, e nao ha motivo
+      # para o banco financeiro ser alcancavel por eles.
+      - interna
+      - coolify
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  mariadb:
+    # MariaDB porque o servidor do escritorio quase certamente roda XAMPP.
+    # Se o dump vier de MySQL 5.7/8.0, troque a imagem por mysql:8.0 ANTES
+    # do primeiro start (depois de criado o volume, nao da para trocar).
+    image: mariadb:10.6
+    restart: unless-stopped
+    command:
+      # O app declara 'strict' => false em config/database.php e as tabelas
+      # antigas usam utf8_unicode_ci. Sem afrouxar o sql_mode, o restore do
+      # dump e varias telas de gravacao quebram.
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+      # O sistema roda hoje em MySQL no Windows, onde nome de tabela nao
+      # diferencia maiuscula de minuscula. O codigo aproveita isso: as tabelas
+      # se chamam `cli` e `ca`, mas varias queries escrevem `Cli` e `Ca`.
+      # No Linux o padrao e case-sensitive, e essas telas (Financeiro, NF de
+      # Compra, Pedido, Projetos) quebram com "Table 'schmitt.Cli' doesn't exist".
+      #
+      # ATENCAO: so tem efeito se o volume do banco for inicializado com a opcao
+      # ja presente. Mudar depois nao adianta — tem que recriar o volume.
+      - --lower-case-table-names=1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=256M
+    # Porta publicada no host para acesso remoto (dev/BI), restrito por IP.
+    # ATENCAO: publicar aqui NAO basta. Regra de ufw sozinha nao filtra isto —
+    # porta publicada pelo Docker e tratada via DNAT/PREROUTING e nunca passa
+    # pela chain INPUT que o ufw controla. A restricao de IP tem que ir na
+    # chain DOCKER-USER (iptables), feita a mao na VPS. Ver DEPLOY.md.
+    ports:
+      - "3306:3306"
+    environment:
+      - MARIADB_ROOT_PASSWORD=${DB_ROOT_PASSWORD:?defina uma senha de root nova}
+      # Sem isto a imagem cria root@'%' — root aceitando conexao de qualquer
+      # container da VPS. Com `localhost`, root existe so por dentro (socket),
+      # que e por onde nos e o script de backup entramos. Achado na revisao
+      # de seguranca de 12/09; no banco atual o root@'%' foi removido a mao.
+      - MARIADB_ROOT_HOST=localhost
+      - MARIADB_DATABASE=${DB_DATABASE:-schmitt_acesso}
+      - MARIADB_USER=${DB_USERNAME:?}
+      - MARIADB_PASSWORD=${DB_PASSWORD:?}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      # Coloque os .sql aqui para restaurar a mao (ver DEPLOY.md, passo 5).
+      - mariadb-dumps:/dumps
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+networks:
+  interna:
+    driver: bridge
+  coolify:
+    external: true
+
+volumes:
+  app-storage:
+  app-anexos:
+  mariadb-data:
+  mariadb-dumps:

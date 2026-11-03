@@ -1,0 +1,69 @@
+/* Schmitt V4.8 - modal financeiro posicionado abaixo da barra superior */
+:root {
+    --schmitt-topbar-height: 72px;
+    --schmitt-modal-top-gap: 24px;
+}
+
+/* Remove a centralizacao vertical do V4.7 apenas no modal financeiro. */
+.modal.schmitt-managed-modal.schmitt-finance-modal {
+    padding-top: calc(var(--schmitt-topbar-height) + var(--schmitt-modal-top-gap)) !important;
+    padding-bottom: 12px !important;
+    text-align: center !important;
+}
+
+.modal.schmitt-managed-modal.schmitt-finance-modal::before {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    content: none !important;
+}
+
+.modal.schmitt-managed-modal.schmitt-finance-modal .modal-dialog {
+    display: inline-block !important;
+    margin: 0 auto 12px !important;
+    text-align: left !important;
+    vertical-align: top !important;
+    transform: none !important;
+}
+
+/* Usa a altura restante abaixo da barra, sem encostar no rodape. */
+.modal.schmitt-managed-modal.schmitt-finance-modal .modal-content {
+    max-height: calc(100vh - var(--schmitt-topbar-height) - var(--schmitt-modal-top-gap) - 12px) !important;
+}
+
+/* Em telas desktop usuais, mantem o corpo sem rolagem interna. */
+@media (min-width: 992px) and (min-height: 760px) {
+    .modal.schmitt-managed-modal.schmitt-finance-modal .modal-body {
+        max-height: none !important;
+        overflow-y: visible !important;
+    }
+}
+
+/* Em alturas menores, preserva o acesso aos campos. */
+@media (min-width: 992px) and (max-height: 759px) {
+    .modal.schmitt-managed-modal.schmitt-finance-modal {
+        --schmitt-modal-top-gap: 12px;
+    }
+
+    .modal.schmitt-managed-modal.schmitt-finance-modal .modal-body {
+        max-height: calc(100vh - var(--schmitt-topbar-height) - 118px) !important;
+        overflow-y: auto !important;
+    }
+}
+
+@media (max-width: 991px) {
+    :root {
+        --schmitt-topbar-height: 64px;
+        --schmitt-modal-top-gap: 10px;
+    }
+
+    .modal.schmitt-managed-modal.schmitt-finance-modal {
+        padding-top: calc(var(--schmitt-topbar-height) + var(--schmitt-modal-top-gap)) !important;
+        padding-right: 6px !important;
+        padding-left: 6px !important;
+    }
+
+    .modal.schmitt-managed-modal.schmitt-finance-modal .modal-content {
+        max-height: calc(100vh - var(--schmitt-topbar-height) - var(--schmitt-modal-top-gap) - 8px) !important;
+    }
+}

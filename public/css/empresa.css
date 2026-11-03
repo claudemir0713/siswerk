@@ -1,0 +1,41 @@
+/* Dados da empresa - mesmo layout da tela /empresa do Werk, no padrao tp-* do Schmitt */
+.emp-page{color:#18334d;padding:30px 26px 48px}
+.emp-page-header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:22px}
+.emp-eyebrow{text-transform:uppercase;color:#087f7d;font-size:12px;font-weight:800;letter-spacing:1.5px}
+.emp-title{margin:5px 0 4px;font-size:34px;font-weight:750}
+.emp-subtitle{margin:0;color:#75849a;font-size:16px}
+.emp-card{overflow:hidden;background:#fff;border:1px solid #dbe4ec;border-radius:16px;box-shadow:0 10px 30px rgba(24,63,96,.05)}
+.emp-card-header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid #dbe4ec;background:#f7fafc}
+.emp-card-header-sep{border-top:1px solid #e3ebf2}
+.emp-card-icon{width:46px;height:46px;flex:0 0 46px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#e7f8f8;color:#078486;font-size:19px}
+.emp-card-title{margin:0;font-size:19px;font-weight:750}
+.emp-card-desc{margin:2px 0 0;color:#75849a;font-size:13px}
+.emp-required{margin-left:2px;color:#d64545}
+.emp-card-body{padding:20px 22px}
+.emp-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px 16px}
+.emp-col-2{grid-column:span 2}.emp-col-3{grid-column:span 3}.emp-col-5{grid-column:span 5}.emp-col-6{grid-column:span 6}
+.emp-field{min-width:0}
+.emp-field label{display:block;margin-bottom:5px;color:#40566d;font-size:12px;font-weight:650}
+.emp-page input.form-control,.emp-page select.form-control{width:100%;height:42px;min-height:42px;padding:0 13px;border:1px solid #cdd9e3;border-radius:9px;background-color:#fff;color:#334e68;font-size:13px}
+.emp-page select.form-control{padding-top:0;padding-bottom:0;line-height:42px}
+.emp-page input.form-control:focus{border-color:#10a7a5;box-shadow:0 0 0 .2rem rgba(16,167,165,.12)}
+.emp-page input.emp-file{padding-top:8px}
+.emp-help{display:block;margin-top:4px;color:#7f8da0;font-size:12px}
+.emp-help-erro{color:#c53030}
+.emp-logo-atual{display:flex;align-items:center;gap:16px;margin-top:8px}
+.emp-logo-atual img{max-height:60px;max-width:200px;padding:4px;border:1px solid #dbe4ec;border-radius:6px;background:#fff}
+.emp-check{display:flex;align-items:center;gap:6px;margin:0!important;font-weight:500!important}
+.emp-card-footer{display:flex;gap:10px;padding:14px 22px;border-top:1px solid #dbe4ec;background:#f7fafc}
+.emp-btn{min-width:130px;height:42px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 20px;border:1px solid transparent;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;transition:.2s}
+.emp-btn-primary{background:#0ea5a5;border-color:#0ea5a5;color:#fff}
+.emp-btn-primary:hover{background:#07817f;border-color:#07817f}
+.emp-btn[disabled]{opacity:.65;cursor:not-allowed}
+@media(max-width:991px){.emp-col-2,.emp-col-3,.emp-col-5,.emp-col-6{grid-column:span 6}}
+@media(max-width:650px){
+    .emp-page{padding:22px 15px}
+    .emp-title{font-size:28px}
+    .emp-col-2,.emp-col-3,.emp-col-5,.emp-col-6{grid-column:span 12}
+    .emp-card-footer{flex-direction:column}
+    .emp-btn{width:100%}
+    .emp-card-body{padding:14px}
+}

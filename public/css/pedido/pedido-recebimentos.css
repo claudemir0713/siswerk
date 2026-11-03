@@ -1,0 +1,47 @@
+/* Pedido de compra: aba "Notas e recebimentos". Escopado em .prc (usa tokens de nfc-moderno.css). */
+.prc .prc-status { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 4px 12px; border-radius: 14px; font-size: 12px; font-weight: 700; color: #fff; background: #64748b; }
+.prc .prc-status.ABERTO { background: #0369a1; }
+.prc .prc-status.PARCIAL { background: #f59e0b; color: #212529; }
+.prc .prc-status.ATENDIDO { background: #15803d; }
+.prc .prc-status.DIVERGENTE { background: #d94752; }
+.prc .prc-status.ENCERRADO { background: #374151; }
+.prc .prc-card { padding: 0 0 18px; overflow: hidden; }
+.prc .prc-tabs { margin: 0; padding: 0 16px; }
+.prc .prc-aba { display: none; padding: 16px 20px 0; }
+.prc .prc-aba.on { display: block; }
+.prc .prc-h { font-size: 13px; font-weight: 700; margin: 22px 0 8px; color: var(--nf-nav); text-transform: uppercase; letter-spacing: .04em; }
+.prc .prc-h small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--nf-muted); margin-left: 6px; }
+.prc .prc-h:first-child { margin-top: 0; }
+.prc .prc-tabela { overflow-x: auto; }
+.prc .nfm-table { min-width: 760px; }
+.prc .nfm-table td.r, .prc .nfm-table th.r { text-align: right; }
+.prc .prc-kv { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 16px; font-size: 13.5px; }
+.prc .prc-kv small { display: block; color: var(--nf-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.prc .prc-barra { height: 7px; border-radius: 6px; background: #e6edf3; overflow: hidden; min-width: 90px; }
+.prc .prc-barra i { display: block; height: 100%; background: var(--nf-blue); }
+.prc .prc-barra.ok i { background: var(--nf-green); }
+.prc .prc-barra.exc i { background: var(--nf-red); }
+.prc .prc-nota { border: 1px solid var(--nf-line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.prc .prc-nota-topo { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 14px; background: #f7f9fb; border-bottom: 1px solid var(--nf-line); }
+.prc .prc-nota-topo b { font-size: 15px; }
+.prc .prc-nota-topo small { display: block; color: var(--nf-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; }
+.prc .prc-nota-topo .gap { margin-left: auto; display: flex; gap: 6px; }
+.prc .prc-nota-corpo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px 14px; }
+.prc .prc-nota-corpo h6 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--nf-muted); }
+.prc .prc-mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.prc .prc-mini td { padding: 4px 6px; border-bottom: 1px solid #edf1f4; }
+.prc .prc-mini td.r { text-align: right; }
+.prc .prc-anexo { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.prc .prc-anexo a { color: var(--nf-blue); }
+.prc .prc-anexo .x { margin-left: auto; color: var(--nf-red); cursor: pointer; border: 0; background: none; }
+.prc .prc-diverg { border-left: 4px solid var(--nf-red); background: #fff6f6; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
+.prc .prc-diverg b { color: #a8323d; }
+.prc .prc-vazio { color: var(--nf-muted); font-size: 13px; padding: 6px 0; }
+.prc .prc-hist { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--nf-line); margin-left: 6px; }
+.prc .prc-hist li { position: relative; padding: 4px 0 10px 18px; font-size: 13px; }
+.prc .prc-hist li::before { content: ""; position: absolute; left: -6px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--nf-blue); border: 2px solid #fff; }
+.prc .prc-hist li.STATUS::before { background: #f59e0b; }
+.prc .prc-hist li.NF_EXCLUIDA::before, .prc .prc-hist li.NF_DESVINCULADA::before { background: var(--nf-red); }
+.prc .prc-hist li.ENCERRADO::before { background: #374151; }
+.prc .prc-hist small { color: var(--nf-muted); display: block; }
+@media (max-width: 900px) { .prc .prc-nota-corpo { grid-template-columns: 1fr; } .prc .prc-aba { padding: 12px; } }

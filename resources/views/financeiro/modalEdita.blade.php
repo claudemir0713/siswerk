@@ -1,0 +1,247 @@
+{{-- modal localiza produto --}}
+<div class="modal fade" id="modalEditaFinanceiro" tabindex="-1" role="dialog" aria-labelledby="modalEditaFinanceiro" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-xl sch-financeiro-modal" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-hand-holding-usd"></i> Financeiro - Baixa/Edição</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="form-group col-md-2">
+                        Débito/Crédito:
+                        <input type="text" class="form-control" id="mTipo" name="mTipo" value="" readonly>
+                        <input type="hidden" class="form-control" id="mN" name="mN" value="">
+                    </div>
+                    <div class="form-group col-md-2">
+                        NFº:
+                        <input type="text" class="form-control" id="mNF" name="mNF" value="" readonly>
+                    </div>
+                    <div class="form-group col-md-2">
+                        Série:
+                        <input type="text" class="form-control" id="mCodSerie" name="mCodSerie" value="" readonly>
+                    </div>
+                    <div class="form-group col-md-6">
+                        Pessoa:
+                        <select id="mFornecedor" name="mFornecedor">
+                            @foreach ($cli as $item )
+                                <option value="{{$item->Cod}}">{{$item->Razao}}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="row sch-layout-principal">
+                    <div class="form-group col-md-6 fonte-10 sch-coluna-cub">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                Despesa:
+                                <select id="mDesp" name="mDesp">
+                                    @foreach ($conta as $item )
+                                        <option value="{{$item->Cod}}">{{$item->Conta}}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                Centro Custo:
+                                <select id="mCodCa" name="mCodCa">
+                                    @foreach ($Ca as $item )
+                                        <option value="{{$item->Cod}}">{{$item->Ca}}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-6">
+                                Dt. Emissão:
+                                <input type="date" class="form-control" id="mDataCom" name="mDataCom" value="">
+                            </div>
+                            <div class="form-group col-md-6">
+                                Dt. Vcto:
+                                <input type="date" class="form-control" id="mDataVenc" name="mDataVenc" value="">
+                            </div>
+                        </div>
+                        <style>
+#modalEditaFinanceiro .sch-financeiro-modal{width:97vw!important;max-width:1460px!important;margin:1rem auto!important}
+#modalEditaFinanceiro .modal-content{width:100%!important}
+#modalEditaFinanceiro .modal-body{padding:18px 20px!important;overflow-x:hidden}
+#modalEditaFinanceiro .sch-layout-principal{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:24px!important;margin:0!important;align-items:start!important}
+#modalEditaFinanceiro .sch-layout-principal:before,#modalEditaFinanceiro .sch-layout-principal:after,#modalEditaFinanceiro .sch-cub-cards-grid:before,#modalEditaFinanceiro .sch-cub-cards-grid:after{display:none!important;content:none!important}
+#modalEditaFinanceiro .sch-layout-principal>.sch-coluna-cub,#modalEditaFinanceiro .sch-layout-principal>.sch-coluna-baixa{float:none!important;width:auto!important;max-width:none!important;min-width:0!important;flex:none!important;padding:0!important;margin:0!important}
+#modalEditaFinanceiro .sch-cub-cards-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:14px!important;margin:0!important}
+#modalEditaFinanceiro .sch-cub-cards-grid>.sch-cub-column{grid-column:1/-1!important}
+#modalEditaFinanceiro .sch-cub-cards-grid>.form-group{display:block!important;float:none!important;width:auto!important;max-width:none!important;min-width:0!important;flex:none!important;padding:0!important;margin:0!important}
+#modalEditaFinanceiro .sch-coluna-baixa>.row{margin-left:-7px!important;margin-right:-7px!important}
+#modalEditaFinanceiro .sch-coluna-baixa>.row>[class*=col-]{padding-left:7px!important;padding-right:7px!important}
+.sch-valor-card{border:1px solid #d7dde2;border-radius:5px;background:#fff;margin:0;min-height:145px}.sch-valor-card .card-header{height:40px;background:#fafbfc;padding:9px 12px}.sch-valor-card .card-body{padding:10px 12px}.sch-valor-card table td{padding:4px 2px}.sch-valor-card .atmValorPagto{display:block;color:#1685ee;font-weight:700;text-decoration:none;padding:2px 5px;border-radius:3px}.sch-valor-card .atmValorPagto:hover{background:#eaf4ff;color:#086fc7}
+.sch-cub-lateral{border:1px solid #d7dde2;border-radius:5px;background:#fff;margin:0}.sch-cub-head{padding:11px 13px;border-bottom:1px solid #d7dde2;background:#fafbfc;display:flex;align-items:center}.sch-badge{margin-left:8px;padding:4px 9px;border-radius:12px;background:#fff3d9;color:#8a641e;font-size:11px;font-weight:700}.sch-ref{display:grid;grid-template-columns:120px 170px minmax(220px,1fr);gap:8px;padding:11px;align-items:end}.sch-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 11px 10px}.sch-metric{border:1px solid #d8dfe5;border-left:4px solid #1685ee;border-radius:4px;padding:8px;background:#f9fafb}.sch-metric:nth-child(2){border-left-color:#c7922f}.sch-metric:nth-child(3){border-left-color:#25a847}.sch-metric:nth-child(4){border-left-color:#dc3545}.sch-metric small{display:block;color:#727c84}.sch-metric strong{white-space:nowrap;font-size:15px}.sch-cub-lateral .form-control{min-width:0}.sch-info{margin:0 11px 11px;padding:8px 10px;background:#edf6ff;border:1px solid #bfddfa;color:#41647f;border-radius:4px}.sch-manual{padding:0 11px 10px}.sch-manual-motivo{display:none;margin-top:8px}
+@media(max-width:1050px){#modalEditaFinanceiro .sch-layout-principal{grid-template-columns:1fr!important}#modalEditaFinanceiro .sch-financeiro-modal{width:98vw!important;max-width:98vw!important}.sch-ref,.sch-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+                        <div class="row sch-cub-cards-grid">
+                            <div class="form-group col-md-12 sch-cub-column">
+                                <div class="sch-cub-lateral">
+                                    <div class="sch-cub-head"><strong>Memória de cálculo e CUB</strong><span class="sch-badge" id="mStatusCub">MODO DISPONÍVEL</span><div class="custom-control custom-switch ml-auto"><input type="checkbox" class="custom-control-input" id="mUsarBaixaCub"><label class="custom-control-label" for="mUsarBaixaCub">Usar CUB</label></div><input type="hidden" id="mBaixaCub" value="N"></div>
+                                    <div id="mPainelCub" style="display:none"><div class="sch-ref"><div><label>Ano</label><input type="number" id="mCubAno" class="form-control" value="{{date('Y')}}"></div><div><label>Mês</label><select id="mCubMes" class="form-control">@foreach(range(1,12) as $mes)<option value="{{$mes}}">{{str_pad($mes,2,'0',STR_PAD_LEFT)}}</option>@endforeach</select></div><div><label>Valor do CUB</label><input type="text" id="mCubValor" class="form-control alinhaDireita" readonly></div></div><div class="sch-manual"><div class="custom-control custom-switch"><input type="checkbox" class="custom-control-input" id="mCubManual"><label class="custom-control-label" for="mCubManual">Informar cotação manualmente</label></div><div class="sch-manual-motivo" id="mCubMotivoBox"><label>Justificativa da cotação manual</label><input type="text" id="mCubMotivo" class="form-control"></div></div><div class="sch-metrics"><div class="sch-metric"><small>CUB original</small><strong id="mCubOriginalCard">0,000000 CUB</strong></div><div class="sch-metric"><small>Cotação utilizada</small><strong id="mCubCotacaoCard">R$ 0,0000</strong></div><div class="sch-metric"><small>CUB baixado</small><strong id="mCubBaixadoCard">0,000000 CUB</strong></div><div class="sch-metric"><small>Saldo em CUB</small><strong id="mCubSaldoCard">0,000000 CUB</strong></div></div><div class="sch-info" id="mCubResumo">Informe ano/mês ou uma cotação manual.</div></div>
+                                </div>
+                            </div>
+                            <div class="form-group col-md-6">
+                                <div class="card sch-valor-card">
+                                    <h6 class="card-header">&nbsp;</h6>
+                                    <div class="card-body">
+                                        <table width="100%" class="fonte-10">
+                                            <tr>
+                                                <td width="50%">R$ Multa</td>
+                                                <td width="50%" align="right">
+                                                    <i class="mMulta"></i>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td width="50%">R$ Juros</td>
+                                                <td width="50%" align="right">
+                                                    <i class="mJuros"></i>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td width="50%">R$ Multa+Juros</td>
+                                                <td width="50%" align="right">
+                                                    <i class="mMulta_Juros"></i>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group col-md-6">
+                                <div class="card sch-valor-card">
+                                    <h6 class="card-header">&nbsp;</h6>
+                                    <div class="card-body">
+                                        <table width="100%" class="fonte-10">
+                                            <tr>
+                                                <td width="60%">R$ Multa</td>
+                                                <td width="40%" align="right">
+                                                    <a class="mTMulta atmValorPagto" href="#" title="Clique no valor desejado para lança-lo no campo Valor da Baixa"></a>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td >R$ Juros</td>
+                                                <td  align="right">
+                                                    <a class="mTJuros atmValorPagto" href="#" title="Clique no valor desejado para lança-lo no campo Valor da Baixa"></a>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td >R$ Multa+Juros</td>
+                                                <td  align="right">
+                                                    <a class="mTMultaJuros atmValorPagto" href="#" title="Clique no valor desejado para lança-lo no campo Valor da Baixa"></a>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td width="50%">R$ Atualizado Cub</td>
+                                                <td width="50%" align="right">
+                                                    <a class="mTCub atmValorPagto" href="#" title="Clique no valor desejado para lança-lo no campo Valor da Baixa"></a>
+                                                </td>
+                                            </tr>
+
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group col-md-6 fonte-10 sch-coluna-baixa">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                Obs
+                                <textarea id="mObs" name="mObs" class="form-control fonte-10" rows="2" maxlength="199"></textarea>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-3">
+                                Nº Dpl:
+                                <input type="text" class="form-control" id="mDpl" name="mDpl" value="">
+                            </div>
+                            <div class="form-group col-md-4">
+                                Valor Emissão:
+                                <input type="text" class="form-control alinhaDireita" id="mValor" name="mValor" value="">
+                            </div>
+                            <div class="form-group col-md-3">
+                                Lançamento:
+                                <select id="mLanc" name="mLanc" >
+                                    <option value="CONTA">CONTA</option>
+                                    <option value="CAIXA">CAIXA</option>
+                                </select>
+                            </div>
+                            <div class="form-group col-md-2">
+                                Boleto:
+                                <select id="mBoleto" name="mBoleto">
+                                    <option value="Não">Não</option>
+                                    <option value="Sim">Sim</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-12 fonte-10">
+                                <div class="card">
+                                    <b class="card-header">Baixa</b>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="form-group col-md-4">
+                                                Data Baixa:
+                                                <input type="date" class="form-control" id="mDataPagto" name="mDataPagto" value="">
+                                            </div>
+                                            <div class="form-group col-md-4">
+                                                Valor Baixa:
+                                                <input type="text" class="form-control alinhaDireita" id="mValorPagto" name="mValorPagto" value="">
+                                                <input type="hidden" class="form-control " id="mValorPagtoConf" name="mValorPagtoConf" value="">
+                                            </div>
+                                            <div class="form-group col-md-4">
+                                                Identificador:
+                                                <input type="text" class="form-control alinhaDireita" id="mDoc" name="mDoc" value="" maxlength="14">
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="form-group col-md-8">
+                                                Banco:
+                                                <select id="mCodBancoMov" name="mCodBancoMov">
+                                                    <option value="">Selecione</option>
+                                                    @foreach ( $banco as $item )
+                                                        <option value="{{$item->Cod}}" chp="{{$item->ChequePre}}" >{{$item->Banco}}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="form-group col-md-4">
+                                                Conciliado:
+                                                <div class="custom-control custom-switch">
+                                                    <input type="checkbox" class="custom-control-input" id="mConciliado">
+                                                    <label class="custom-control-label" for="mConciliado"></label>
+                                                </div>
+                                                {{-- <input type="checkbox" class="" id="mConciliado" name="mConciliado" value=""> Conciliado --}}
+                                                <input type="date" class="form-control semBorda" readonly id="mDataConc" name="mDataConc" style="display: none;" value="">
+                                                <input type="hidden" class="form-control semBorda" readonly id="mDataFechamento" name="mDataFechamento" value="">
+                                                <input type="hidden" class="form-control semBorda" readonly id="mNovaParcela" name="mNovaParcela" value="N">
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="form-group col-md-6">
+                                                <button type="submit" name="salvar" value="" id="mSalvar" class="btn btn-success btn-block salvar">
+                                                    <span class="fas fa-save"></span> Salvar
+                                                </button>
+                                            </div>
+                                            <div class="form-group col-md-6">
+                                                <button type="button" class="btn btn-danger btn-block sair" data-dismiss="modal">
+                                                    <span class="fa fa-door-open"></span> Sair
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

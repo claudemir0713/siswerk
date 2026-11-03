@@ -1,0 +1,52 @@
+/* Visual do Werk aplicado ao shell do Schmitt: barra lateral e area de conteudo.
+   Valores tomados de werk-modern.css (V2), werk-menu-v4.css e werk-width-full.css. Carregado por ultimo. */
+
+/* ---- area de conteudo (werk-width-full) ---- */
+.schmitt-wrapper { width: 100% !important; max-width: none !important; padding: 12px 12px 28px !important; box-sizing: border-box !important; }
+.schmitt-content-column { width: 100% !important; max-width: none !important; padding: 0 !important; }
+@media (max-width: 991.98px) { .schmitt-wrapper { padding: 10px 8px 24px !important; } }
+
+/* ---- barra lateral (visual unico e consistente; seletores fortes para vencer os CSS do shell) ---- */
+.schmitt-sidebar { background: #17415f !important; box-shadow: none !important; }
+.schmitt-sidebar .schmitt-menu-scroll { padding: 6px 10px 28px !important; }
+.schmitt-sidebar .schmitt-nav-label { display: block; padding: 14px 10px 10px !important; color: #78a2c1 !important; font-size: 9px !important; font-weight: 800 !important; letter-spacing: 1.4px !important; }
+.schmitt-sidebar .schmitt-nav-list, .schmitt-sidebar .schmitt-nav-submenu { list-style: none; margin: 0; padding: 0; }
+.schmitt-sidebar .schmitt-nav-item, .schmitt-sidebar .schmitt-nav-group { margin: 0 0 3px !important; padding: 0 !important; }
+
+/* itens de 1o nivel */
+.schmitt-sidebar .schmitt-nav .schmitt-nav-link,
+.schmitt-sidebar .schmitt-nav .schmitt-nav-group-button {
+    display: flex !important; align-items: center !important; width: 100% !important; height: auto !important; min-height: 36px !important;
+    margin: 0 !important; padding: 7px 10px !important; border: 0 !important; border-radius: 9px !important; outline: 0 !important;
+    background: transparent !important; box-shadow: none !important; color: #dce9f2 !important;
+    font-size: 12px !important; font-weight: 500 !important; line-height: 1.2 !important; text-align: left !important; text-decoration: none !important;
+}
+.schmitt-sidebar .schmitt-nav .schmitt-nav-link:hover,
+.schmitt-sidebar .schmitt-nav .schmitt-nav-group-button:hover { background: rgba(255,255,255,.07) !important; color: #fff !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-group-button:focus { outline: 0 !important; box-shadow: none !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-link.is-active { background: #2f6389 !important; color: #fff !important; font-weight: 700 !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-link.is-active::before { display: none !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-group.is-open > .schmitt-nav-group-button { color: #fff !important; font-weight: 700 !important; background: rgba(255,255,255,.05) !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-icon { display: inline-flex !important; align-items: center; justify-content: center; width: 20px !important; flex: 0 0 20px !important; margin: 0 9px 0 0 !important; color: #bcd5e6 !important; font-size: 12px !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-text { font-size: inherit !important; font-weight: inherit !important; line-height: 1.2 !important; color: inherit !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-arrow { display: inline-flex !important; align-items: center; justify-content: center; width: 12px !important; margin-left: auto !important; color: #a9c7dc !important; font-size: 9px !important; }
+
+/* submenus */
+.schmitt-sidebar .schmitt-nav .schmitt-nav-submenu { margin: 2px 0 8px 14px !important; padding: 0 0 0 8px !important; border-left: 1px solid rgba(190,215,232,.22) !important; background: transparent !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-subitem { margin: 1px 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-sublink {
+    display: flex !important; align-items: center !important; height: auto !important; min-height: 30px !important; margin: 0 !important; padding: 5px 9px !important;
+    border: 0 !important; border-radius: 8px !important; outline: 0 !important; background: transparent !important; box-shadow: none !important;
+    color: #d3e3ee !important; font-size: 11px !important; font-weight: 400 !important; line-height: 1.2 !important; text-decoration: none !important;
+}
+.schmitt-sidebar .schmitt-nav .schmitt-nav-sublink:hover { background: rgba(255,255,255,.06) !important; color: #fff !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-sublink.is-active { background: #2f6389 !important; color: #fff !important; font-weight: 700 !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-subicon { display: inline-flex !important; align-items: center; justify-content: center; width: 16px !important; flex: 0 0 16px !important; margin: 0 8px 0 0 !important; color: #a9c7dc !important; font-size: 10px !important; }
+
+/* menu recolhido: so icones */
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav-text,
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav-arrow,
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav-label { display: none !important; }
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav .schmitt-nav-icon { margin: 0 !important; }
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav .schmitt-nav-link,
+.schmitt-sidebar-collapsed .schmitt-sidebar .schmitt-nav .schmitt-nav-group-button { justify-content: center !important; padding: 7px !important; }

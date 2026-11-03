@@ -1,0 +1,135 @@
+/* Schmitt - correcao direcionada da secao de permuta
+   Ajusta duplicidade visual criada pelo bootstrap-select e contem a grade na margem. */
+
+/* O bootstrap-select mantem o select original para envio. Ele deve ficar oculto. */
+.schmitt-permuta-layout-fix .bootstrap-select > select,
+.schmitt-permuta-layout-fix select.bs-select-hidden,
+.schmitt-permuta-layout-fix select.selectpicker.bs-select-hidden,
+.schmitt-permuta-layout-fix select[data-schmitt-original-select="1"] {
+    position: absolute !important;
+    display: block !important;
+    width: 1px !important;
+    height: 1px !important;
+    min-width: 1px !important;
+    max-width: 1px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    white-space: nowrap !important;
+}
+
+.schmitt-permuta-layout-fix,
+.schmitt-permuta-layout-fix *,
+.schmitt-permuta-layout-fix *::before,
+.schmitt-permuta-layout-fix *::after {
+    box-sizing: border-box;
+}
+
+.schmitt-permuta-layout-fix {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip !important;
+}
+
+.schmitt-permuta-layout-fix .row,
+.schmitt-permuta-layout-fix [class*="permuta-grid"],
+.schmitt-permuta-layout-fix [class*="linha-"] {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+.schmitt-permuta-layout-fix .row {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+}
+
+.schmitt-permuta-layout-fix .row > [class*="col-"],
+.schmitt-permuta-layout-fix .form-group,
+.schmitt-permuta-layout-fix .schmitt-permuta-field {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+.schmitt-permuta-layout-fix input,
+.schmitt-permuta-layout-fix select,
+.schmitt-permuta-layout-fix textarea,
+.schmitt-permuta-layout-fix .form-control,
+.schmitt-permuta-layout-fix .bootstrap-select,
+.schmitt-permuta-layout-fix .bootstrap-select > .dropdown-toggle,
+.schmitt-permuta-layout-fix .dropdown-toggle {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+.schmitt-permuta-layout-fix .bootstrap-select > .dropdown-toggle {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+}
+
+.schmitt-permuta-layout-fix .bootstrap-select > .dropdown-toggle .filter-option,
+.schmitt-permuta-layout-fix .bootstrap-select > .dropdown-toggle .filter-option-inner,
+.schmitt-permuta-layout-fix .bootstrap-select > .dropdown-toggle .filter-option-inner-inner {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* Campos da direita nunca podem ultrapassar a borda do card. */
+.schmitt-permuta-layout-fix .schmitt-permuta-right-edge {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
+
+/* Situacao recebe espaco e permite quebra apenas quando realmente necessario. */
+.schmitt-permuta-layout-fix .schmitt-permuta-situacao .bootstrap-select > .dropdown-toggle,
+.schmitt-permuta-layout-fix .schmitt-permuta-situacao .form-control {
+    min-height: 57px !important;
+}
+
+.schmitt-permuta-layout-fix .schmitt-permuta-situacao .filter-option-inner-inner {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+}
+
+@media (min-width: 1200px) {
+    .schmitt-permuta-layout-fix .schmitt-permuta-main-row {
+        display: grid !important;
+        grid-template-columns:
+            minmax(150px, .85fr)
+            minmax(250px, 1.70fr)
+            minmax(170px, 1fr)
+            minmax(210px, 1.20fr)
+            minmax(200px, 1.10fr)
+            minmax(240px, 1.35fr) !important;
+        gap: 16px !important;
+        align-items: end !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .schmitt-permuta-layout-fix .schmitt-permuta-main-row > .schmitt-permuta-field {
+        width: auto !important;
+        max-width: none !important;
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+        flex: none !important;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .schmitt-permuta-layout-fix {
+        overflow-x: hidden !important;
+    }
+}

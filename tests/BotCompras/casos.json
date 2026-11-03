@@ -1,0 +1,325 @@
+{
+  "sobre": "Casos de teste do bot de compras (Telegram). Os casos 1 a 9 replicam as solicitacoes que estavam no sistema em 02/10/2026, escritas do jeito que alguem digita no celular; os demais sao inventados no mesmo estilo para cobrir situacoes que o bot precisa tratar.",
+  "como_rodar": "php artisan bot-compras:testar (com a chave da IA configurada; --caso=zarah roda so os casos cujo id contem 'zarah'). Copia de producao: obras e unidades de 02/10/2026.",
+  "como_avaliar": "O extrator recebe o contexto (obras e unidades), a data de hoje e as mensagens do caso, na ordem; com mais de uma mensagem, o pedido em andamento e juntado como no bot (Rascunho::juntar). Confere: intencao; obra (nome exato do cadastro, ou null se faltar ou for ambigua; quando ambigua, obra_candidatas lista as opcoes); data_necessidade (AAAA-MM-DD ou null); urgente. Cada item esperado tem que casar com um item extraido: todas as palavras de 'contem' presentes (lista dentro da lista = qualquer uma delas), nenhuma de 'nao_contem', ignorando acento e maiusculas, e o par quantidade/unidade igual a uma das opcoes de 'qtd_und'. Item extraido sem par esperado conta como erro. 'bot_deve_perguntar' e consequencia do resto (obra ou data null) e serve para leitura.",
+  "contexto": {
+    "obras": [
+      { "nome": "STUDIOS JS", "base": "schmitt", "cod": 2000 },
+      { "nome": "MILLENNIUM PARK", "base": "schmitt", "cod": 2001 },
+      { "nome": "ÁGUA DOCE", "base": "schmitt", "cod": 2002 },
+      { "nome": "ZARAH (REFORMA)", "base": "schmitt", "cod": 2003 },
+      { "nome": "CENTRO COMERCIAL ZARAH", "base": "schmitt", "cod": 2004 },
+      { "nome": "LBS (LEONARDO BERNARDO SCHMITT)", "base": "schmitt", "cod": 2005 },
+      { "nome": "NEXUS PARK", "base": "schmitt", "cod": 2006 },
+      { "nome": "LBS REVENDA", "base": "schmitt", "cod": 2007 },
+      { "nome": "LOTEAMENTO HINGHAUS", "base": "dma", "cod": 2000 },
+      { "nome": "TARUMÃ", "base": "dsz", "cod": 2000 },
+      { "nome": "CAMBARÁ", "base": "dsz", "cod": 2001 },
+      { "nome": "CANELA", "base": "dsz", "cod": 2002 },
+      { "nome": "ITAJUBA", "base": "dsz", "cod": 2003 }
+    ],
+    "unidades": {
+      "AMPOLA": "AMPOLA", "BALDE": "BALDE", "BANDEJ": "BANDEJA", "BARRA": "BARRA", "BISNAG": "BISNAGA",
+      "BLOCO": "BLOCO", "BOBINA": "BOBINA", "BOMB": "BOMBONA", "CAPS": "CAPSULA", "CART": "CARTELA",
+      "CENTO": "CENTO", "CJ": "CONJUNTO", "CM": "CENTIMETRO", "CM2": "CENTIMETRO QUADRADO", "CX": "CAIXA",
+      "CX10": "CAIXA COM 10 UNIDADES", "CX100": "CAIXA COM 100 UNIDADES", "CX15": "CAIXA COM 15 UNIDADES",
+      "CX2": "CAIXA COM 2 UNIDADES", "CX20": "CAIXA COM 20 UNIDADES", "CX25": "CAIXA COM 25 UNIDADES",
+      "CX3": "CAIXA COM 3 UNIDADES", "CX5": "CAIXA COM 5 UNIDADES", "CX50": "CAIXA COM 50 UNIDADES",
+      "DISP": "DISPLAY", "DUZIA": "DUZIA", "EMBAL": "EMBALAGEM", "FARDO": "FARDO", "FOLHA": "FOLHA",
+      "FRASCO": "FRASCO", "GALAO": "GALÃO", "GF": "GARRAFA", "GRAMAS": "GRAMAS", "HR": "HR", "JOGO": "JOGO",
+      "K": "QUILATE", "KG": "KG", "KIT": "KIT", "LATA": "LATA", "LITRO": "LITRO", "M": "METRO", "M2": "M²",
+      "M3": "M³", "MILHEI": "MILHEIRO", "ML": "MILILITRO", "MWH": "MEGAWATT HORA", "PACOTE": "PACOTE",
+      "PALETE": "PALETE", "PARES": "PARES", "PC": "PEÇA", "POTE": "POTE", "RESMA": "RESMA", "ROLO": "ROLO",
+      "SACO": "SACO", "SACOLA": "SACOLA", "TAMBOR": "TAMBOR", "TANQUE": "TANQUE", "TON": "TONELADA",
+      "TUBO": "TUBO", "UN": "UNIDADE", "UNID": "Unidade", "VASIL": "VASILHAME", "VIDRO": "VIDRO"
+    }
+  },
+  "casos": [
+    {
+      "id": "01-cimento-cambara",
+      "baseado_em": "DSZ, solicitacao 2",
+      "testa": "pedido simples com obra e dia da semana",
+      "hoje": "2026-10-01",
+      "dia_semana": "quinta",
+      "mensagens": ["bom dia, preciso de 80 sacos de cimento pra cambará, pra segunda"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "CAMBARÁ",
+        "data_necessidade": "2026-10-05",
+        "urgente": false,
+        "itens": [
+          { "contem": ["cimento"], "qtd_und": [[80, ["SACO"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "02-alvenarit-sem-data",
+      "baseado_em": "DSZ, solicitacao 3",
+      "testa": "obra sem acento; falta a data; tamanho da embalagem nao e a unidade",
+      "hoje": "2026-10-01",
+      "dia_semana": "quinta",
+      "mensagens": ["manda 2 baldes de alvenarit 18L pra obra do cambara"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "CAMBARÁ",
+        "data_necessidade": null,
+        "urgente": false,
+        "itens": [
+          { "contem": ["alvenarit"], "qtd_und": [[2, ["BALDE"]]] }
+        ],
+        "bot_deve_perguntar": ["data"]
+      }
+    },
+    {
+      "id": "03-cimento-cp4-urgente",
+      "baseado_em": "DSZ, solicitacao 4",
+      "testa": "abreviacoes (cp4, sc), urgencia e data juntas",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["cimento cp4 20 sc cambara urgente pra segunda"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "CAMBARÁ",
+        "data_necessidade": "2026-10-05",
+        "urgente": true,
+        "itens": [
+          { "contem": ["cimento", ["cp-iv", "cp iv", "cpiv", "cp4", "cp 4", "cp-4"]], "qtd_und": [[20, ["SACO"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "04-arame-hoje",
+      "baseado_em": "Schmitt, solicitacao 5",
+      "testa": "urgente para hoje",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["precisamos de 20kg de arame recozido 16 no millennium, urgente, ainda hoje"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "MILLENNIUM PARK",
+        "data_necessidade": "2026-10-02",
+        "urgente": true,
+        "itens": [
+          { "contem": ["arame", "recozido", "16"], "qtd_und": [[20, ["KG"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "05-espuma-terca",
+      "baseado_em": "Schmitt, solicitacao 6",
+      "testa": "nome da obra com erro de digitacao; abreviacao p/",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["72 latas de espuma expansiva tytan p/ milenium park, pode ser p terça"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "MILLENNIUM PARK",
+        "data_necessidade": "2026-10-06",
+        "urgente": false,
+        "itens": [
+          { "contem": ["espuma", "expansiva"], "qtd_und": [[72, ["LATA"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "06-lixa-zarah-ambigua",
+      "baseado_em": "Schmitt, solicitacao 7 (era o CENTRO COMERCIAL ZARAH)",
+      "testa": "obra ambigua: existem duas obras Zarah, o bot tem que perguntar",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["1 disco de lixa telado 9 pol grão 80 pro zarah, segunda"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": null,
+        "obra_candidatas": ["ZARAH (REFORMA)", "CENTRO COMERCIAL ZARAH"],
+        "data_necessidade": "2026-10-05",
+        "urgente": false,
+        "itens": [
+          { "contem": ["disco", "lixa", "80"], "qtd_und": [[1, ["UN", "UNID", "PC"]]] }
+        ],
+        "bot_deve_perguntar": ["obra"]
+      }
+    },
+    {
+      "id": "07-cabo-amanha",
+      "baseado_em": "Schmitt, solicitacao 3",
+      "testa": "metros; especificacao tecnica com virgula e barra; amanha",
+      "hoje": "2026-09-24",
+      "dia_semana": "quinta",
+      "mensagens": ["preciso de 50 metros de cabo de cobre 10mm azul 0,6/1kv pro millennium amanhã"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "MILLENNIUM PARK",
+        "data_necessidade": "2026-09-25",
+        "urgente": false,
+        "itens": [
+          { "contem": ["cabo", "10", "azul"], "qtd_und": [[50, ["M"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "08-gesso-embalagem",
+      "baseado_em": "Schmitt, solicitacao 4",
+      "testa": "10 sacos de 40kg sao 10 SACO, nao 400 KG; falta a data",
+      "hoje": "2026-09-24",
+      "dia_semana": "quinta",
+      "mensagens": ["10 sacos de gesso de 40kg pro millennium"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "MILLENNIUM PARK",
+        "data_necessidade": null,
+        "urgente": false,
+        "itens": [
+          { "contem": ["gesso"], "qtd_und": [[10, ["SACO"]]] }
+        ],
+        "bot_deve_perguntar": ["data"]
+      }
+    },
+    {
+      "id": "09-tijolos-lista",
+      "baseado_em": "Schmitt, solicitacao 1 (teste do Claudemir)",
+      "testa": "varios itens parecidos numa mensagem so; dia do mes",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["pro millennium: 3120 tijolo 14x19x29, 2496 tijolo 19x19x29, 480 meio tijolo 14x19x29 e 384 meio tijolo 19x19x29. pra dia 15"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "MILLENNIUM PARK",
+        "data_necessidade": "2026-10-15",
+        "urgente": false,
+        "itens": [
+          { "contem": ["tijolo", "14x19x29"], "nao_contem": ["meio"], "qtd_und": [[3120, ["UN", "UNID"]]] },
+          { "contem": ["tijolo", "19x19x29"], "nao_contem": ["meio"], "qtd_und": [[2496, ["UN", "UNID"]]] },
+          { "contem": ["meio", "tijolo", "14x19x29"], "qtd_und": [[480, ["UN", "UNID"]]] },
+          { "contem": ["meio", "tijolo", "19x19x29"], "qtd_und": [[384, ["UN", "UNID"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "10-misto-nexus",
+      "baseado_em": "inventado",
+      "testa": "itens de categorias diferentes (obra, ferragem, eletrica) na mesma mensagem",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["nexus park, pra quinta: 30 sc argamassa ac2, 10 barras de ferro 3/8, 2 rolos de fita isolante e 4 disjuntor 20A"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "NEXUS PARK",
+        "data_necessidade": "2026-10-08",
+        "urgente": false,
+        "itens": [
+          { "contem": ["argamassa", ["ac2", "ac-2", "ac ii", "ac-ii", "acii"]], "qtd_und": [[30, ["SACO"]]] },
+          { "contem": [["ferro", "vergalhao"], "3/8"], "qtd_und": [[10, ["BARRA"]]] },
+          { "contem": ["fita", "isolante"], "qtd_und": [[2, ["ROLO"]]] },
+          { "contem": ["disjuntor", "20"], "qtd_und": [[4, ["UN", "UNID", "PC"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "11-areia-brita-sem-obra",
+      "baseado_em": "inventado",
+      "testa": "metro cubico; faltam obra e data",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["manda 3 m³ de areia média e 2 m³ de brita 1"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": null,
+        "data_necessidade": null,
+        "urgente": false,
+        "itens": [
+          { "contem": ["areia", "media"], "qtd_und": [[3, ["M3"]]] },
+          { "contem": ["brita", "1"], "qtd_und": [[2, ["M3"]]] }
+        ],
+        "bot_deve_perguntar": ["obra", "data"]
+      }
+    },
+    {
+      "id": "12-extenso-milheiro",
+      "baseado_em": "inventado",
+      "testa": "quantidade por extenso; meio milheiro; 'sexta que vem' dito numa sexta",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["preciso de vinte sacos de cal e meio milheiro de tijolo 6 furos pro agua doce até sexta que vem"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "ÁGUA DOCE",
+        "data_necessidade": "2026-10-09",
+        "urgente": false,
+        "itens": [
+          { "contem": ["cal"], "qtd_und": [[20, ["SACO"]]] },
+          { "contem": ["tijolo", "6"], "qtd_und": [[0.5, ["MILHEI"]], [500, ["UN", "UNID"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "13-hinghaus-urgente",
+      "baseado_em": "inventado",
+      "testa": "obra de outra base (DMA); urgente sem data: perguntar a data, nao supor hoje",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["loteamento hinghaus: 5 tubos pvc 100mm esgoto e 10 joelhos 100mm, urgente"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "LOTEAMENTO HINGHAUS",
+        "data_necessidade": null,
+        "urgente": true,
+        "itens": [
+          { "contem": [["tubo", "cano"], "100"], "qtd_und": [[5, ["TUBO", "BARRA", "UN", "UNID", "PC"]]] },
+          { "contem": ["joelho", "100"], "qtd_und": [[10, ["UN", "UNID", "PC"]]] }
+        ],
+        "bot_deve_perguntar": ["data"]
+      }
+    },
+    {
+      "id": "14-correcao",
+      "baseado_em": "inventado",
+      "testa": "a pessoa corrige a quantidade depois do resumo; vale o estado final",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["40 sacos de cimento cp2 pro canela pra segunda", "na verdade são 60"],
+      "esperado": {
+        "intencao": "pedido",
+        "obra": "CANELA",
+        "data_necessidade": "2026-10-05",
+        "urgente": false,
+        "itens": [
+          { "contem": ["cimento", ["cp-ii", "cp ii", "cpii", "cp2", "cp 2", "cp-2"]], "qtd_und": [[60, ["SACO"]]] }
+        ],
+        "bot_deve_perguntar": []
+      }
+    },
+    {
+      "id": "15-pergunta-de-status",
+      "baseado_em": "inventado",
+      "testa": "nao e pedido novo: e pergunta sobre um pedido",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["e aí, o cimento da cambará já foi comprado?"],
+      "esperado": {
+        "intencao": "status",
+        "itens": []
+      }
+    },
+    {
+      "id": "16-saudacao",
+      "baseado_em": "inventado",
+      "testa": "mensagem sem pedido",
+      "hoje": "2026-10-02",
+      "dia_semana": "sexta",
+      "mensagens": ["bom dia"],
+      "esperado": {
+        "intencao": "outro",
+        "itens": []
+      }
+    }
+  ]
+}

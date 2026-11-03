@@ -1,0 +1,5 @@
+# Tudo o que a rede produz vem de dados reais da empresa: nunca versionar.
+saida/
+*.sql
+*.sql.gz
+.env*

@@ -1,0 +1,21 @@
+# Imagem de TESTE derivada da imagem do app: mesmo conteudo, com o relogio do
+# processo congelado (libfaketime). Sem isto, tudo o que mostra "agora" muda
+# entre duas rodadas da mesma versao: o "Gerado em" dos PDFs (que vem em
+# glifos, nao da para normalizar por texto), o ?v=time() dos CSS e o
+# created_at das gravacoes. Congelado, o L8 contra o L8 da zero diferenca, e
+# o que sobra no L8 contra o L13 e diferenca de verdade.
+#
+# A data (27/08/2026) e logo depois do dump de referencia, para que as telas
+# que abrem no "mes corrente" mostrem dados.
+#
+# O relogio nao fica parado: cada leitura avanca 1 microssegundo ("i0.000001").
+# Parado de vez, o uniqid() do PHP (usado pelo Excel) espera o relogio andar e
+# trava para sempre. Assim os segundos ficam fixos e nada trava.
+ARG IMAGEM
+FROM ${IMAGEM}
+RUN set -eux; apt-get update; apt-get install -y --no-install-recommends faketime; rm -rf /var/lib/apt/lists/*; \
+    ls /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1
+ENV LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
+    FAKETIME="@2026-08-27 13:00:00 i0.000001" \
+    FAKETIME_DONT_FAKE_MONOTONIC=1 \
+    FAKETIME_DONT_RESET=1

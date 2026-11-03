@@ -1,0 +1,85 @@
+/* Importacao de XML da NF-e: tudo escopado em #modalNfcXml / .nx-* para nao afetar o CSS global. */
+#modalNfcXml .modal-body { max-height: 68vh; overflow-y: auto; }
+#modalNfcXml .nx-passos { display: flex; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid #dee2e6; }
+#modalNfcXml .nx-passos li { flex: 1; padding: 10px 8px; text-align: center; color: #6c757d; font-size: 13px; border-bottom: 3px solid transparent; }
+#modalNfcXml .nx-passos li span { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: #dee2e6; color: #495057; font-weight: 600; margin-right: 4px; }
+#modalNfcXml .nx-passos li.ativo { color: #163a5f; font-weight: 600; border-bottom-color: #163a5f; }
+#modalNfcXml .nx-passos li.ativo span { background: #163a5f; color: #fff; }
+#modalNfcXml .nx-passos li.feito span { background: #28a745; color: #fff; }
+#modalNfcXml .nx-ajuda { color: #6c757d; font-size: 13px; }
+#modalNfcXml .nx-regras { font-size: 13px; color: #495057; padding-left: 18px; }
+#modalNfcXml .nx-erros { border: 1px solid #f5c6cb; background: #f8d7da; color: #721c24; border-radius: 4px; padding: 10px 14px; font-size: 13px; }
+#modalNfcXml .nx-erros ul { margin: 0; padding-left: 18px; }
+#modalNfcXml .nx-r { text-align: right; white-space: nowrap; }
+#modalNfcXml .nx-c { text-align: center; }
+#modalNfcXml .nx-tabela-rolagem { overflow-x: auto; }
+#modalNfcXml .nx-itens td, #modalNfcXml .nx-parcelas td { vertical-align: middle; font-size: 12.5px; }
+#modalNfcXml .nx-itens th, #modalNfcXml .nx-parcelas th { font-size: 12px; color: #495057; white-space: nowrap; }
+#modalNfcXml .nx-itens tr.nx-pendente { background: #fff8e1; }
+#modalNfcXml .nx-itens tr.nx-ok { background: #f3fbf5; }
+#modalNfcXml .nx-vinc { position: relative; min-width: 260px; }
+#modalNfcXml .nx-sugestoes { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid #ced4da; box-shadow: 0 4px 10px rgba(0,0,0,.15); max-height: 220px; overflow-y: auto; }
+#modalNfcXml .nx-sugestoes li { padding: 5px 8px; cursor: pointer; font-size: 12.5px; }
+#modalNfcXml .nx-sugestoes li:hover { background: #e9f1fb; }
+#modalNfcXml .nx-conv input.nx-fator { width: 90px; display: inline-block; }
+#modalNfcXml .nx-conv select.nx-op { width: 62px; display: inline-block; }
+#modalNfcXml .nx-opts label { display: block; margin: 0; font-size: 12px; white-space: nowrap; }
+#modalNfcXml .nx-card { border: 1px solid #dee2e6; border-radius: 4px; padding: 10px 14px; margin-bottom: 12px; }
+#modalNfcXml .nx-card h6 { margin: 0 0 8px; font-weight: 600; color: #163a5f; }
+#modalNfcXml .nx-kv { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+#modalNfcXml .nx-kv div small { display: block; color: #6c757d; font-size: 11px; }
+#modalNfcXml .nx-chave { font-family: monospace; word-break: break-all; }
+#modalNfcXml .nx-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+#modalNfcXml .nx-badge.ok { background: #d4edda; color: #155724; }
+#modalNfcXml .nx-badge.erro { background: #f8d7da; color: #721c24; }
+#modalNfcXml .nx-badge.aviso { background: #fff3cd; color: #856404; }
+#modalNfcXml .nx-linha-total td { padding: 4px 8px; font-size: 13px; }
+#modalNfcXml .nx-fechamento { margin-top: 12px; padding: 10px 14px; border-radius: 4px; font-size: 13px; }
+#modalNfcXml .nx-fechamento.ok { background: #d4edda; color: #155724; }
+#modalNfcXml .nx-fechamento.erro { background: #f8d7da; color: #721c24; }
+#modalNfcXml .nx-pendencia { margin-right: auto; font-size: 12.5px; color: #856404; }
+#modalNfcXml .nx-dica { color: #6c757d; }
+#modalNfcXml .nx-avisos { background: #fff3cd; color: #856404; border-radius: 4px; padding: 8px 14px; font-size: 13px; margin-bottom: 12px; }
+#modalNfcXml .nx-avisos ul { margin: 0; padding-left: 18px; }
+
+/* banner exibido em /nfc/novo depois da importacao */
+.nx-banner-importacao { background: #e8f1fb; border: 1px solid #b6d4f2; color: #163a5f; border-radius: 4px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+#modalNfcXml .nx-cad { display: block; font-size: 11.5px; color: #087df1; margin-top: 3px; cursor: pointer; }
+#modalNfcXml .nx-sugestoes li.nx-cad { color: #087df1; font-weight: 600; border-top: 1px solid #edf1f4; }
+#modalNfcXml .nx-cp-titulo { font-weight: 600; margin-bottom: 12px; color: #163a5f; }
+#modalNfcXml .nx-cp-titulo small { color: #6f7f90; font-weight: 400; }
+#modalNfcXml #nxCadProd label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #718192; margin-bottom: 3px; }
+
+/* v2: card do modal maior (largura e altura) */
+#modalNfcXml .modal-dialog.modal-xl { max-width: min(1500px, 96vw); width: 96vw; }
+#modalNfcXml .modal-body { min-height: 58vh; max-height: calc(100vh - 230px); padding: 20px 26px; }
+#modalNfcXml .nx-itens td { padding: 12px 10px; font-size: 13.5px; }
+#modalNfcXml .nx-itens th { font-size: 12.5px; }
+#modalNfcXml .nx-itens .form-control-sm, #modalNfcXml .nx-parcelas .form-control-sm { height: 38px; font-size: 13.5px; }
+#modalNfcXml .nx-vinc { min-width: 340px; }
+#modalNfcXml .nx-ajuda { font-size: 14px; }
+#modalNfcXml .nx-card { padding: 14px 18px; }
+#modalNfcXml .nx-kv { font-size: 14px; gap: 8px 36px; }
+#modalNfcXml .nx-opts label { font-size: 13px; }
+@media (max-width: 720px) { #modalNfcXml .modal-body { padding: 14px; min-height: 50vh; } }
+#modalNfcXml .modal-dialog, #modalNfcXml .modal-dialog.modal-xl { max-width: 1560px !important; width: 96vw !important; }
+#modalNfcXml .modal-body { min-height: 62vh; }
+
+/* v3: largura menor e sempre dentro da tela (o 96vw estourava a margem direita) */
+#modalNfcXml .modal-dialog, #modalNfcXml .modal-dialog.modal-xl { width: auto !important; max-width: min(1180px, calc(100vw - 48px)) !important; margin-left: auto !important; margin-right: auto !important; }
+#modalNfcXml .modal-body { min-height: 52vh; }
+
+/* pedido de compra por item */
+#modalNfcXml .nx-cc3 { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; flex-wrap: wrap; }
+#modalNfcXml .nx-cc3 label { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #718192; }
+#modalNfcXml .nx-cc3 select { width: 320px; }
+#modalNfcXml .nx-cc3 small { color: #6f7f90; }
+#modalNfcXml .nx-ped { min-width: 230px; }
+#modalNfcXml .nx-ped-det { width: 100%; margin-top: 4px; font-size: 11.5px; }
+#modalNfcXml .nx-ped-det td { padding: 1px 4px; border-bottom: 1px dotted #dce4ec; }
+#modalNfcXml .nx-ped-det td:last-child { text-align: right; }
+#modalNfcXml .nx-ped-det td.neg { color: #d94752; }
+#modalNfcXml .nx-chip { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+#modalNfcXml .nx-chip.aviso { background: #fff3cd; color: #856404; }
+#modalNfcXml .nx-chip.erro { background: #f8d7da; color: #721c24; margin-right: 4px; }
+#modalNfcXml .nx-just { margin-top: 4px; font-size: 12px; }

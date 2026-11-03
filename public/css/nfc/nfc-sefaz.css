@@ -1,0 +1,47 @@
+/* Certificado A1 e documentos da SEFAZ (/nfc). Escopado nos dois modais. */
+#modalNfcCert .sf-status, #modalNfcSefaz .sf-status { border: 1px solid #dce4ec; border-radius: 10px; padding: 10px 14px; font-size: 13px; background: #f7f9fb; }
+#modalNfcCert .sf-status.ok, #modalNfcSefaz .sf-status.ok { background: #e7f7ef; border-color: #b9e4cd; color: #155724; }
+#modalNfcCert .sf-status.erro, #modalNfcSefaz .sf-status.erro { background: #fdecee; border-color: #f2c1c6; color: #721c24; }
+#modalNfcCert .sf-status.aviso, #modalNfcSefaz .sf-status.aviso { background: #fff3cd; border-color: #ecd68c; color: #856404; }
+#modalNfcCert .sf-status b, #modalNfcSefaz .sf-status b { font-weight: 700; }
+#modalNfcCert .sf-status small, #modalNfcSefaz .sf-status small { display: block; opacity: .85; }
+#modalNfcCert .sf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 14px; }
+#modalNfcCert .sf-full { grid-column: 1 / -1; }
+#modalNfcCert label, #modalNfcSefaz .sf-f label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #718192; margin-bottom: 3px; display: block; }
+#modalNfcCert .sf-nota, #modalNfcSefaz .sf-nota { font-size: 12px; color: #6f7f90; margin: 12px 0 0; }
+#modalNfcSefaz .sf-barra { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+#modalNfcSefaz .sf-barra .sf-status { flex: 1; min-width: 280px; padding: 7px 12px; }
+#modalNfcSefaz .sf-acoes { display: flex; gap: 14px; align-items: center; }
+
+/* filtros e lote */
+#modalNfcSefaz .sf-filtros { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+#modalNfcSefaz .sf-filtros .sf-busca { flex: 1; min-width: 240px; }
+#modalNfcSefaz .sf-filtros .sf-btns { display: flex; gap: 6px; }
+#modalNfcSefaz .sf-lote { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #e8f2ff; border: 1px solid #b6d4f2; border-radius: 8px; padding: 6px 12px; margin-bottom: 8px; font-size: 13px; color: #163a5f; }
+#modalNfcSefaz .sf-lote a { color: #087df1; font-weight: 600; }
+
+/* tabela compacta */
+#modalNfcSefaz .sf-rolagem { overflow: auto; max-height: 46vh; border: 1px solid #dce4ec; border-radius: 10px; }
+#modalNfcSefaz .sf-tabela { margin: 0; min-width: 860px; }
+#modalNfcSefaz .sf-tabela th { position: sticky; top: 0; background: #f7f9fb; font-size: 11px; text-transform: uppercase; color: #708091; z-index: 1; padding: 6px 8px; }
+#modalNfcSefaz .sf-tabela td { font-size: 13px; vertical-align: middle; padding: 5px 8px; }
+#modalNfcSefaz .sf-tabela .r { text-align: right; white-space: nowrap; }
+#modalNfcSefaz .sf-tabela .sf-chk { width: 34px; text-align: center; }
+#modalNfcSefaz .sf-tabela .sf-acao { width: 112px; white-space: nowrap; text-align: right; }
+#modalNfcSefaz .sf-mini { padding: 2px 9px; font-size: 12px; line-height: 1.5; }
+#modalNfcSefaz .sf-chave { font-family: monospace; font-size: 10.5px; color: #6f7f90; word-break: break-all; display: block; line-height: 1.25; }
+#modalNfcSefaz .sf-vazio { text-align: center; color: #6f7f90; padding: 26px !important; }
+#modalNfcSefaz .sf-pager { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12.5px; color: #6f7f90; }
+#modalNfcSefaz .modal-dialog, #modalNfcCert .modal-dialog { max-width: min(1180px, calc(100vw - 48px)); }
+#modalNfcCert .modal-dialog { max-width: 560px; }
+#modalNfcSefaz .sf-badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+#modalNfcSefaz .sf-badge.ok { background: #e7f7ef; color: #18824f; }
+#modalNfcSefaz .sf-badge.warn { background: #fff3dd; color: #a3690d; }
+#modalNfcSefaz .sf-badge.info { background: #e8f2ff; color: #1766bf; }
+#modalNfcSefaz .sf-badge.manual { background: #eef0f3; color: #627181; }
+@media (max-width: 720px) { #modalNfcCert .sf-grid { grid-template-columns: 1fr; } }
+/* o cabecalho fixo do sistema cobria o topo dos dialogos */
+#modalNfcSefaz .modal-dialog, #modalNfcCert .modal-dialog { margin-top: 96px !important; align-items: flex-start; min-height: 0; }
+
+.nfm-btn.nfm-inativo { opacity: .6; }
+.nfm-btn.nfm-inativo:hover { opacity: .85; }

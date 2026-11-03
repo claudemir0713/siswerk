@@ -1,0 +1,4 @@
+Nova opcao Nota + Financeiro na Analise da Solicitacao.
+Gera nfc, nfc_itens e fluxo sem criar pedido.
+Atualiza saldo/status dos itens e status da solicitacao.
+Exige um unico fornecedor, valida duplicidade, saldos e parcelas.

@@ -1,0 +1,132 @@
+/* Financeiro - listagem, observacoes e resumo (layout da tela /financeiro do Werk, adaptado ao Schmitt) */
+.linha-principal-financeiro td { border-bottom: 0 !important; }
+.linha-observacao-financeiro td { background: #f7f9fa !important; border-top: 0 !important; border-bottom: 2px solid #c9d1d6 !important; padding: 6px 12px !important; text-align: left !important; }
+.observacao-financeiro { display: flex; align-items: flex-start; gap: 7px; color: #5f6b72; line-height: 1.35; white-space: normal; word-break: break-word; }
+.observacao-financeiro i { color: #6c8f83; margin-top: 2px; }
+.observacao-financeiro strong { color: #4f625c; white-space: nowrap; }
+.observacao-financeiro-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Filtros: fonte menor e altura padronizada dos campos */
+#fluxo .form-group { margin-bottom: 10px; font-size: 12px; }
+#fluxo select,
+#fluxo input.form-control,
+#fluxo input[type="text"],
+#fluxo input[type="date"] {
+    height: 34px !important;
+    min-height: 34px;
+    padding: 4px 10px !important;
+    font-size: 12px !important;
+    line-height: 1.4;
+    box-sizing: border-box;
+}
+#fluxo .select2-container .select2-selection--single { height: 34px !important; }
+#fluxo .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 32px !important; font-size: 12px !important; }
+#fluxo .select2-container--default .select2-selection--single .select2-selection__arrow { height: 32px !important; }
+#fluxo .btn { font-size: 12px; padding: 6px 14px; }
+    
+
+#wfResumo{--navy:#173e5d;--ink:#183149;--muted:#6e8192;--line:#dbe4eb;margin:0 0 22px;color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif}
+#wfResumo *{box-sizing:border-box}
+#wfResumo .wf-head{display:flex;align-items:flex-end;justify-content:space-between;margin:0 2px 12px}
+#wfResumo .wf-head h2{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
+#wfResumo .wf-head p{margin:3px 0 0;color:var(--muted);font-size:11px}
+#wfResumo .wf-toggle{display:flex;background:#dfe8ee;border-radius:9px;padding:3px}
+#wfResumo .wf-toggle button{border:0;padding:6px 11px;border-radius:7px;background:transparent;color:#607588;cursor:pointer;font-weight:700;font-size:12px}
+#wfResumo .wf-toggle button.active{background:#fff;color:var(--navy);box-shadow:0 2px 8px #7890a52b}
+#wfResumo .wf-cards{display:grid;grid-template-columns:.86fr 1.05fr 1.05fr 1.05fr;gap:16px}
+#wfResumo .wf-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0 16px 14px;box-shadow:0 7px 18px #173e5d0d;overflow:hidden;position:relative}
+#wfResumo .wf-card:before{content:"";display:block;height:4px;margin:0 -16px 12px;background:var(--accent)}
+#wfResumo .wf-title{display:flex;align-items:center;justify-content:space-between}
+#wfResumo .wf-title h3{margin:0;font-size:12px;letter-spacing:.35px;font-weight:700;color:var(--ink)}
+#wfResumo .wf-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 13%,white);color:var(--accent);font-size:14px}
+#wfResumo .wf-main{font-size:19px;font-weight:800;letter-spacing:-.4px;margin-top:12px;white-space:nowrap}
+#wfResumo .wf-caption{font-size:10.5px;color:var(--muted);margin-top:4px}
+#wfResumo .wf-divider{height:1px;background:#e8eef2;margin:12px 0 8px}
+#wfResumo .wf-metric{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin:7px 0}
+#wfResumo .wf-metric span:first-child{color:#687d8e}
+#wfResumo .wf-metric strong{font-variant-numeric:tabular-nums}
+#wfResumo .wf-variation{background:#edf8f3;color:#26845f;padding:3px 7px;border-radius:7px;font-size:11px}
+#wfResumo .wf-variation.negative{background:#fff0ef;color:#c84b45}
+#wfResumo .wf-variation.zero{background:transparent;color:#8998a5}
+#wfResumo .wf-account{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#wfResumo .wf-mini{background:#f4f8fa;border-radius:10px;padding:9px 10px}
+#wfResumo .wf-mini span{font-size:10px;color:#718494;display:block;margin-bottom:6px}
+#wfResumo .wf-mini strong{font-size:13px;white-space:nowrap}
+#wfResumo .wf-details{display:none}
+#wfResumo.show-details .wf-compact{display:none}
+#wfResumo.show-details .wf-details{display:block}
+#wfResumo .wf-detail-title{color:#7a8e9e;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin:10px 0 6px}
+#wfResumo .zero{color:#8998a5}
+#wfResumo .wf-note{margin-top:8px;font-size:10.5px;color:#9c690f;background:#fff8eb;border-radius:7px;padding:5px 8px;cursor:help}
+@media(max-width:1150px){#wfResumo .wf-cards{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){#wfResumo .wf-cards{grid-template-columns:1fr}#wfResumo .wf-head{align-items:flex-start;gap:12px;flex-direction:column}}
+    
+/* Chosen dos filtros: texto e seta centralizados na vertical (altura padrao dos campos = 34px) */
+#fluxo .chosen-container { width: 100% !important; font-size: 12px; }
+#fluxo .chosen-container-single .chosen-single { display: flex; align-items: center; height: 34px; padding: 0 30px 0 10px; line-height: normal; border-radius: 4px; }
+#fluxo .chosen-container-single .chosen-single span { margin-right: 0; line-height: normal; }
+#fluxo .chosen-container-single .chosen-single div { top: 0; right: 4px; width: 20px; height: 100%; }
+#fluxo .chosen-container-single .chosen-single div b { background-position: 0 7px; }
+#fluxo .chosen-container-single .chosen-search input[type="text"] { height: 28px; }
+/* Codigos (NF, Dpl, Serie) menores; nomes (Pessoa, Conta, Centro de custo) maiores */
+#fluxo .form-group.col-md-2 input.form-control { min-width: 0; }
+@media (max-width: 767px) {
+    #fluxo .form-group { flex: 0 0 100%; max-width: 100%; }
+}
+
+/* ===== Visual da tela Financeiro do Werk (escopo: .financeiro-werk) =====
+   Reproduz o que a tela recebe la: Bootstrap 4 + custom.css + werk-modern.css. As declaracoes abaixo neutralizam
+   o estilo do shell do Schmitt dentro desta tela. */
+.financeiro-werk { color: #212529; font-size: 16px; }
+.financeiro-werk > table:first-of-type { width: 100%; margin: 0 0 1rem; background: transparent; }
+.financeiro-werk > table:first-of-type td { border: 0; padding: .3rem 0; }
+.financeiro-werk > table:first-of-type h6 { margin: 0; font-size: 1.25rem; font-weight: 500; color: #18334d; }
+
+/* botoes (werk-modern: .btn radius 9px, peso 600) */
+.financeiro-werk .btn { border-radius: 9px !important; font-weight: 600; line-height: 1.5; box-shadow: none; }
+.financeiro-werk .btn.btn-sm { padding: .25rem .5rem; min-height: 0; height: auto; }
+.financeiro-werk .btn.btn-block { display: block; width: 100%; }
+.financeiro-werk .btn-outline-primary { color: #007bff; border: 1px solid #007bff; background: transparent; }
+.financeiro-werk .btn-outline-secondary { color: #6c757d; border: 1px solid #6c757d; background: transparent; }
+.financeiro-werk .btn-outline-success { color: #28a745; border: 1px solid #28a745; background: transparent; }
+.financeiro-werk .btn-outline-danger { color: #dc3545; border: 1px solid #dc3545; background: transparent; }
+.financeiro-werk .btn-outline-warning { color: #ffc107; border: 1px solid #ffc107; background: transparent; }
+.financeiro-werk .btn-outline-info { color: #17a2b8; border: 1px solid #17a2b8; background: transparent; }
+
+/* barra de acoes: tabela branca, 5% por celula */
+.financeiro-werk table.table-condensed.fonte-8 { width: 100%; margin-bottom: 1rem; background: #fff; border-collapse: collapse; }
+.financeiro-werk table.table-condensed.fonte-8 td { padding: .75rem; border-top: 1px solid #dee2e6; vertical-align: top; text-align: center; }
+
+/* grade financeira */
+.financeiro-werk .scroll { height: 375px; overflow-y: auto; margin: 0; }
+.financeiro-werk table.tabela-ordenavel { width: 100%; margin-bottom: 1rem; background: #fff; border-collapse: collapse; color: #212529; }
+.financeiro-werk table.tabela-ordenavel th,
+.financeiro-werk table.tabela-ordenavel td { padding: .75rem; vertical-align: top; border: 1px solid #dee2e6; font-size: 9px; text-transform: none; letter-spacing: 0; white-space: normal; }
+.financeiro-werk table.tabela-ordenavel thead th { background: #edf3f7; color: #38566e; vertical-align: bottom; border-bottom: 2px solid #dee2e6; text-align: center; font-weight: 700; position: sticky; top: 0; z-index: 2; cursor: pointer; user-select: none; }
+.financeiro-werk table.tabela-ordenavel tbody td .btn { width: 100%; padding: .25rem .5rem; margin: 0; }
+.financeiro-werk table.tabela-ordenavel tbody td a { display: inline; }
+.financeiro-werk .icone-ordem { margin-left: 5px; opacity: .6; }
+.financeiro-werk table.tabela-ordenavel tr.bg-azul td { background: #fff; }
+.linha-observacao-financeiro td { font-size: 9px; }
+.financeiro-werk .row { margin-right: -15px; margin-left: -15px; }
+.financeiro-werk > hr { margin: 1rem 0; border-top: 1px solid rgba(0,0,0,.1); }
+@media (max-width: 767px) { .financeiro-werk .scroll { height: 320px; } }
+
+/* ===== Cabecalho da grade e cards do resumo (destaque) ===== */
+.financeiro-werk .scroll { height: auto !important; min-height: 220px; max-height: 52vh; overflow: auto; border: 1px solid #dbe4ec; border-radius: 12px 12px 0 0; margin: 0 !important; background: #fff; }
+.financeiro-werk table.tabela-ordenavel { margin: 0 !important; border-collapse: separate; border-spacing: 0; }
+.financeiro-werk table.tabela-ordenavel thead th {
+    position: sticky; top: 0; z-index: 3; padding: 10px 8px !important; vertical-align: middle !important; text-align: center;
+    background: linear-gradient(180deg, #f4f8fb 0%, #e3ecf3 100%) !important; color: #27465e !important;
+    font-size: 8.5px !important; font-weight: 800 !important; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap;
+    border: 0 !important; border-right: 1px solid #d3dfe9 !important; border-bottom: 2px solid #b9cbda !important; box-shadow: 0 2px 4px rgba(24,63,96,.06);
+}
+.financeiro-werk table.tabela-ordenavel thead th:first-child { border-top-left-radius: 11px; }
+.financeiro-werk table.tabela-ordenavel thead th:last-child { border-right: 0 !important; border-top-right-radius: 11px; }
+.financeiro-werk table.tabela-ordenavel thead th:hover { background: #dbe7f0 !important; }
+.financeiro-werk table.tabela-ordenavel thead th .icone-ordem { margin-left: 4px; color: #5f7f97; opacity: .8; font-size: 9px; }
+.financeiro-werk table.tabela-ordenavel thead th input[type="checkbox"] { width: 13px; height: 13px; vertical-align: middle; }
+
+#wfResumo { display: block !important; visibility: visible !important; margin: 0 0 24px !important; padding: 18px 16px 4px; background: #fff; border: 1px solid #dbe4ec; border-top: 0; border-radius: 0 0 12px 12px; }
+#wfResumo .wf-cards { display: grid !important; }
+#wfResumo .wf-card { display: block !important; box-shadow: 0 6px 18px rgba(24,63,96,.10); }

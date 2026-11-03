@@ -1,0 +1,83 @@
+# Ambiente descartavel da rede de regressao (ver README.md desta pasta).
+#
+# Nao e o compose de producao: aquele depende da rede `coolify` e publica a
+# 3306 no host. Aqui o que importa ser igual a producao e igual:
+#   - a imagem do app e construida pelo MESMO Dockerfile, a partir de um commit
+#     (`git archive <ref> | docker build`), em linux/amd64 como a VPS;
+#   - o MariaDB e a mesma imagem 10.6 com os mesmos flags.
+# O que muda de proposito: portas so em 127.0.0.1, senhas fixas de teste (o
+# banco e descartavel, em tmpfs) e SESSION_SECURE_COOKIE=false, porque aqui o
+# acesso e por http.
+
+name: dschmitt-regressao
+
+services:
+  app:
+    image: ${IMAGEM:?defina IMAGEM, ex. dschmitt:l8}
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:${PORTA_APP:-8088}:80"
+    environment:
+      - APP_NAME=Grupo D. Schmitt
+      - APP_ENV=production
+      - APP_DEBUG=false
+      # Chave so de teste. Nada cifrado com ela sai deste ambiente.
+      - APP_KEY=base64:cmVncmVzc2FvLWxvY2FsLXNvbWVudGUtdGVzdGUtMDA=
+      - APP_URL=http://127.0.0.1:${PORTA_APP:-8088}
+      - LOG_CHANNEL=stderr
+      - LOG_LEVEL=warning
+      - VERSAO_JS=1.40
+      - VERSAO_CS=1.07
+      - FILESYSTEM_DRIVER=public
+      - DB_CONNECTION=mysql
+      - DB_HOST=mariadb
+      - DB_PORT=3306
+      - DB_DATABASE=schmitt_acesso
+      - DB_USERNAME=schmitt_app
+      - DB_PASSWORD=regressao
+      - CACHE_DRIVER=file
+      - QUEUE_CONNECTION=sync
+      - SESSION_DRIVER=file
+      # Com o relogio congelado (Dockerfile.relogio), o cookie de sessao nasce
+      # com validade em 27/08/2026; com 120 minutos o cliente HTTP ja o
+      # descartaria como vencido. Um ano de vida resolve sem mudar mais nada.
+      - SESSION_LIFETIME=525600
+      - SESSION_SECURE_COOKIE=false
+      - MAIL_MAILER=log
+      - MAIL_FROM_ADDRESS=nao-responda@dschmitt.com.br
+      - MAIL_FROM_NAME=Grupo D. Schmitt
+      # Bot desligado: sem token, sem chave de IA. A rede nunca chama servico externo.
+      - TELEGRAM_BOT_TOKEN=
+      - TELEGRAM_WEBHOOK_SECRET=segredo-de-teste
+      - BOT_COMPRAS_IA=claude
+      - ANTHROPIC_API_KEY=
+      - GEMINI_API_KEY=
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:10.6
+    platform: linux/amd64
+    command:
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+      - --lower-case-table-names=1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=256M
+    ports:
+      - "127.0.0.1:${PORTA_BANCO:-33061}:3306"
+    environment:
+      - MARIADB_ROOT_PASSWORD=regressao
+      - MARIADB_ROOT_HOST=localhost
+      - MARIADB_DATABASE=schmitt_acesso
+      - MARIADB_USER=schmitt_app
+      - MARIADB_PASSWORD=regressao
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+      start_period: 10s

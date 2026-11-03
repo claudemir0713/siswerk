@@ -1,0 +1,31 @@
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.env.backup
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+
+# Configuracao e segredos nunca vao para o repositorio.
+.env
+.env.*
+!.env.example
+
+# Dumps do banco: dados financeiros reais, nunca versionar.
+# (os scripts de deploy em docker/ sao excecao, ver !docker/*.sql)
+*.sql
+*.sql.gz
+!docker/*.sql
+
+# Backups e pacotes de correcao que o instalador do desenvolvedor gera dentro
+# do projeto (backups/, _backups/, *.zip, instalacao.log). Ficam so na maquina
+# dele; o historico do Git ja e o backup.
+/backups/
+/_backups/
+/diagnostico_unidades/
+*.zip
+instalacao.log

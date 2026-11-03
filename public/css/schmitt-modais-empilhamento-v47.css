@@ -1,0 +1,269 @@
+/* Schmitt V4.7
+ * Centraliza modais na area util, fora do menu lateral, e separa os estilos
+ * do modal financeiro e do modal de senha.
+ */
+:root {
+    --schmitt-sidebar-open: 220px;
+    --schmitt-sidebar-closed: 62px;
+    --schmitt-modal-gutter: 18px;
+}
+
+/* O backdrop continua cobrindo toda a janela. */
+.modal-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    background: #10283b !important;
+}
+
+.modal-backdrop.show,
+.modal-backdrop.in {
+    opacity: .46 !important;
+}
+
+/* Todo modal gerenciado ocupa somente a area util a direita do menu. */
+.modal.schmitt-managed-modal {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: var(--schmitt-sidebar-open) !important;
+    width: calc(100vw - var(--schmitt-sidebar-open)) !important;
+    padding: 8px var(--schmitt-modal-gutter) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    text-align: center !important;
+}
+
+.schmitt-sidebar-collapsed .modal.schmitt-managed-modal {
+    left: var(--schmitt-sidebar-closed) !important;
+    width: calc(100vw - var(--schmitt-sidebar-closed)) !important;
+}
+
+.modal.schmitt-managed-modal::before {
+    display: inline-block;
+    width: 0;
+    height: 100%;
+    vertical-align: middle;
+    content: '';
+}
+
+.modal.schmitt-managed-modal .modal-dialog {
+    display: inline-block !important;
+    margin: 0 auto !important;
+    text-align: left !important;
+    vertical-align: middle !important;
+    transform: none !important;
+}
+
+.modal.schmitt-managed-modal .modal-content {
+    width: 100% !important;
+    border: 1px solid rgba(20, 59, 96, .13) !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+    box-shadow: 0 24px 70px rgba(10, 35, 54, .25) !important;
+}
+
+/* Financeiro amplo. */
+.modal.schmitt-finance-modal .modal-dialog {
+    width: min(1320px, calc(100vw - var(--schmitt-sidebar-open) - 52px)) !important;
+    max-width: 1320px !important;
+}
+
+.schmitt-sidebar-collapsed .modal.schmitt-finance-modal .modal-dialog {
+    width: min(1320px, calc(100vw - var(--schmitt-sidebar-closed) - 52px)) !important;
+}
+
+.modal.schmitt-finance-modal .modal-content {
+    max-height: calc(100vh - 16px) !important;
+    overflow: hidden !important;
+}
+
+.modal.schmitt-finance-modal .modal-header {
+    min-height: 52px !important;
+    padding: 10px 52px 8px 18px !important;
+    border-bottom: 1px solid #dfe7ee !important;
+    background: #fff !important;
+}
+
+.modal.schmitt-finance-modal .modal-title {
+    margin: 0 !important;
+    color: #18334a !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+}
+
+.modal.schmitt-finance-modal .modal-body {
+    max-height: none !important;
+    padding: 11px 16px 8px !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+}
+
+.modal.schmitt-finance-modal .modal-footer {
+    min-height: 50px !important;
+    padding: 7px 16px !important;
+    border-top: 1px solid #dfe7ee !important;
+    background: #fafcfd !important;
+}
+
+/* Modal de senha independente e compacto. */
+.modal.schmitt-password-modal .modal-dialog {
+    width: min(480px, calc(100vw - var(--schmitt-sidebar-open) - 44px)) !important;
+    max-width: 480px !important;
+}
+
+.schmitt-sidebar-collapsed .modal.schmitt-password-modal .modal-dialog {
+    width: min(480px, calc(100vw - var(--schmitt-sidebar-closed) - 44px)) !important;
+}
+
+.modal.schmitt-password-modal .modal-content {
+    overflow: hidden !important;
+}
+
+.modal.schmitt-password-modal .modal-header {
+    position: relative !important;
+    min-height: 60px !important;
+    padding: 15px 52px 12px 18px !important;
+    border-bottom: 1px solid #dfe7ee !important;
+    background: #fff !important;
+}
+
+.modal.schmitt-password-modal .modal-header,
+.modal.schmitt-password-modal .modal-header * {
+    color: #18334a !important;
+}
+
+.modal.schmitt-password-modal .modal-title,
+.modal.schmitt-password-modal .modal-header h1,
+.modal.schmitt-password-modal .modal-header h2,
+.modal.schmitt-password-modal .modal-header h3,
+.modal.schmitt-password-modal .modal-header h4,
+.modal.schmitt-password-modal .modal-header h5 {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+}
+
+.modal.schmitt-password-modal .schmitt-modal-subtitle {
+    display: none !important;
+}
+
+.modal.schmitt-password-modal .modal-header .close,
+.modal.schmitt-password-modal .close {
+    position: absolute !important;
+    top: 12px !important;
+    right: 14px !important;
+    width: 34px !important;
+    height: 34px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: #f0f4f7 !important;
+    color: #64798b !important;
+    font-size: 22px !important;
+    line-height: 32px !important;
+    text-shadow: none !important;
+    opacity: 1 !important;
+}
+
+.modal.schmitt-password-modal .modal-body {
+    max-height: none !important;
+    padding: 18px !important;
+    overflow: visible !important;
+}
+
+.modal.schmitt-password-modal .form-group {
+    margin-bottom: 13px !important;
+}
+
+.modal.schmitt-password-modal label {
+    margin-bottom: 5px !important;
+    color: #31495e !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+}
+
+.modal.schmitt-password-modal .form-control,
+.modal.schmitt-password-modal input {
+    width: 100% !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    border: 1px solid #ccd8e2 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    color: #263d51 !important;
+    font-size: 12px !important;
+    box-shadow: none !important;
+}
+
+.modal.schmitt-password-modal .form-control:focus,
+.modal.schmitt-password-modal input:focus {
+    border-color: #58aeb5 !important;
+    box-shadow: 0 0 0 3px rgba(15, 127, 136, .10) !important;
+}
+
+.modal.schmitt-password-modal .modal-footer {
+    display: flex !important;
+    min-height: 58px !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 9px !important;
+    padding: 10px 18px !important;
+    border-top: 1px solid #dfe7ee !important;
+    background: #fafcfd !important;
+}
+
+.modal.schmitt-password-modal .modal-footer .btn,
+.modal.schmitt-password-modal button[type='submit'] {
+    width: auto !important;
+    min-width: 110px !important;
+    min-height: 38px !important;
+    margin: 0 !important;
+    padding: 7px 14px !important;
+    border-radius: 8px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+}
+
+/* Impede heranca de regras antigas de largura total. */
+.modal.schmitt-password-modal .btn-block,
+.modal.schmitt-finance-modal .btn-block {
+    display: inline-block !important;
+    width: auto !important;
+}
+
+/* Quando dois modais estiverem abertos, somente o modal do topo recebe interacao. */
+.modal.schmitt-managed-modal:not(.schmitt-modal-top) {
+    pointer-events: none !important;
+}
+
+.modal.schmitt-managed-modal.schmitt-modal-top {
+    pointer-events: auto !important;
+}
+
+@media (max-width: 991px) {
+    .modal.schmitt-managed-modal,
+    .schmitt-sidebar-collapsed .modal.schmitt-managed-modal {
+        left: 0 !important;
+        width: 100vw !important;
+        padding: 6px !important;
+    }
+
+    .modal.schmitt-finance-modal .modal-dialog,
+    .schmitt-sidebar-collapsed .modal.schmitt-finance-modal .modal-dialog {
+        width: calc(100vw - 12px) !important;
+    }
+
+    .modal.schmitt-finance-modal .modal-body {
+        max-height: calc(100vh - 108px) !important;
+        overflow-y: auto !important;
+    }
+
+    .modal.schmitt-password-modal .modal-dialog,
+    .schmitt-sidebar-collapsed .modal.schmitt-password-modal .modal-dialog {
+        width: min(480px, calc(100vw - 20px)) !important;
+    }
+}

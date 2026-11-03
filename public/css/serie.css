@@ -1,0 +1,37 @@
+:root{--serie-primary:#10a7a5;--serie-primary-dark:#07817f;--serie-text:#263747;--serie-muted:#718096;--serie-line:#e1e8ee;--serie-bg:#f5f7f8}.serie-page{font-family:inherit;color:var(--serie-text);padding:30px 26px 48px}.serie-page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:28px}.serie-eyebrow{text-transform:uppercase;letter-spacing:1.6px;font-size:13px;font-weight:800;color:var(--serie-primary-dark);margin-bottom:10px}.serie-title{font-size:38px;line-height:1.08;font-weight:800;margin:0 0 8px}.serie-subtitle{font-size:17px;color:var(--serie-muted);margin:0}.serie-card{background:#fff;border:1px solid var(--serie-line);border-radius:15px;box-shadow:0 12px 35px rgba(36,55,71,.08);overflow:hidden}.serie-card-header{display:flex;align-items:center;justify-content:space-between;padding:24px 27px;border-bottom:1px solid var(--serie-line)}.serie-card-title-wrap{display:flex;align-items:center;gap:15px}.serie-card-icon{width:50px;height:50px;border-radius:12px;background:#e8f8f8;color:var(--serie-primary-dark);display:flex;align-items:center;justify-content:center;font-size:21px}.serie-card-title{font-size:22px;font-weight:800;margin:0}.serie-card-desc{color:var(--serie-muted);font-size:15px;margin-top:3px}.serie-card-body{padding:28px 27px}.serie-filter-grid{display:grid;grid-template-columns:1fr 2fr 1fr auto;align-items:end;gap:16px}.serie-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}.serie-col-3{grid-column:span 3}.serie-col-6{grid-column:span 6}.serie-field label{display:block;font-size:14px;font-weight:800;color:#45566a;margin-bottom:8px}.serie-required{color:#dc3545}.serie-page .form-control{height:58px;border:1px solid #d6e0e8;border-radius:11px;padding:0 15px;font-size:16px;background:#fff}.serie-page .form-control:focus{border-color:var(--serie-primary);box-shadow:0 0 0 .2rem rgba(16,167,165,.12)}.serie-actions{display:flex;align-items:center;gap:10px}.serie-btn{height:55px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 20px;border:1px solid transparent;border-radius:11px;font-size:15px;font-weight:800;text-decoration:none;white-space:nowrap;cursor:pointer;transition:.2s}.serie-btn:hover{text-decoration:none;transform:translateY(-1px)}.serie-btn-primary{background:var(--serie-primary);border-color:var(--serie-primary);color:#fff;box-shadow:0 10px 20px rgba(16,167,165,.2)}.serie-btn-primary:hover{background:var(--serie-primary-dark);border-color:var(--serie-primary-dark);color:#fff}.serie-btn-light{background:#fff;border-color:#d6e0e8;color:#45566a}.serie-btn-light:hover{background:#f6f8fa;color:#263747}.serie-result-bar{display:flex;align-items:center;justify-content:space-between;padding:18px 26px;background:#fbfcfd;border-top:1px solid var(--serie-line);border-bottom:1px solid var(--serie-line);color:var(--serie-muted);font-size:14px}.serie-result-bar strong{color:var(--serie-text)}.serie-table-wrap{overflow-x:auto}.serie-table{width:100%;border-collapse:collapse}.serie-table th{background:#f8fafb;text-transform:uppercase;letter-spacing:.4px;color:#5f6f82;font-size:13px;padding:17px 22px;text-align:left}.serie-table td{padding:20px 22px;border-top:1px solid var(--serie-line);font-size:15px;vertical-align:middle}.serie-row-actions{display:flex;justify-content:flex-end;gap:8px}.serie-action-btn{width:40px;height:40px;border:1px solid #d9e2ea;border-radius:9px;background:#fff;color:#526478;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.serie-action-btn:hover{color:var(--serie-primary-dark);border-color:var(--serie-primary)}.serie-action-danger:hover{color:#c53030;border-color:#feb2b2;background:#fff5f5}.serie-card-footer{display:flex;justify-content:flex-end;gap:10px;padding:18px 27px;background:#fbfcfd;border-top:1px solid var(--serie-line)}.serie-pagination{padding:16px 22px;border-top:1px solid var(--serie-line)}.serie-pagination .pagination{margin:0;justify-content:flex-end}.serie-empty{text-align:center;padding:48px 20px;color:var(--serie-muted)}.serie-empty i,.serie-empty strong,.serie-empty span{display:block}.serie-empty i{font-size:30px;margin-bottom:12px}.serie-empty strong{color:var(--serie-text);margin-bottom:4px}@media(max-width:1100px){.serie-filter-grid{grid-template-columns:1fr 2fr}.serie-filter-grid .serie-actions{grid-column:span 2}.serie-col-3,.serie-col-6{grid-column:span 6}}@media(max-width:650px){.serie-page{padding:22px 15px}.serie-page-header,.serie-result-bar{display:block}.serie-page-header .serie-actions{margin-top:16px}.serie-filter-grid{grid-template-columns:1fr}.serie-filter-grid .serie-actions{grid-column:auto;flex-wrap:wrap}.serie-col-3,.serie-col-6{grid-column:span 12}.serie-card-footer{flex-wrap:wrap}.serie-card-footer .serie-btn{flex:1}.serie-title{font-size:28px}}
+
+/* Padrao compacto unificado Schmitt */
+.serie-page{padding:18px 22px 28px}
+.serie-page-header{align-items:center;margin-bottom:16px}
+.serie-eyebrow{margin-bottom:4px;font-size:11px;letter-spacing:1.3px}
+.serie-title{margin-bottom:4px;font-size:30px;line-height:1.05}
+.serie-subtitle{font-size:14px;line-height:1.35}
+.serie-card{border-radius:13px}
+.serie-card-header{padding:15px 20px}
+.serie-card-title-wrap{gap:11px}
+.serie-card-icon{width:42px;height:42px;border-radius:10px;font-size:18px}
+.serie-card-title{font-size:18px;line-height:1.2}
+.serie-card-desc{margin-top:1px;font-size:13px}
+.serie-card-body{padding:18px 20px}
+.serie-grid{gap:12px 14px}
+.serie-filter-grid{gap:12px;align-items:end}
+.serie-field{min-width:0}
+.serie-field label{margin-bottom:5px;font-size:12px}
+.serie-page .form-control,.serie-page select.form-control{height:40px;min-height:40px;padding:0 12px;font-size:13px;line-height:40px;border-radius:9px}
+.serie-page input.form-control{line-height:normal}
+.serie-page .chosen-container{width:100%!important;min-width:0}
+.serie-page .chosen-container-single .chosen-single{display:flex;align-items:center;height:40px;min-height:40px;padding:0 34px 0 12px;line-height:normal;border-radius:9px}
+.serie-page .chosen-container-single .chosen-single span{display:flex;align-items:center;height:38px;margin-right:0;font-size:13px;line-height:normal}
+.serie-page .chosen-container-single .chosen-single div{top:0;right:7px;display:flex;align-items:center;justify-content:center;width:20px;height:38px}
+.serie-page .chosen-container-single .chosen-single div b{background-position:0 9px}
+.serie-actions{gap:8px;flex-wrap:nowrap}
+.serie-btn{height:40px;padding:0 15px;border-radius:9px;font-size:13px}
+.serie-card-footer{padding:12px 20px}
+.serie-result-bar{padding:11px 18px;font-size:12px}
+.serie-table th{padding:11px 16px;font-size:11px}
+.serie-table td{padding:12px 16px;font-size:13px}
+.serie-action-btn{width:34px;height:34px;border-radius:8px;font-size:12px}
+.serie-pagination{padding:10px 16px}
+.serie-filter-grid{grid-template-columns:110px minmax(420px,1fr) 150px auto}.serie-col-3{grid-column:span 3}.serie-col-6{grid-column:span 6}
+@media(max-width:900px){.serie-filter-grid{grid-template-columns:1fr 2fr}.serie-filter-grid .serie-actions{grid-column:span 2}}
+@media(max-width:650px){.serie-page{padding:14px 10px 22px}.serie-title{font-size:24px}.serie-card-header,.serie-card-body,.serie-card-footer{padding-left:14px;padding-right:14px}.serie-filter-grid{grid-template-columns:1fr}.serie-filter-grid .serie-actions{grid-column:auto;flex-wrap:wrap}}

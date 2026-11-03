@@ -1,0 +1,30 @@
+html.rolagem-nativa-ativa,
+html.rolagem-nativa-ativa body,
+body.rolagem-nativa-ativa {
+    height: auto !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+}
+
+body.rolagem-nativa-ativa #container,
+body.rolagem-nativa-ativa #main-content,
+body.rolagem-nativa-ativa #wrapper,
+body.rolagem-nativa-ativa #wrapper-col-12 {
+    height: auto !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+body.rolagem-nativa-ativa .nicescroll-rails:not(.sidebar-nicescroll-rails) {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+body.rolagem-nativa-ativa #sidebar {
+    overflow-x: hidden;
+    overflow-y: auto;
+}

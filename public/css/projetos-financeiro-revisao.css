@@ -1,0 +1,223 @@
+.revisao-painel{margin:24px 0;background:#fff;border:1px solid #d7e3ec;border-radius:16px;box-shadow:0 12px 34px rgba(25,64,94,.08);overflow:hidden}.revisao-cabecalho{padding:25px 28px;border-bottom:1px solid #d8e3ec;background:#f9fbfc;display:flex;align-items:center;justify-content:space-between}.revisao-cabecalho h3{margin:0;color:#123f5e;font-size:26px;font-weight:800}.revisao-cabecalho p{margin:7px 0 0;color:#70859a}.revisao-cabecalho>span{padding:8px 14px;border-radius:20px;background:#dff8e9;color:#14834b;font-size:12px;font-weight:800}.revisao-corpo{padding:26px}.revisao-superior{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}.revisao-aviso{border:1px solid #9de1da;background:#edfbf9;border-radius:11px;padding:15px 18px;flex:1}.revisao-tabs{display:flex;gap:8px}.revisao-tabs button{border:1px solid #d4e0e8;background:#f4f7f9;color:#5e7387;border-radius:10px;padding:13px 17px;font-weight:800;white-space:nowrap}.revisao-tabs button.active{background:#123f5e;border-color:#123f5e;color:#fff}.revisao-tab{display:none}.revisao-tab.active{display:block}.revisao-card-interno{border:1px solid #d7e3ec!important;border-radius:13px!important;box-shadow:none!important;margin:0!important}.revisao-card-interno>.card-body{padding:0!important}.revisao-cabecalho-colunas{display:grid!important;grid-template-columns:1.15fr .65fr 1.15fr .55fr .55fr .65fr 1.15fr .55fr;gap:12px;margin:0!important;padding:15px 15px 4px!important}.revisao-cabecalho-colunas>.form-group{max-width:none!important;flex:none!important;width:auto!important;padding:0!important;margin:0!important;color:#526b80;font-size:11px!important;font-weight:800!important;text-transform:uppercase}.revisao-registro{display:block!important;width:100%!important}.revisao-linha{display:grid!important;grid-template-columns:1.15fr .65fr 1.15fr .55fr .55fr .65fr 1.15fr .55fr;gap:12px;align-items:center;margin:0!important;padding:10px 15px 15px!important;border-bottom:1px solid #e7edf2}.revisao-registro:last-child .revisao-linha{border-bottom:0}.revisao-linha>.form-group{max-width:none!important;flex:none!important;width:auto!important;padding:0!important;margin:0!important;display:block!important}.revisao-linha .form-control{width:100%!important;min-width:0!important;height:44px!important;border:1px solid #cad8e3!important;border-radius:8px!important;font-size:14px!important;padding:0 10px!important}.revisao-linha textarea.form-control{height:44px!important;padding-top:10px!important}.revisao-linha .form-group:last-child{display:flex!important;gap:7px!important;align-items:center!important;flex-wrap:nowrap!important}.revisao-linha .form-group:last-child .btn{height:40px!important;min-width:40px!important;margin:0!important}.revisao-linha .form-group:last-child br{display:none!important}.revisao-alerta{background:#fff8df;border:1px solid #efd480;border-radius:10px;padding:14px 17px;color:#775e00}.revisao-permuta{margin-top:18px;border:2px solid #ed9700;background:#fffaf1;border-radius:15px;padding:20px}.revisao-permuta-head{display:flex;align-items:center;justify-content:space-between}.revisao-permuta-head h4{margin:0;color:#123f5e;font-weight:800}.revisao-permuta-head> b{background:#fff0c9;color:#985f00;padding:8px 13px;border-radius:18px}.revisao-fluxos{display:grid;grid-template-columns:1fr 50px 1fr;gap:14px;align-items:center;margin-top:18px}.revisao-fluxo{background:#fff;border:1px solid #d6e1ea;border-radius:13px;padding:18px}.revisao-fluxo.entrada{border-left:5px solid #22a861}.revisao-fluxo.saida{border-left:5px solid #df4050}.revisao-fluxo h5{color:#123f5e;font-weight:800}.revisao-fluxo p{display:flex;justify-content:space-between;margin:0;padding:8px 0;border-bottom:1px dashed #d7e0e7}.revisao-fluxo p:last-child{border-bottom:0;font-size:17px}.revisao-seta{width:44px;height:44px;border-radius:50%;background:#edf3f7;display:grid;place-items:center;font-size:21px}.revisao-totais{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}.revisao-totais>div{background:#f4f7f9;border-radius:10px;padding:14px 16px;display:flex;justify-content:space-between}.revisao-totais .diferenca{background:#e6f8f5;color:#087e74}.revisao-rodape{margin-top:20px;border:1px solid #d7e3ec;border-radius:13px;padding:17px 20px;display:flex;align-items:center;justify-content:space-between}.revisao-rodape small{display:block;color:#718599;margin-top:4px}.revisao-voltar{background:#fff;border:1px solid #d4e0e8;color:#123f5e;font-weight:800;margin-right:8px}.revisao-confirmar{background:#2867e8;color:#fff;font-weight:800;padding:12px 19px}#revBem .card{margin:20px 0 0!important;border:1px solid #efb24f!important}#revBem .card-header{text-align:left!important;justify-content:flex-start!important;background:#fff8e8!important}@media(max-width:1200px){.revisao-superior{display:block}.revisao-tabs{margin-top:15px;overflow:auto}.revisao-cabecalho-colunas,.revisao-linha{grid-template-columns:repeat(4,1fr)}.revisao-fluxos{grid-template-columns:1fr}.revisao-seta{transform:rotate(90deg);margin:auto}}@media(max-width:760px){.revisao-cabecalho,.revisao-rodape{display:block}.revisao-cabecalho>span{display:inline-block;margin-top:12px}.revisao-cabecalho-colunas{display:none!important}.revisao-linha{grid-template-columns:1fr}.revisao-totais{grid-template-columns:1fr}.revisao-rodape>div:last-child{margin-top:14px}.revisao-confirmar{margin-top:8px;width:100%}}
+
+/* Ajuste pontual aprovado: somente a escrita das informacoes de CUB/moeda. */
+.financeiro-unidade-form .financeiro-cub-texto{font-size:14px!important;line-height:1.35!important;margin-top:4px!important;margin-bottom:8px!important;font-weight:600!important}.financeiro-unidade-form .financeiro-cub-texto b,.financeiro-unidade-form .financeiro-cub-texto i{font-size:inherit!important;line-height:inherit!important}
+
+/* Ajuste da aba Permuta: selecao de contas nos dois cards e grade do bem. */
+.revisao-conta-campo{padding:10px 0 13px;border-bottom:1px dashed #d7e0e7}.revisao-conta-campo label{display:block;margin-bottom:7px;color:#536b80;font-size:11px;font-weight:800;text-transform:uppercase}.revisao-conta-campo .form-control{width:100%;height:44px;border:1px solid #cad8e3;border-radius:8px;background:#fff;color:#123f5e;font-weight:700}.revisao-fluxo p span{color:#526b80}.revisao-fluxo p b{text-align:right;max-width:68%}#revBem #permutaBemCard>.card-body>.row{display:grid!important;grid-template-columns:1.05fr 2fr 2.65fr 1.15fr 1.45fr 1.55fr 1.8fr;gap:14px;margin:0!important}#revBem #permutaBemCard .form-group{max-width:none!important;flex:none!important;width:auto!important;padding:0!important;margin:0!important}#revBem #permutaBemCard .form-group.col-md-8{grid-column:span 4}#revBem #permutaBemCard .form-group.col-md-4{grid-column:span 3}#revBem #permutaBemCard .form-group.col-md-12{grid-column:1/-1}#revBem #permutaBemCard label{display:block;min-height:34px;margin-bottom:6px;color:#536b80;font-size:11px;font-weight:700;text-transform:uppercase}#revBem #permutaBemCard .form-control{width:100%;height:46px;border:1px solid #c9d7e2;border-radius:8px;font-size:13px}#revBem #permutaBemCard textarea.form-control{height:74px;resize:vertical}#revBem #permutaBemCard .card-body{padding:20px!important}.revisao-fluxos{align-items:stretch}.revisao-fluxo{display:flex;flex-direction:column}.revisao-fluxo h5{margin-bottom:5px}.revisao-fluxo p:last-child{margin-top:auto}@media(max-width:1300px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(4,1fr)}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4{grid-column:span 2}}@media(max-width:760px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:1fr}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4,#revBem #permutaBemCard .form-group.col-md-12{grid-column:1}}
+
+/* Correcao final da grade dos dados do bem em permuta. */
+#revBem #permutaBemCard{overflow:hidden!important}
+#revBem #permutaBemCard>.card-body{padding:20px!important;overflow:hidden!important}
+#revBem #permutaBemCard>.card-body>.row{display:grid!important;grid-template-columns:minmax(125px,.9fr) minmax(230px,1.75fr) minmax(260px,2fr) minmax(145px,1.05fr) minmax(180px,1.35fr) minmax(170px,1.2fr) minmax(220px,1.55fr)!important;gap:14px!important;align-items:end!important;margin:0!important;width:100%!important}
+#revBem #permutaBemCard .form-group{min-width:0!important;max-width:none!important;flex:none!important;width:auto!important;padding:0!important;margin:0!important}
+#revBem #permutaBemCard label{display:block!important;min-height:18px!important;margin:0 0 7px!important;white-space:normal!important;line-height:1.25!important}
+#revBem #permutaBemCard .form-control{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;height:46px!important;padding:0 12px!important;box-sizing:border-box!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#revBem #permutaBemCard select.form-control{padding-right:30px!important;background-position:right 10px center!important}
+#revBem #permutaBemCard textarea.form-control{height:66px!important;min-height:66px!important;padding:10px 12px!important;resize:vertical!important;overflow:auto!important}
+#revBem #permutaBemCard .form-group.col-md-8{grid-column:1 / span 4!important}
+#revBem #permutaBemCard .form-group.col-md-4{grid-column:5 / -1!important}
+#revBem #permutaBemCard .form-group.col-md-12{grid-column:1 / -1!important}
+#revBem #permutaBemCard #permuta_descricao{min-width:0!important}
+#revBem #permutaBemCard #permuta_conta_saida{font-size:12px!important}
+#revBem #permutaBemCard #permuta_situacao{font-size:12px!important}
+@media(max-width:1500px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:minmax(120px,.85fr) minmax(190px,1.35fr) minmax(240px,1.7fr) minmax(135px,1fr) minmax(165px,1.2fr) minmax(160px,1.1fr) minmax(205px,1.4fr)!important;gap:12px!important}}
+@media(max-width:1250px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(4,minmax(0,1fr))!important}#revBem #permutaBemCard .form-group.col-md-8{grid-column:1 / span 2!important}#revBem #permutaBemCard .form-group.col-md-4{grid-column:3 / -1!important}}
+@media(max-width:850px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(2,minmax(0,1fr))!important}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4{grid-column:1 / -1!important}}
+@media(max-width:560px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:1fr!important}#revBem #permutaBemCard .form-group,#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4,#revBem #permutaBemCard .form-group.col-md-12{grid-column:1!important}}
+
+/* Remove duplicidades do cadastro do bem e garante que todos os campos caibam no card. */
+#revBem #permutaBemCard .permuta-conta-saida-oculta{display:none!important}
+#revBem #permutaBemCard select.controle-nativo-oculto{display:none!important}
+#revBem #permutaBemCard>.card-body>.row{grid-template-columns:minmax(130px,.9fr) minmax(260px,1.8fr) minmax(155px,1.05fr) minmax(190px,1.3fr) minmax(175px,1.15fr) minmax(210px,1.4fr)!important;gap:14px!important}
+#revBem #permutaBemCard .bootstrap-select,#revBem #permutaBemCard .select2-container{width:100%!important;max-width:100%!important;min-width:0!important}
+#revBem #permutaBemCard .bootstrap-select>.dropdown-toggle{height:46px!important;width:100%!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#revBem #permutaBemCard .form-group.col-md-8{grid-column:1 / span 3!important}
+#revBem #permutaBemCard .form-group.col-md-4{grid-column:4 / -1!important}
+#revBem #permutaBemCard .form-group.col-md-12{grid-column:1 / -1!important}
+@media(max-width:1450px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(3,minmax(0,1fr))!important}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4{grid-column:span 3!important}}
+@media(max-width:850px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(2,minmax(0,1fr))!important}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4,#revBem #permutaBemCard .form-group.col-md-12{grid-column:1 / -1!important}}
+@media(max-width:560px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:1fr!important}}
+
+
+/* AJUSTE_FINAL_PERMUTA_LAYOUT_20260930 */
+#revBem,#revBem #permutaBemCard,#revBem #permutaBemCard>.card-body,#revBem #permutaBemCard>.card-body>.row{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+#revBem #permutaBemCard{overflow:hidden!important}
+#revBem #permutaBemCard>.card-body{padding-left:42px!important;padding-right:42px!important;overflow:hidden!important}
+#revBem #permutaBemCard>.card-body>.row{display:grid!important;grid-template-columns:minmax(0,.90fr) minmax(0,1.75fr) minmax(0,1.05fr) minmax(0,1.30fr) minmax(0,1.20fr) minmax(0,1.45fr)!important;column-gap:16px!important;row-gap:18px!important;margin:0!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group{width:auto!important;max-width:100%!important;min-width:0!important;flex:none!important;padding:0!important;margin:0!important;box-sizing:border-box!important}
+#revBem #permutaBemCard .form-control,#revBem #permutaBemCard select,#revBem #permutaBemCard input,#revBem #permutaBemCard textarea{display:block;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+#revBem #permutaBemCard #permuta_tipo_bem,#revBem #permutaBemCard #permuta_situacao{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;height:58px!important;padding:0 16px!important;clip:auto!important;clip-path:none!important;pointer-events:auto!important;font-size:16px!important;background-color:#fff!important}
+#revBem #permutaBemCard [data-permuta-select-normalizado="1"]+.bootstrap-select,#revBem #permutaBemCard [data-permuta-select-normalizado="1"]~.bootstrap-select{display:none!important}
+#revBem #permutaBemCard .form-group.col-md-8{grid-column:1 / span 3!important}
+#revBem #permutaBemCard .form-group.col-md-4{grid-column:4 / -1!important}
+#revBem #permutaBemCard .form-group.col-md-12{grid-column:1 / -1!important}
+@media(max-width:1450px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(3,minmax(0,1fr))!important}#revBem #permutaBemCard>.card-body>.row>.form-group{grid-column:auto!important}#revBem #permutaBemCard .form-group.col-md-8,#revBem #permutaBemCard .form-group.col-md-4,#revBem #permutaBemCard .form-group.col-md-12{grid-column:1 / -1!important}}
+@media(max-width:850px){#revBem #permutaBemCard>.card-body{padding-left:20px!important;padding-right:20px!important}#revBem #permutaBemCard>.card-body>.row{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:minmax(0,1fr)!important}}
+
+
+/* AJUSTE_DEFINITIVO_SELECTS_UNICOS_V3 */
+#revBem #permutaBemCard .permuta-tipo-bem-unico .bootstrap-select,
+#revBem #permutaBemCard .permuta-tipo-bem-unico .select2-container,
+#revBem #permutaBemCard .permuta-situacao-unica .bootstrap-select,
+#revBem #permutaBemCard .permuta-situacao-unica .select2-container,
+#revBem #permutaBemCard .form-group:has(>#permuta_tipo_bem) .bootstrap-select,
+#revBem #permutaBemCard .form-group:has(>#permuta_tipo_bem) .select2-container,
+#revBem #permutaBemCard .form-group:has(>#permuta_situacao) .bootstrap-select,
+#revBem #permutaBemCard .form-group:has(>#permuta_situacao) .select2-container{display:none!important}
+#revBem #permutaBemCard #permuta_tipo_bem,#revBem #permutaBemCard #permuta_situacao{display:block!important;width:100%!important;max-width:100%!important;height:58px!important;line-height:normal!important;text-overflow:ellipsis!important;white-space:nowrap!important;overflow:hidden!important}
+#revBem #permutaBemCard #permuta_situacao{font-size:14px!important;padding-right:32px!important}
+@media(min-width:1451px){#revBem #permutaBemCard>.card-body>.row{grid-template-columns:minmax(0,.90fr) minmax(0,1.65fr) minmax(0,1.02fr) minmax(0,1.25fr) minmax(0,1.18fr) minmax(235px,1.55fr)!important}}
+
+
+/* CORRECAO_ESTRUTURAL_SELECTS_V4 */
+#revBem #permutaBemCard .permuta-tipo-bem-unico>.bootstrap-select,
+#revBem #permutaBemCard .permuta-tipo-bem-unico>.select2-container,
+#revBem #permutaBemCard .permuta-tipo-bem-unico>button.dropdown-toggle,
+#revBem #permutaBemCard .permuta-situacao-unica>.bootstrap-select,
+#revBem #permutaBemCard .permuta-situacao-unica>.select2-container,
+#revBem #permutaBemCard .permuta-situacao-unica>button.dropdown-toggle{display:none!important}
+#revBem #permutaBemCard .permuta-tipo-bem-unico>#permuta_tipo_bem,
+#revBem #permutaBemCard .permuta-situacao-unica>#permuta_situacao{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:58px!important;margin:0!important;clip:auto!important;clip-path:none!important;pointer-events:auto!important;appearance:auto!important;-webkit-appearance:auto!important}
+#revBem #permutaBemCard .permuta-situacao-unica>#permuta_situacao{font-size:14px!important;padding-left:14px!important;padding-right:30px!important}
+
+
+/* CORRECAO_FINAL_BLADE_SELECT_UNICO_V5 */
+#revBem #permutaBemCard .permuta-select-nativo-unico>.bootstrap-select,
+#revBem #permutaBemCard .permuta-select-nativo-unico>.select2-container,
+#revBem #permutaBemCard .permuta-select-nativo-unico>button,
+#revBem #permutaBemCard .permuta-select-nativo-unico>.dropdown-toggle{display:none!important}
+#revBem #permutaBemCard .permuta-select-nativo-unico>select.form-control{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:58px!important;margin:0!important;clip:auto!important;clip-path:none!important;pointer-events:auto!important}
+#revBem #permutaBemCard .form-group:has(#permuta_tipo_bem) .bootstrap-select,
+#revBem #permutaBemCard .form-group:has(#permuta_tipo_bem) button.dropdown-toggle,
+#revBem #permutaBemCard .form-group:has(#permuta_situacao) .bootstrap-select,
+#revBem #permutaBemCard .form-group:has(#permuta_situacao) button.dropdown-toggle{display:none!important}
+
+
+/* ALINHAMENTO_VERTICAL_PRIMEIRA_LINHA_V6 */
+#revBem #permutaBemCard>.card-body>.row{align-items:start!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta){display:flex!important;flex-direction:column!important;align-self:start!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>label{display:flex!important;align-items:flex-end!important;min-height:20px!important;height:20px!important;margin:0 0 10px 0!important;line-height:20px!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>.form-control,
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>select.form-control,
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>input.form-control{display:block!important;width:100%!important;max-width:100%!important;height:58px!important;min-height:58px!important;max-height:58px!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;line-height:56px!important;box-sizing:border-box!important;align-self:stretch!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>select.form-control{line-height:normal!important}
+#revBem #permutaBemCard #permuta_data_entrega{height:58px!important;min-height:58px!important;max-height:58px!important}
+
+
+/* ALTURA_COMPACTA_PRIMEIRA_LINHA_V7 */
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>.form-control,
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>select.form-control,
+#revBem #permutaBemCard>.card-body>.row>.form-group:nth-child(-n+7):not(.permuta-conta-saida-oculta)>input.form-control,
+#revBem #permutaBemCard .permuta-select-nativo-unico>select.form-control,
+#revBem #permutaBemCard #permuta_tipo_bem,
+#revBem #permutaBemCard #permuta_situacao,
+#revBem #permutaBemCard #permuta_data_entrega{height:46px!important;min-height:46px!important;max-height:46px!important;line-height:44px!important;padding-top:0!important;padding-bottom:0!important}
+#revBem #permutaBemCard #permuta_tipo_bem,
+#revBem #permutaBemCard #permuta_situacao{line-height:normal!important;font-size:16px!important}
+
+
+/* PADRAO_COMPACTO_TODAS_ABAS_V8 */
+#financeiroRevisaoModerna .revisao-cabecalho-colunas{align-items:end!important}
+#financeiroRevisaoModerna .revisao-cabecalho-colunas>.form-group{display:flex!important;align-items:flex-end!important;min-height:20px!important;line-height:20px!important}
+#financeiroRevisaoModerna .revisao-linha{align-items:center!important}
+#financeiroRevisaoModerna .revisao-linha>.form-group,
+#financeiroRevisaoModerna .revisao-linha>[class*="col-"]{min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;align-self:center!important}
+#financeiroRevisaoModerna .revisao-linha .form-control,
+#financeiroRevisaoModerna .revisao-linha input.form-control,
+#financeiroRevisaoModerna .revisao-linha select.form-control,
+#financeiroRevisaoModerna .revisao-linha textarea.form-control,
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select,
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle,
+#financeiroRevisaoModerna .revisao-linha .select2-container,
+#financeiroRevisaoModerna .revisao-linha .select2-selection{width:100%!important;max-width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;box-sizing:border-box!important;margin:0!important}
+#financeiroRevisaoModerna .revisao-linha input.form-control{line-height:44px!important;padding-top:0!important;padding-bottom:0!important}
+#financeiroRevisaoModerna .revisao-linha select.form-control{line-height:normal!important}
+#financeiroRevisaoModerna .revisao-linha textarea.form-control{line-height:18px!important;padding-top:7px!important;padding-bottom:7px!important;resize:none!important}
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle{display:flex!important;align-items:center!important;padding-top:0!important;padding-bottom:0!important}
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle .filter-option{display:flex!important;align-items:center!important;height:44px!important}
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFin,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFin,
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFinEntrada,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFinEntrada,
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFinReforco,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFinReforco{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important}
+
+
+/* ALTURA_UNICA_CAMPOS_PRINCIPAIS_V9 */
+.financeiro-unidade-form>.row.financeiro-campos-principais{align-items:flex-end!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais>.form-group{display:flex!important;flex-direction:column!important;justify-content:flex-end!important;min-width:0!important;margin-bottom:0!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais .form-control,
+.financeiro-unidade-form>.row.financeiro-campos-principais input.form-control,
+.financeiro-unidade-form>.row.financeiro-campos-principais select.form-control,
+.financeiro-unidade-form>.row.financeiro-campos-principais .bootstrap-select,
+.financeiro-unidade-form>.row.financeiro-campos-principais .bootstrap-select>.dropdown-toggle,
+.financeiro-unidade-form>.row.financeiro-campos-principais .select2-container,
+.financeiro-unidade-form>.row.financeiro-campos-principais .select2-selection{display:block!important;width:100%!important;max-width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;box-sizing:border-box!important;margin:0!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais input.form-control{line-height:44px!important;padding-top:0!important;padding-bottom:0!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais select.form-control{line-height:normal!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais .bootstrap-select>.dropdown-toggle{display:flex!important;align-items:center!important;padding-top:0!important;padding-bottom:0!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais .bootstrap-select>.dropdown-toggle .filter-option{display:flex!important;align-items:center!important;height:44px!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais #Conta+.bootstrap-select,
+.financeiro-unidade-form>.row.financeiro-campos-principais .bootstrap-select:has(#Conta){height:46px!important;min-height:46px!important;max-height:46px!important}
+
+
+/* LINHAS_ABAS_COMPACTAS_E_TOTAL_MENOR_V10 */
+#financeiroRevisaoModerna .revisao-linha{padding-top:9px!important;padding-bottom:9px!important;align-items:center!important}
+#financeiroRevisaoModerna .revisao-linha .form-control,
+#financeiroRevisaoModerna .revisao-linha input.form-control,
+#financeiroRevisaoModerna .revisao-linha select.form-control,
+#financeiroRevisaoModerna .revisao-linha textarea.form-control,
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select,
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle,
+#financeiroRevisaoModerna .revisao-linha .select2-container,
+#financeiroRevisaoModerna .revisao-linha .select2-selection{height:42px!important;min-height:42px!important;max-height:42px!important;margin:0!important;box-sizing:border-box!important}
+#financeiroRevisaoModerna .revisao-linha input.form-control{line-height:40px!important;padding-top:0!important;padding-bottom:0!important}
+#financeiroRevisaoModerna .revisao-linha select.form-control{line-height:normal!important}
+#financeiroRevisaoModerna .revisao-linha textarea.form-control{line-height:17px!important;padding-top:4px!important;padding-bottom:4px!important;resize:none!important}
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle{display:flex!important;align-items:center!important;padding-top:0!important;padding-bottom:0!important}
+#financeiroRevisaoModerna .revisao-linha .bootstrap-select>.dropdown-toggle .filter-option{display:flex!important;align-items:center!important;height:40px!important}
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFin,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFin,
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFinEntrada,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFinEntrada,
+#financeiroRevisaoModerna .revisao-linha .btn.addsectionFinReforco,
+#financeiroRevisaoModerna .revisao-linha .btn.removeFinReforco{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;margin:0!important;padding:0!important}
+#financeiroRevisaoModerna .total-parcelas-compacto{display:flex!important;align-items:center!important;justify-content:flex-start!important;width:auto!important;max-width:360px!important;min-height:54px!important;margin:8px 15px 10px!important;padding:8px 12px!important;border:1px solid #d7e3ec!important;border-radius:9px!important;background:#f8fafc!important;gap:12px!important}
+#financeiroRevisaoModerna .total-parcelas-compacto>.form-group{width:auto!important;max-width:none!important;flex:none!important;margin:0!important;padding:0!important}
+#financeiroRevisaoModerna .total-parcelas-compacto>.form-group:first-child{min-width:190px!important}
+#financeiroRevisaoModerna .total-parcelas-compacto h5,
+#financeiroRevisaoModerna .total-parcelas-compacto h3{margin:0!important;font-size:14px!important;line-height:20px!important;font-weight:700!important;color:#38566f!important}
+#financeiroRevisaoModerna .total-parcelas-compacto #total-geral-div-fin{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:92px!important;height:38px!important;min-height:38px!important;max-height:38px!important;padding:0 12px!important;margin:0!important;font-size:15px!important;line-height:36px!important;border-radius:7px!important}
+
+
+/* CONTA_SELECT_UNICO_V11 */
+.financeiro-unidade-form>.row.financeiro-campos-principais>.conta-select-nativo-unico>.bootstrap-select,
+.financeiro-unidade-form>.row.financeiro-campos-principais>.conta-select-nativo-unico>.select2-container,
+.financeiro-unidade-form>.row.financeiro-campos-principais>.conta-select-nativo-unico>button.dropdown-toggle{display:none!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais>.conta-select-nativo-unico>#Conta{display:block!important;position:static!important;visibility:visible!important;opacity:1!important;width:100%!important;max-width:100%!important;height:46px!important;min-height:46px!important;max-height:46px!important;margin:0!important;clip:auto!important;clip-path:none!important;pointer-events:auto!important;line-height:normal!important}
+.financeiro-unidade-form>.row.financeiro-campos-principais>.conta-select-nativo-unico{align-self:flex-end!important}
+
+/* VALOR_MOEDA_RS: mascara R$ so na exibicao (input number segue com o valor puro) */
+#financeiroRevisaoModerna .rev-moeda-campo{position:relative}
+#financeiroRevisaoModerna .rev-moeda-campo>input[name="valorDpl[]"]:not(:focus){color:transparent!important;-moz-appearance:textfield}
+#financeiroRevisaoModerna .rev-moeda-campo>input[name="valorDpl[]"]:not(:focus)::-webkit-inner-spin-button{opacity:0}
+#financeiroRevisaoModerna .rev-moeda-campo>.rev-moeda-txt{position:absolute;left:12px;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;font:inherit;font-size:16px;color:#495057;pointer-events:none;white-space:nowrap}
+#financeiroRevisaoModerna .rev-moeda-campo>input[name="valorDpl[]"]:focus+.rev-moeda-txt{display:none}
+
+
+/* VISUAL_BEM_PERMUTA_V12: rotulo sempre acima do campo, alinhado a esquerda, em todas as linhas */
+#revBem #permutaBemCard{border:1px solid #efb24f!important;border-radius:14px!important;background:#fff!important;box-shadow:0 6px 20px rgba(237,151,0,.08)!important}
+#revBem #permutaBemCard>.card-header{padding:14px 22px!important;background:#fff8e8!important;border-bottom:1px solid #f3dca8!important;color:#123f5e!important}
+#revBem #permutaBemCard>.card-header small{margin-top:3px;font-size:12px}
+#revBem #permutaBemCard>.card-body{padding:22px 24px 24px!important}
+#revBem #permutaBemCard>.card-body>.row{align-items:start!important;column-gap:18px!important;row-gap:18px!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;text-align:left!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group>label{display:block!important;height:auto!important;min-height:0!important;margin:0 0 6px!important;padding:0!important;text-align:left!important;line-height:1.3!important;font-size:11px!important;font-weight:800!important;letter-spacing:.3px;color:#526b80!important;text-transform:uppercase}
+#revBem #permutaBemCard>.card-body>.row>.form-group>.form-control{height:44px!important;min-height:44px!important;max-height:44px!important;border:1px solid #cad8e3!important;border-radius:8px!important;background-color:#fff!important;color:#123f5e!important;font-size:14px!important;line-height:normal!important;padding:0 12px!important;transition:border-color .15s,box-shadow .15s}
+#revBem #permutaBemCard>.card-body>.row>.form-group>textarea.form-control{height:84px!important;min-height:84px!important;max-height:none!important;padding:10px 12px!important;resize:vertical!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group>.form-control:focus{border-color:#ed9700!important;box-shadow:0 0 0 3px rgba(237,151,0,.15)!important;outline:0}
+#revBem #permutaBemCard input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset!important}
+#revBem #permutaBemCard #permuta_tipo_bem,#revBem #permutaBemCard #permuta_situacao{font-size:14px!important}
+#revBem #permutaBemCard>.card-body>.row>.form-group.permuta-conta-saida-oculta{display:none!important}
