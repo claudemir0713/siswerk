@@ -153,6 +153,21 @@ class SupAutorizacaoController extends Controller
         });
     }
 
+    /** Aprova ou recusa várias autorizações de uma vez, pedindo a senha uma única vez. */
+    public function decidirLote(Request $r)
+    {
+        return $this->json(function () use ($r) {
+            SupPermissao::exigir('autorizar_pagamento');
+            $db = $this->db();
+            $ids = array_map('intval', (array) $r->input('ids', []));
+            foreach ($db->table('sup_autorizacoes')->whereIn('id', $ids ?: [0])->get(['id', 'emp_id']) as $a) {
+                if (!SupPermissao::podeEmp((int) $a->emp_id)) { throw new TerrenoException('Autorização não encontrada.', 404); }
+            }
+            SupAutorizacao::confirmarSenha((int) Auth::id(), (string) $r->input('senha'), 0);
+            return SupAutorizacao::decidirLote($db, $ids, $r->input('decisao') === 'RECUSADA' ? 'RECUSADA' : 'APROVADA', $r->input('motivo'), 'SISTEMA', Auth::id(), (string) Auth::user()->name, $r->ip());
+        });
+    }
+
     public function cancelar(Request $r, $aid)
     {
         return $this->json(function () use ($r, $aid) {
@@ -243,6 +258,23 @@ class SupAutorizacaoController extends Controller
         $mpdf->SetFooter('NF ' . $d['nota']->numero . ' · ' . ($leg ? 'cadastro antigo' : 'lançamento manual') . '||Página {PAGENO}/{nbpg}');
         $mpdf->WriteHTML($html);
         return response($mpdf->Output('', 'S'), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="danfe-manual-' . preg_replace('/\W+/', '', (string) $d['nota']->numero) . '.pdf"', 'X-Robots-Tag' => 'noindex']);
+    }
+
+    /** Pelo link: decide várias notas do mesmo lote de uma vez, com uma única senha do diretor. */
+    public function publicoDecidirLote(Request $r, string $token)
+    {
+        return $this->json(function () use ($r, $token) {
+            [$db, $hash, $itens] = $this->lote($token);
+            $pedidas = array_map('intval', (array) $r->input('ids', []));
+            $ids = []; $dest = null;
+            foreach ($itens as $i) {
+                if (in_array((int) $i['a']->id, $pedidas, true)) { $ids[] = (int) $i['a']->id; $dest = $dest ?: $i['a']->destinatario_id; }
+            }
+            if (!$ids) { throw new TerrenoException('Nenhuma das notas marcadas pertence a este link.', 404); }
+            SupAutorizacao::confirmarSenha($dest ? (int) $dest : null, (string) $r->input('senha'), 0);
+            $nome = (string) ($itens[0]['a']->destinatario_nome ?? 'Destinatário do link');
+            return SupAutorizacao::decidirLote($db, $ids, $r->input('decisao') === 'RECUSADA' ? 'RECUSADA' : 'APROVADA', $r->input('motivo'), 'LINK', $dest ? (int) $dest : null, $nome, $r->ip(), $hash);
+        });
     }
 
     public function publicoDanfe(Request $r, string $token, $aid)

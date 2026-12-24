@@ -35,6 +35,19 @@
     details { border-top: 1px solid #e8edf4; } summary { cursor: pointer; padding: 11px 18px; font-weight: 800; font-size: 13px; list-style: none; display: flex; gap: 8px; align-items: center; } summary::-webkit-details-marker { display: none; }
     summary::before { content: '▸'; color: #1769d8; transition: transform .15s; } details[open] summary::before { transform: rotate(90deg); }
     summary small { font-weight: 600; color: #6b7a8c; }
+    .docs { display: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 18px 16px; }
+    .chip { border: 1px solid #c9defa; background: #fff; color: #1769d8; border-radius: 99px; padding: 7px 14px; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .chip:hover { background: #eef5ff; } .chip small { color: #6b7a8c; font-weight: 700; margin-left: 4px; }
+    #docModal { position: fixed; inset: 0; background: rgba(15,30,50,.55); z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; }
+    #docModal.on { display: flex; }
+    #docModal .box { background: #fff; border-radius: 14px; width: min(1100px, 100%); max-height: 94vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+    #docModal .mh { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #e4eaf2; font-weight: 800; font-size: 15px; }
+    #docModal .mh small { font-weight: 600; color: #6b7a8c; margin-left: 6px; }
+    #docModal .mh button { border: 1px solid #dfe5ee; background: #fff; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-size: 15px; }
+    #docModal .mb { padding: 14px 18px 18px; overflow: auto; flex: 1; }
+    #docModal .mb .conteudo { padding: 0; }
+    #docModal iframe { width: 100%; height: 72vh; border: 1px solid #e4eaf2; border-radius: 8px; }
     .conteudo { padding: 0 18px 14px; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; } th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: #6b7a8c; padding: 6px 8px; border-bottom: 2px solid #e4eaf2; background: #f6f9fd; } td { padding: 6px 8px; border-bottom: 1px solid #eef1f6; vertical-align: top; } .d { text-align: right; white-space: nowrap; }
     .fora { color: #b45309; font-weight: 700; font-size: 11px; }
@@ -49,6 +62,13 @@
     h2.t { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: #5b6b80; margin: 22px 4px 8px; }
     #msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1b2a3d; color: #fff; padding: 11px 20px; border-radius: 12px; font-weight: 700; display: none; z-index: 20; max-width: 92vw; }
     @media (max-width: 640px) { .cab .valor { text-align: left; } .acoes .btn { flex: 1; } }
+    .sel { display: inline-flex; align-items: center; margin: 0 10px 0 0; vertical-align: middle; cursor: pointer; }
+    .sel input { width: 20px; height: 20px; cursor: pointer; accent-color: #15803d; }
+    .lote { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #ffffff; border: 1px solid #cfd9e6; border-radius: 14px; padding: 12px 16px; margin: 0 0 14px; box-shadow: 0 6px 18px rgba(15,42,74,.12); }
+    .lote label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+    .lote input { width: 18px; height: 18px; accent-color: #15803d; }
+    .lote .qtd { color: #475569; font-size: 13px; margin-right: auto; }
+    .lote button:disabled { opacity: .45; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -69,6 +89,14 @@
     @endunless
 
     <h2 class="t">Aguardando decisão ({{ count($pend) }})</h2>
+    @if ($podeDecidir && count($pend) > 1)
+        <div class="lote" id="lote" data-url="{{ $link ? url('/autorizar/' . $token . '/decidir-lote') : route('sup.autorizacoes.lote') }}">
+            <label><input type="checkbox" id="selTodas"> Selecionar todas</label>
+            <span class="qtd" id="selQtd">0 selecionadas · R$ 0,00</span>
+            <button type="button" class="btn ok" data-lote="APROVADA" disabled>✔ Autorizar selecionadas</button>
+            <button type="button" class="btn no" data-lote="RECUSADA" disabled>✖ Recusar selecionadas</button>
+        </div>
+    @endif
     @forelse ($pend as $i)
         @include('suprimentos._autorizacao_cartao', ['i' => $i, 'link' => $link, 'token' => $token, 'podeDecidir' => $podeDecidir, 'detalhe' => $i['detalhe'], 'm' => $m, 'd' => $d, 'dh' => $dh, 'q' => $q, 'rot' => $rot])
     @empty
@@ -83,6 +111,31 @@
     @endif
 @endif
 </div>
+<div id="docModal"><div class="box"><div class="mh"><span id="docTit"></span><button type="button" id="docFechar" title="Fechar">✕</button></div><div class="mb" id="docCorpo"></div></div></div>
+<script>
+(function () {
+    var modal = document.getElementById('docModal'), corpo = document.getElementById('docCorpo'), tit = document.getElementById('docTit');
+    document.querySelectorAll('.cartao .chips').forEach(function (box) {
+        box.parentNode.querySelectorAll('.docs > details').forEach(function (d) {
+            var s = d.querySelector('summary'), b = document.createElement('button');
+            b.type = 'button'; b.className = 'chip'; b.innerHTML = s.innerHTML; b._d = d; box.appendChild(b);
+        });
+    });
+    function fechar() { modal.classList.remove('on'); corpo.innerHTML = ''; }
+    document.addEventListener('click', function (e) {
+        var c = e.target.closest('.chip');
+        if (c) {
+            var d = c._d, s = d.querySelector('summary'), url = d.getAttribute('data-danfe');
+            tit.innerHTML = s.innerHTML;
+            corpo.innerHTML = d.querySelector('.conteudo').outerHTML;
+            if (url) { corpo.insertAdjacentHTML('beforeend', '<iframe src="' + url + '"></iframe>'); }
+            modal.classList.add('on'); return;
+        }
+        if (e.target === modal || e.target.id === 'docFechar') fechar();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
+})();
+</script>
 <div id="msg"></div>
 <script>
 (function () {
@@ -103,11 +156,11 @@
         });
     });
     // Janela de confirmação: pede a senha do sistema de quem decide (e o motivo, na recusa). A senha vai só nesta requisição.
-    function pedirSenha(dec, enviar) {
+    function pedirSenha(dec, enviar, titulo) {
         var rec = dec === 'RECUSADA', f = document.createElement('div');
         f.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
         f.innerHTML = '<form autocomplete="off" style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.35);font-family:inherit">' +
-            '<div style="font-size:18px;font-weight:800;color:#0f2a4a;margin-bottom:4px">' + (rec ? 'Recusar o pagamento' : 'Autorizar o pagamento') + '</div>' +
+            '<div style="font-size:18px;font-weight:800;color:#0f2a4a;margin-bottom:4px">' + (titulo || (rec ? 'Recusar o pagamento' : 'Autorizar o pagamento')) + '</div>' +
             '<div style="font-size:13px;color:#64748b;margin-bottom:14px">Para confirmar que é você, digite a sua senha do sistema.</div>' +
             (rec ? '<label style="font-size:12px;font-weight:700;color:#475569">Motivo da recusa (obrigatório)</label><textarea id="pdMotivo" rows="3" style="width:100%;box-sizing:border-box;margin:4px 0 12px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font:inherit"></textarea>' : '') +
             '<label style="font-size:12px;font-weight:700;color:#475569">Senha</label><input id="pdSenha" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;margin:4px 0 6px;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit">' +
@@ -128,6 +181,33 @@
         });
         (rec ? f.querySelector('#pdMotivo') : senha).focus();
     }
+    // Decisão em lote: marca várias notas e confirma tudo com uma única senha.
+    function marcadas() { return Array.prototype.slice.call(document.querySelectorAll('.sel-aut:checked')); }
+    function atualizaLote() {
+        var q = document.getElementById('selQtd'); if (!q) return;
+        var s = marcadas(), tot = 0; s.forEach(function (c) { tot += parseFloat(c.getAttribute('data-valor')) || 0; });
+        q.textContent = s.length + (s.length === 1 ? ' selecionada' : ' selecionadas') + ' · R$ ' + tot.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        document.querySelectorAll('[data-lote]').forEach(function (b) { b.disabled = !s.length; });
+        var todas = document.querySelectorAll('.sel-aut'), t = document.getElementById('selTodas'); if (t) t.checked = todas.length > 0 && s.length === todas.length;
+    }
+    document.addEventListener('change', function (e) {
+        if (e.target.id === 'selTodas') { document.querySelectorAll('.sel-aut').forEach(function (c) { c.checked = e.target.checked; }); }
+        if (e.target.id === 'selTodas' || (e.target.classList && e.target.classList.contains('sel-aut'))) atualizaLote();
+    });
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-lote]'); if (!b) return;
+        var dec = b.getAttribute('data-lote'), url = document.getElementById('lote').getAttribute('data-url'), ids = marcadas().map(function (c) { return c.value; });
+        if (!ids.length) return;
+        var rotulo = (dec === 'RECUSADA' ? 'Recusar ' : 'Autorizar ') + ids.length + (ids.length === 1 ? ' pagamento' : ' pagamentos');
+        pedirSenha(dec, function (senha, motivo, erroFn, fim) {
+            post(url, {decisao: dec, motivo: motivo, senha: senha, ids: ids}).then(function (j) {
+                fim();
+                aviso(j.feitas + ' de ' + ids.length + (dec === 'APROVADA' ? ' autorizada(s)' : ' recusada(s)') + (j.erros.length ? '. Não foi possível: ' + j.erros.join(' | ') : '.'), j.erros.length > 0);
+                setTimeout(function () { location.reload(); }, j.erros.length ? 5000 : 1400);
+            }).catch(function (err) { erroFn(err.message); });
+        }, rotulo);
+    });
+    atualizaLote();
     document.addEventListener('click', function (e) {
         var b = e.target.closest('[data-cancelar]'); if (!b) return;
         if (!confirm('Cancelar este pedido de autorização?')) return;

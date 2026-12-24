@@ -8,7 +8,7 @@
 @if ($n)
 <div class="cartao">
     <div class="cab">
-        <div><div class="nf">NF {{ $n->numero }}{{ $n->serie ? '/' . $n->serie : '' }}</div><span class="selo {{ $sit }}">{{ $rot[$sit] ?? $sit }}</span></div>
+        <div>@if ($sit === 'PENDENTE' && $podeDecidir)<label class="sel" title="Marcar para decidir em lote"><input type="checkbox" class="sel-aut" value="{{ $a->id }}" data-valor="{{ (float) $n->valor_total }}"></label>@endif<div class="nf">NF {{ $n->numero }}{{ $n->serie ? '/' . $n->serie : '' }}</div><span class="selo {{ $sit }}">{{ $rot[$sit] ?? $sit }}</span></div>
         <div class="forn"><b>{{ $n->fornecedor_nome }}</b><span>Emissão {{ $d($n->emissao) }} · solicitada por {{ $a->solicitada_por ?: '—' }} em {{ $dh($a->solicitada_em) }}@if ($sit === 'PENDENTE') · vale até {{ $dh($a->expira_em) }}@endif</span></div>
         <div class="valor"><span>Valor da nota</span><b>{{ $m($n->valor_total) }}</b></div>
     </div>
@@ -21,7 +21,9 @@
             <div><span>Parcelas</span><b>{{ count($detalhe['parcelas']) }} · 1º venc. {{ $detalhe['parcelas'] ? $d($detalhe['parcelas'][0]->vencimento) : '—' }}</b></div>
         </div>
 
-        <details open>
+        <div class="chips"></div>
+        <div class="docs">
+        <details data-danfe="{{ ($temXml || $semXml) ? $urlDanfe : '' }}">
             <summary>DANFE <small>nota fiscal eletrônica</small></summary>
             <div class="conteudo">
                 @if ($temXml)<a class="btn sec" target="_blank" rel="noopener" href="{{ $urlDanfe }}">Abrir o DANFE em outra aba</a> <span class="sub">Chave {{ $n->chave_acesso }}</span>
@@ -89,6 +91,7 @@
                 @endif
             </div>
         </details>
+        </div>
     @endif
 
     @if ($sit === 'PENDENTE' && $podeDecidir)

@@ -27,12 +27,12 @@ class SupAutorizacao
 
     /**
      * Confirma a identidade de quem decide: a senha do sistema do usuário (no link, o diretor do pedido; no sistema, o usuário logado).
-     * Depois de 5 senhas erradas para o mesmo pedido e usuário, bloqueia por 15 minutos. A senha nunca é gravada nem registrada.
+     * Depois de 5 senhas erradas do mesmo usuário, bloqueia por 15 minutos. A senha nunca é gravada nem registrada.
      */
     public static function confirmarSenha(?int $uid, string $senha, int $aid): void
     {
         if (!$uid) { throw new TerrenoException('Este pedido não tem um destinatário cadastrado para confirmar a senha.', 422); }
-        $chave = 'supaut:senha:' . $aid . ':' . $uid;
+        $chave = 'supaut:senha:' . $uid;   // limite por usuário: trocar de pedido não reinicia as tentativas
         if ((int) Cache::get($chave, 0) >= 5) { throw new TerrenoException('Muitas tentativas com senha errada. Aguarde 15 minutos e tente de novo.', 429); }
         if ($senha === '') { throw new TerrenoException('Digite a sua senha para confirmar.', 422); }
         $u = DB::connection(config('database.default'))->table('users')->where('id', $uid)->where('ativo', 'S')->first(['email']);
@@ -42,6 +42,29 @@ class SupAutorizacao
             throw new TerrenoException('Senha incorreta. ' . ($n >= 5 ? 'Pedido bloqueado por 15 minutos.' : 'Restam ' . (5 - $n) . ' tentativa(s).'), 422);
         }
         Cache::forget($chave);
+    }
+
+    /**
+     * Decide várias autorizações de uma vez (a senha já foi conferida uma única vez por quem chama). Cada uma é decidida em sua própria
+     * transação; as que não puderem (já decididas, vencidas, notas canceladas) voltam em 'erros' sem impedir as demais.
+     * @return array{feitas: int, erros: string[], codigos: array}
+     */
+    public static function decidirLote(ConnectionInterface $db, array $ids, string $decisao, ?string $motivo, string $via, ?int $uid, string $nome, ?string $ip, ?string $hashLote = null): array
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $ids)))), 0, 60);
+        if (!$ids) { throw new TerrenoException('Marque ao menos uma nota.'); }
+        $feitas = 0; $erros = []; $codigos = [];
+        foreach ($ids as $aid) {
+            try {
+                $r = self::decidir($db, $aid, $decisao, $motivo, $via, $uid, $nome, $ip, $hashLote);
+                $feitas++; $codigos[] = ['nota' => $r['nota'], 'codigo' => $r['codigo']];
+            } catch (TerrenoException $e) {
+                $a = $db->table('sup_autorizacoes')->where('id', $aid)->first(['nota_id', 'emp_id']);
+                $n = $a ? self::nota($db, (int) $a->emp_id, (int) $a->nota_id) : null;
+                $erros[] = ($n ? 'NF ' . $n->numero . ($n->serie ? '/' . $n->serie : '') : 'Autorização ' . $aid) . ': ' . $e->getMessage();
+            }
+        }
+        return ['feitas' => $feitas, 'erros' => $erros, 'codigos' => $codigos];
     }
 
     public static function ehLegado(int $nid): bool

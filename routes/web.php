@@ -1009,6 +1009,7 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'comercial'], function () {
 /********************************** suprimentos e contratos *********************************************************/
 // Autorização de pagamento pelo link enviado ao diretor: abre SEM login. O acesso vem do segredo do link (só o SHA-256 fica gravado), com prazo.
 Route::get('/autorizar/{token}', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publico'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:60,1')->name('autorizar.link');
+Route::post('/autorizar/{token}/decidir-lote', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDecidirLote'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:10,1')->name('autorizar.lote');
 Route::post('/autorizar/{token}/{aid}/decidir', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDecidir'])->where('token', '[A-Za-z0-9_.-]+')->whereNumber('aid')->middleware('throttle:20,1')->name('autorizar.decidir');
 Route::get('/autorizar/{token}/{aid}/danfe', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDanfe'])->where('token', '[A-Za-z0-9_.-]+')->whereNumber('aid')->middleware('throttle:30,1')->name('autorizar.danfe');
 
@@ -1016,6 +1017,7 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'suprimentos'], function () 
     $aut = \App\Http\Controllers\Suprimentos\SupAutorizacaoController::class;
     Route::get('/autorizacoes', [$aut, 'index'])->name('sup.autorizacoes');
     Route::post('/autorizacoes/parametro', [$aut, 'parametro'])->middleware('throttle:20,1')->name('sup.autorizacoes.parametro');
+    Route::post('/autorizacoes/decidir-lote', [$aut, 'decidirLote'])->middleware('throttle:10,1')->name('sup.autorizacoes.lote');
     Route::post('/autorizacoes/{aid}/decidir', [$aut, 'decidir'])->whereNumber('aid')->middleware('throttle:30,1')->name('sup.autorizacoes.decidir');
     Route::post('/autorizacoes/{aid}/reenviar', [$aut, 'reenviar'])->whereNumber('aid')->middleware('throttle:20,1')->name('sup.autorizacoes.reenviar');
     Route::post('/autorizacoes/{aid}/cancelar', [$aut, 'cancelar'])->whereNumber('aid')->middleware('throttle:30,1')->name('sup.autorizacoes.cancelar');
