@@ -597,7 +597,10 @@ class ReservasProjetosController extends Controller
             $projetos->entrega_moeda_id                 = $request->entrega_moeda_id;
             $projetos->entrega_data                     = $request->entrega_data;
             $projetos->entrega_acrescimo                = $request->entrega_acrescimo;
-            // dd($projetos);
+            // Só grava onde a base já tem a coluna.
+            if ($request->has('tipo_envio') && array_key_exists('tipo_envio', $projetos->getAttributes())) {
+                $projetos->tipo_envio                   = $request->tipo_envio;
+            }
             $projetos->save();
 
             // "Alteração do índice da unidade": recalculo escolhido no modal (tudo | abertos | nao), com auditoria.

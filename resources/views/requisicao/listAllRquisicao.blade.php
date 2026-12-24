@@ -1,117 +1,94 @@
 @extends('layouts.model')
 @section('content')
-    <table class="table table-borderless table-advance table-condensed">
-        <tr>
-            <td width="80%">
-                <h3>
-                    <i class="fa fa-cogs"></i> Requisição
-                </h3>
-            </td>
-            <td width="50%" align="center">
-                <h3>
-                    <a class="cor-digiliza" href="{{route('requisicao.formAddRequisicao')}}">
-                        <i class="fas fa-plus-circle"></i>&nbsp;&nbsp;&nbsp;
-                        <span>Novo</span>
-                    </a>
-                </h3>
-            </td>
-        </tr>
-    </table><hr>
+<div class="nfm cmp">
+    <div class="nfm-head">
+        <span class="cmp-ico"><i class="fas fa-cogs"></i></span>
+        <div class="cmp-txt">
+            <h1>Requisição</h1>
+            <p>Materiais transferidos entre centros de custo.</p>
+        </div>
+        <div class="nfm-actions">
+            <a class="nfm-btn primary" href="{{ route('requisicao.formAddRequisicao') }}"><i class="fas fa-plus"></i> Nova requisição</a>
+        </div>
+    </div>
 
     @if (session()->get('success'))
-        <div class="alert alert-success">
-            {{ session()->get('success') }}
-        </div>
-        <br/>
+        <div class="alert alert-success">{{ session()->get('success') }}</div>
     @endif
 
     @if ($errors->any())
         <div class="alert alert-danger">
-            <ul>
+            <ul class="mb-0">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
         </div>
-        <br/>
     @endif
 
-    <button class="btn btn-primary" type="button" data-toggle="collapse" data-target="#collapseExample" aria-expanded="false" aria-controls="collapseExample">
-        <span class="fas fa-filter"></span> Filtros
-    </button><p>
-    <div class="collapse" id="collapseExample">
-        <div class="card card-body">
-            <form method="get" action="{{ route('requisicao.listAll') }}">
-                @csrf
-                <div class="row">
-                    <div class="form-group col-md-6">
-                        Empreendimento:
-                        <input class="form-control" type="text" name="ca" value="">
-                    </div>
-                </div>
-                <button class="btn btn-primary" type="submit" >
-                    <span class="fas fa-play"></span> Filtrar
-                </button>
-            </form >
-        </div>
+    <div class="nfm-cards">
+        <div class="nfm-card nfm-metric"><div><small>Requisições</small><strong>{{ number_format($requisicoes->total(), 0, ',', '.') }}</strong></div><span class="nfm-icon"><i class="fas fa-cogs"></i></span></div>
+        <div class="nfm-card nfm-metric"><div><small>Quantidade nesta página</small><strong>{{ number_format($requisicoes->sum('Qtd_baixada'), 2, ',', '.') }}</strong></div><span class="nfm-icon ambar"><i class="fas fa-boxes"></i></span></div>
+        <div class="nfm-card nfm-metric"><div><small>Valor nesta página</small><strong>R$ {{ number_format($requisicoes->sum('Valor'), 2, ',', '.') }}</strong></div><span class="nfm-icon verde"><i class="fas fa-dollar-sign"></i></span></div>
     </div>
-    <p>
-    <table class="table table-bordered table-condensed table-striped fonte-10">
-        <thead>
-            <tr>
-                <th width="5%">#</th>
-                <th width="20%">Material</th>
-                <th width="20%">Despesa</th>
-                <th width="20%">Origem</th>
-                <th width="20%">Destino</th>
-                <th width="5%">Qtd</th>
-                <th width="5%">Valor</th>
-                <th width="5%">Ação</th>
-            </tr>
-        </thead>
-        <tbody>
-            {{-- {{ dd($requisicoes) }} --}}
-            @foreach ($requisicoes as $requisicao)
-                <tr>
-                    <td align="center"> {{ $requisicao->Id}} </td>
-                    <td> {{ $requisicao->produto }} </td>
-                    <td> {{ $requisicao->Conta }} </td>
-                    <td> {{ $requisicao->origem }} </td>
-                    <td> {{ $requisicao->destino }} </td>
-                    <td align="right"> {{ number_format($requisicao->Qtd_baixada,2,',','.') }} </td>
-                    <td align="right"> {{ number_format($requisicao->Valor,2,',','.') }} </td>
 
-                    <td>
-                        <div class="btn-group-vertical">
-                            <div class="btn-group">
-                            <button type="button"  class="btn btn-outline-info dropdown-toggle" data-toggle="dropdown">
-                                <i class="fas fa-cogs"></i>
-                                <span>Ação</span>
-                            </button>
-                            <div class="dropdown-menu">
-                                <a class="dropdown-item" href="{{route('requisicao.formEditRequisicao', $requisicao->Id)}}">
-                                    <i class="far fa-edit"></i>&nbsp;&nbsp;&nbsp;
-                                    <span>Editar</span>
-                                </a>
-                                <a class="dropdown-item" href="#">
-                                    <form action=" {{ route('requisicao.destroy',['requisicao'=> $requisicao->Id ]) }} " method="POST">
-                                        @csrf
-                                        @method('delete')
-                                        <input type="hidden" name='ca' value=" {{ $requisicao->Id }} ">
-                                        <i class="far fa-trash-alt"></i>
-                                        <input type="submit" class="btn btn-default delete"  value="Eliminar">
-                                    </form>
-                                </a>
-                            </div>
-                            </div>
-                        </div>
-                    </td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
+    <form method="get" action="{{ route('requisicao.listAll') }}" class="nfm-card nfm-filters">
+        @csrf
+        <div class="cmp-grade">
+            <div class="nfm-field cmp-2"><label>Empreendimento</label><input type="text" name="ca" value=""></div>
+            <button class="nfm-btn primary" type="submit"><i class="fas fa-filter"></i> Filtrar</button>
+        </div>
+    </form>
 
-    {{$requisicoes->links()}}
+    <div class="nfm-card">
+        <div class="nfm-table-title">
+            <h3>Requisições registradas</h3>
+            <span>{{ $requisicoes->total() }} registro(s) · página {{ $requisicoes->currentPage() }} de {{ $requisicoes->lastPage() }}</span>
+        </div>
+        {{-- sem nfm-table-wrap: a rolagem cortaria o menu "Ação" --}}
+        <div>
+            <table class="nfm-table curta">
+                <thead>
+                    <tr><th>#</th><th>Material</th><th>Despesa</th><th>Origem</th><th>Destino</th><th class="r">Qtd</th><th class="r">Valor</th><th>Ação</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($requisicoes as $requisicao)
+                        <tr>
+                            <td><span class="cmp-num">{{ $requisicao->Id }}</span></td>
+                            <td class="nfm-forn">{{ $requisicao->produto }}</td>
+                            <td>{{ $requisicao->Conta }}</td>
+                            <td>{{ $requisicao->origem }}</td>
+                            <td>{{ $requisicao->destino }}</td>
+                            <td class="r">{{ number_format($requisicao->Qtd_baixada, 2, ',', '.') }}</td>
+                            <td class="r"><b>{{ number_format($requisicao->Valor, 2, ',', '.') }}</b></td>
+                            <td>
+                                <div class="btn-group">
+                                    <button type="button" class="nfm-btn light sm dropdown-toggle" data-toggle="dropdown" data-boundary="viewport"><i class="fas fa-cogs"></i> Ação</button>
+                                    <div class="dropdown-menu dropdown-menu-right cmp-menu">
+                                        <a class="dropdown-item" href="{{ route('requisicao.formEditRequisicao', $requisicao->Id) }}">
+                                            <i class="far fa-edit"></i><span>Editar</span>
+                                        </a>
+                                        <a class="dropdown-item" href="#">
+                                            <form action="{{ route('requisicao.destroy', ['requisicao' => $requisicao->Id]) }}" method="POST">
+                                                @csrf
+                                                @method('delete')
+                                                <input type="hidden" name="ca" value="{{ $requisicao->Id }}">
+                                                <i class="far fa-trash-alt"></i>
+                                                <input type="submit" class="btn btn-default delete" value="Eliminar">
+                                            </form>
+                                        </a>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="8" class="nfm-vazio"><i class="fas fa-inbox"></i>Nenhuma requisição encontrada.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="nfm-footer">{{ $requisicoes->links() }}</div>
+    </div>
+</div>
+@include('compras._assets')
 @endsection
-
-

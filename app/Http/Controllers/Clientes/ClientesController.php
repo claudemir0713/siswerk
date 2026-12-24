@@ -62,6 +62,9 @@ class ClientesController extends Controller
                 , "Razao"       => strtoupper($request->Razao)
                 , "Nome"        => strtoupper($request->Nome)
                 , "Ender"       => strtoupper($request->Ender)
+                , "numero"      => trim((string) $request->numero) ?: null
+                , "complemento" => strtoupper(trim((string) $request->complemento)) ?: null
+                , "contribuinte_ibs" => $request->boolean('contribuinte_ibs')
                 , "Bairro"      => strtoupper($request->Bairro)
                 , "Mun"         => strtoupper($request->Mun)
                 , "Uf"          => strtoupper($request->Uf)
@@ -114,6 +117,9 @@ class ClientesController extends Controller
         try{
             $cliente->Razao 	            =  strtoupper($request->Razao);
             $cliente->Ender	                =  strtoupper($request->Ender);
+            $cliente->numero = trim((string) $request->numero) ?: null;
+            $cliente->complemento = strtoupper(trim((string) $request->complemento)) ?: null;
+            $cliente->contribuinte_ibs = $request->boolean('contribuinte_ibs');
             $cliente->Bairro                =  strtoupper($request->Bairro);
             $cliente->Mun                   =  strtoupper($request->Mun);
             $cliente->Uf                    =  strtoupper($request->Uf);
@@ -197,28 +203,32 @@ class ClientesController extends Controller
     }
 
     public function buscaCnpj(Request $request){
-        $cnpj = $request->get('cnpj');
-        $cnpj =  preg_replace('/[^0-9]/', '' , $cnpj);
-        $curl = curl_init();
+        $cnpj = preg_replace('/[^0-9]/', '', (string) $request->get('cnpj'));
+        if (strlen($cnpj) !== 14) {
+            return response()->json(['erro' => 'O CNPJ tem 14 números.'], 422);
+        }
 
-        // $url = "https://www.receitaws.com.br/v1/cnpj/{$cnpj}";
-        $url = "https://api.opencnpj.org/{$cnpj}";
-
-
-        curl_setopt($curl, CURLOPT_URL, $url);
-        curl_setopt($curl, CURLOPT_TIMEOUT, 3);
+        $curl = curl_init("https://api.opencnpj.org/{$cnpj}");
+        curl_setopt($curl, CURLOPT_TIMEOUT, 10);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+        // sem identificação o serviço responde 403
+        curl_setopt($curl, CURLOPT_USERAGENT, 'SistemaGestao/1.0');
 
         $json = curl_exec($curl);
-        $erro = curl_error($curl);
+        $http = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
 
-        if ($erro) {
-            return response()->json(['erro' => $erro]);
-        } else if ($json == 'Too many requests, please try again later.') {
-            return response()->json(['erro' => $json]);
+        // erro volta com status de erro: a tela de clientes não apaga os campos com uma resposta sem dados
+        if ($http === 404) {
+            return response()->json(['erro' => 'CNPJ não encontrado na consulta pública.'], 422);
         }
-        return response($json);
+        if ($http === 429) {
+            return response()->json(['erro' => 'Muitas consultas seguidas. Aguarde um minuto e tente de novo.'], 422);
+        }
+        if ($json === false || $http !== 200) {
+            return response()->json(['erro' => 'O serviço de consulta de CNPJ não respondeu.'], 422);
+        }
+        return response($json)->header('Content-Type', 'application/json');
 
     }
 

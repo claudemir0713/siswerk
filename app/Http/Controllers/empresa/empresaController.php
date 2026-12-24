@@ -38,6 +38,9 @@ class empresaController extends Controller
             'cep'                 => 'nullable|string|max:15',
             'endereco'            => 'nullable|string|max:255',
             'bairro'              => 'nullable|string|max:50',
+            'numero'              => 'nullable|string|max:20',
+            'complemento'         => 'nullable|string|max:60',
+            'cod_municipio_ibge'  => 'nullable|digits:7',
             'cidade'              => 'nullable|string|max:100',
             'uf'                  => 'nullable|string|size:2',
             'pais'                => 'nullable|string|max:50',
@@ -50,6 +53,7 @@ class empresaController extends Controller
             'razao.max'      => 'A razão social deve ter no máximo 255 caracteres.',
             'cnpj.max'       => 'O CNPJ deve ter no máximo 20 caracteres.',
             'insc_est.max'   => 'A inscrição estadual deve ter no máximo 20 caracteres.',
+            'cod_municipio_ibge.digits' => 'O código IBGE do município tem 7 números.',
             'uf.size'        => 'A UF deve ter 2 letras.',
             'logo.max'       => 'A logo deve ter no máximo 2 MB.',
             'logo.mimes'     => 'A logo deve ser PNG ou JPG.',
@@ -89,6 +93,9 @@ class empresaController extends Controller
                 'cep'                 => $request->cep,
                 'endereco'            => $request->endereco,
                 'bairro'              => $request->bairro,
+                'numero'              => $request->numero,
+                'complemento'         => $request->complemento,
+                'cod_municipio_ibge'  => $request->cod_municipio_ibge,
                 'cidade'              => $request->cidade,
                 'uf'                  => $request->uf ? strtoupper($request->uf) : null,
                 'pais'                => $request->pais,
@@ -96,6 +103,13 @@ class empresaController extends Controller
                 'email'               => $email !== '' ? strtolower($email) : null,
                 'representante_legal' => $request->representante_legal,
             ]);
+
+            // parametros da CBS (so grava se a base ja tem as colunas)
+            if (\Illuminate\Support\Facades\Schema::connection($empresa->getConnectionName())->hasColumn('empresa', 'cbs_aliquota')) {
+                $aliq = (float) str_replace(',', '.', (string) $request->input('cbs_aliquota', '8.8'));
+                $empresa->cbs_aliquota = max(0, min(50, $aliq));
+                $empresa->cbs_credita = $request->boolean('cbs_credita');
+            }
 
             if ($novaLogo) {
                 $empresa->logo = $novaLogo;

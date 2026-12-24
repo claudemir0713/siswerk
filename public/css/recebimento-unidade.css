@@ -1,0 +1,32 @@
+.ru-modos { margin: 8px 0; }
+.ru-modos .btn { margin-right: 4px; }
+.ru-titulo { font-size: 15px; margin-bottom: 8px; color: #c00000; text-align: center; }
+.ru-scroll { overflow-x: auto; }
+.ru-tabela { border-collapse: collapse; font-size: 11px; width: 100%; white-space: nowrap; }
+.ru-tabela th, .ru-tabela td { border: 1px solid #d0d0d0; padding: 3px 6px; }
+.ru-tabela thead th { background: #f3f3f3; text-align: center; cursor: default; }
+.ru-tabela thead th.ru-ano { font-size: 13px; border-bottom: 2px solid #333; }
+.ru-tabela th.ru-mes { text-align: left; background: #fafafa; position: sticky; left: 0; cursor: default; min-width: 90px; }
+.ru-tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ru-tabela td.ru-pago, .ru-legenda .ru-pago { background: #d8ecd0; }
+.ru-tabela tfoot th, .ru-tabela tfoot td { border-top: 2px solid #333; font-weight: bold; background: #fafafa; }
+.ru-geral { margin-top: 10px; text-align: right; font-size: 13px; }
+.ru-legenda { margin-left: 16px; font-size: 11px; }
+.ru-legenda .ru-pago { display: inline-block; width: 12px; height: 12px; border: 1px solid #aaa; vertical-align: middle; }
+@media print { .ru-scroll { overflow: visible; } .ru-tabela { font-size: 9px; } }
+
+#ru-modal .modal-dialog { max-width: 96vw; }
+#ru-modal .modal-body { overflow-x: auto; }
+#ru-modal.modal { z-index: 300000; }
+
+.ru-tabela td.ru-est { font-style: italic; color: #777; }
+.ru-legenda .ru-est-l { font-style: italic; color: #777; }
+
+.ru-contrato { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px 0; }
+.ru-card-i { border: 1px solid #d0d7de; border-radius: 4px; background: #f7f9fb; padding: 4px 10px; min-width: 110px; }
+.ru-card-i span { display: block; font-size: 10px; color: #667; text-transform: uppercase; letter-spacing: .3px; }
+.ru-card-i b { font-size: 13px; }
+.ru-desc { font-size: 11px; color: #555; margin-bottom: 8px; }
+
+.ru-tabela td.ru-clic { cursor: pointer; }
+.ru-tabela td.ru-clic:hover { outline: 2px solid #17a2b8; outline-offset: -2px; }

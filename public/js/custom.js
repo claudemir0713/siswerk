@@ -2,6 +2,38 @@
 jQuery(function($){
 
     $(document).find('select').not('.sem-chosen, #usuarioPermissao').chosen();
+
+    /* Dropdown do Chosen dentro de modal: posição fixa (fora do overflow do modal), sempre na frente.
+       Abre para cima quando não há espaço embaixo. */
+    (function () {
+        var aberto = null;
+        function posiciona($c) {
+            var $drop = $c.find('.chosen-drop');
+            var r = $c[0].getBoundingClientRect();
+            var h = $drop.outerHeight() || 260;
+            var abaixo = window.innerHeight - r.bottom;
+            var top = (abaixo < h + 8 && r.top > abaixo) ? Math.max(4, r.top - h) : r.bottom;
+            $drop.css({position: 'fixed', top: top + 'px', bottom: 'auto', left: r.left + 'px', width: r.width + 'px', 'z-index': 200000, 'margin': 0});
+        }
+        $(document).on('chosen:showing_dropdown', 'select', function () {
+            if (!$(this).closest('.modal').length) return;
+            var $c = $(this).next('.chosen-container');
+            $c.removeClass('abre-cima');
+            aberto = $c;
+            posiciona($c);
+            setTimeout(function () { if (aberto) posiciona(aberto); }, 0);
+        });
+        $(document).on('chosen:hiding_dropdown', 'select', function () {
+            var $c = $(this).next('.chosen-container');
+            $c.find('.chosen-drop').css({position: '', top: '', bottom: '', left: '', width: '', 'z-index': '', margin: ''});
+            if (aberto && aberto[0] === $c[0]) aberto = null;
+        });
+        document.addEventListener('scroll', function (e) {
+            if (aberto && !$(e.target).closest('.chosen-drop').length) posiciona(aberto);
+        }, true);
+        $(window).on('resize', function () { if (aberto) posiciona(aberto); });
+    })();
+
     somaTotalItens();   // soma total dos itens da nota de compra;
     somaTotalFin();     // soma total do financeiro da nota de entrada;
     atualizaSaldoCusto();//soma total do custo

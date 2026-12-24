@@ -1,0 +1,162 @@
+<?php
+// Comercial etapa 1: tabelas, regras, espelho, concorrencia. Tudo em transacao desfeita.
+$raiz = dirname(__DIR__, 2); chdir($raiz);
+require $raiz . '/vendor/autoload.php';
+$app = require $raiz . '/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use Illuminate\Support\Facades\DB; use Illuminate\Support\Facades\Auth;
+use App\Services\Comercial\ComUnidadeService; use App\Services\Comercial\ComTabelaService; use App\Services\Comercial\ComConsultaService; use App\Services\Comercial\ComPermissao;
+use App\Services\Terreno\TerrenoException;
+
+config(['comercial.administradores' => [1], 'empreendimento.administradores' => [1]]);
+session(['base' => 'financeiro']); Auth::loginUsingId(1);
+$db = DB::connection('financeiro'); $central = DB::connection(config('database.default')); $ok = 0; $f = 0;
+function t($n, $c, $x = '') { global $ok, $f; if ($c) { $ok++; echo "  OK   $n " . ($x !== '' ? "($x)" : '') . "\n"; } else { $f++; echo "  FALHA $n " . ($x !== '' ? "($x)" : '') . "\n"; } }
+function erro(callable $fn) { try { $fn(); return null; } catch (TerrenoException $e) { return implode(' | ', $e->erros()); } }
+$id = (int) $db->table('emp_empreendimentos')->value('id');
+$un = new ComUnidadeService(); $tb = new ComTabelaService(); $co = new ComConsultaService();
+$db->beginTransaction(); $central->beginTransaction();
+try {
+    echo "[espelho]\n";
+    $antes = $db->table('com_unidades')->where('emp_id', $id)->count(); $n = $un->sincronizar($id); $tot = $db->table('emp_unidades')->where('emp_id', $id)->count();
+    t('linhas comerciais criadas para todas as unidades (só as que faltavam)', $n === $tot - $antes && $db->table('com_unidades')->where('emp_id', $id)->count() === $tot, "$n/$tot");
+    t('sincronizar de novo e idempotente', $un->sincronizar($id) === 0);
+    $esp = $co->espelho($id);
+    t('espelho agrupa por bloco e pavimento', count(array_unique(array_column($esp['unidades'], 'bloco'))) >= 1 && $esp['unidades'][0]['pavimento_ordem'] >= 1, $esp['unidades'][0]['bloco'] . ' / ' . $esp['unidades'][0]['pavimento']);
+
+    echo "\n[tabela de vendas]\n";
+    $db->table('emp_liberacoes')->where('emp_id', $id)->where('destino', 'COMERCIAL')->update(['situacao' => 'BLOQUEADA']);
+    $tid = $tb->criar($id, ['margem_minima' => '18', 'desconto_max_pct' => '5', 'entrada_min_pct' => '5', 'comissao_pct' => '3', 'tributos_pct' => '4', 'vigencia_ini' => date('Y-m-d'), 'condicoes' => ['entrada_pct' => 10, 'mensais' => 36, 'reforcos' => 6, 'chaves_pct' => 20], 'indices' => ['ate_chaves' => 'CUB-SC', 'apos_chaves' => 'IPCA', 'juros_apos_pct' => '0,8']]);
+    t('tabela V1 criada em rascunho com um item por unidade', $db->table('com_tabelas')->where('id', $tid)->value('situacao') === 'RASCUNHO' && $db->table('com_tabela_itens')->where('tabela_id', $tid)->count() === $tot);
+    t('segunda tabela da mesma finalidade recusada (usar nova versao)', erro(function () use ($tb, $id) { $tb->criar($id, []); }) !== null);
+    $u201 = $db->table('emp_unidades')->where('emp_id', $id)->where('numero', 'A-201')->first(); $tipPreco = (float) $db->table('emp_tipologias')->where('id', $u201->tipologia_id)->value('preco');
+    $it = $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u201->id)->first();
+    t('preco-base vem da tipologia', abs((float) $it->preco_base - $tipPreco) < 0.01, (string) $it->preco_base);
+    $tb->salvarRegra($id, $tid, ['tipo' => 'PAVIMENTO', 'valor' => '4.500,00', 'descricao' => 'Por andar']);
+    $it = $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u201->id)->first();
+    t('regra de pavimento: 2o andar = base + 1 x 4.500', abs((float) $it->preco_final - ($tipPreco + 4500)) < 0.01, (string) $it->preco_final);
+    $u101 = $db->table('emp_unidades')->where('emp_id', $id)->where('numero', 'A-101')->first();
+    t('1o pavimento sem acrescimo', abs((float) $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u101->id)->value('preco_final') - $tipPreco) < 0.01);
+    $db->table('emp_unidades')->where('id', $u201->id)->update(['posicao_solar' => 'Norte']);
+    $tb->salvarRegra($id, $tid, ['tipo' => 'SOLAR', 'chave' => 'Norte', 'modo' => 'PCT', 'valor' => '2']);
+    $it = $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u201->id)->first();
+    t('regra de posicao solar +2% do preco-base', abs((float) $it->preco_final - ($tipPreco + 4500 + $tipPreco * 0.02)) < 0.01, (string) $it->preco_final);
+    t('regra sem chave recusada', erro(function () use ($tb, $id, $tid) { $tb->salvarRegra($id, $tid, ['tipo' => 'VISTA', 'modo' => 'PCT', 'valor' => '1']); }) !== null);
+    $vgv = (float) $db->table('com_tabelas')->where('id', $tid)->value('vgv');
+    t('VGV da tabela soma os precos', abs($vgv - (float) $db->table('com_tabela_itens')->where('tabela_id', $tid)->sum('preco_final')) < 0.01, (string) $vgv);
+    $b = collect($tb->avaliar($db->table('com_tabelas')->where('id', $tid)->first()));
+    t('empreendimento nao liberado bloqueia', $b->firstWhere('chave', 'EMP_LIBERADO')['ok'] === false);
+    t('submeter com empreendimento nao liberado recusado', erro(function () use ($tb, $id, $tid) { $tb->submeter($id, $tid); }) !== null);
+    $db->table('emp_liberacoes')->where('emp_id', $id)->where('destino', 'COMERCIAL')->update(['situacao' => 'LIBERADA']);
+
+    echo "\n[preco manual e margem]\n";
+    $via = $db->table('emp_viabilidades')->insertGetId(['emp_id' => $id, 'versao' => 9, 'custo_construcao' => 17000000, 'custo_total' => 20000000, 'congelada' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    $tb->recalcular($id, $tid);
+    $m = $db->table('com_tabela_itens')->where('tabela_id', $tid)->get();
+    t('custo rateado por area e margem calculada', $m->whereNotNull('margem_pct')->count() === $tot && (float) $m->first()->custo_estimado > 0, 'margem ' . $m->first()->margem_pct . '%');
+    $b = collect($tb->avaliar($db->table('com_tabelas')->where('id', $tid)->first()));
+    t('margem abaixo do minimo listada como bloqueador de aprovacao', $b->firstWhere('chave', 'MARGEM_MINIMA')['ok'] === false, $b->firstWhere('chave', 'MARGEM_MINIMA')['detalhe']);
+    t('preco manual sem justificativa recusado', erro(function () use ($tb, $id, $tid, $u101) { $tb->definirPrecoManual($id, $tid, $u101->id, ['preco' => '1.700.000']); }) !== null);
+    $tb->definirPrecoManual($id, $tid, $u101->id, ['preco' => '1.700.000,00', 'justificativa' => 'Unidade de esquina com varanda ampliada']);
+    t('preco manual aplicado e mantido no recalculo', abs((float) $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u101->id)->value('preco_final') - 1700000) < 0.01);
+    $tb->recalcular($id, $tid);
+    t('recalcular preserva o manual', abs((float) $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u101->id)->value('preco_final') - 1700000) < 0.01);
+    $tb->definirPrecoManual($id, $tid, $u101->id, ['restaurar' => 1]);
+    t('restaurar volta ao calculo', abs((float) $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u101->id)->value('preco_final') - $tipPreco) < 0.01);
+
+    echo "\n[fluxo da tabela]\n";
+    t('aprovar tabela em rascunho recusado', erro(function () use ($tb, $id, $tid) { $tb->decidir($id, $tid, 'aprovar', null); }) !== null);
+    t('publicar tabela nao aprovada recusado', erro(function () use ($tb, $id, $tid) { $tb->publicar($id, $tid); }) !== null);
+    $tb->submeter($id, $tid);
+    t('tabela em analise: edicao bloqueada', erro(function () use ($tb, $id, $tid) { $tb->salvarRegra($id, $tid, ['tipo' => 'ACRESCIMO', 'modo' => 'PCT', 'valor' => '1']); }) !== null && erro(function () use ($tb, $id, $tid) { $tb->recalcular($id, $tid); }) !== null);
+    $tb->decidir($id, $tid, 'recusar', 'Rever os acrescimos por andar');
+    t('recusa devolve ao rascunho com motivo', $db->table('com_tabelas')->where('id', $tid)->value('situacao') === 'RASCUNHO' && $db->table('com_tabelas')->where('id', $tid)->value('motivo_recusa') !== null);
+    $tb->submeter($id, $tid);
+    // usuario sem alcada de excecao
+    $mid = $central->table('menu')->where('rota', 'com.index')->value('id');
+    $central->table('menu_usuario')->insert(['usuarioId' => 2, 'menuId' => $mid, 'created_at' => now(), 'updated_at' => now()]);
+    $db->table('com_permissoes')->insert([['usuario_id' => 2, 'acao' => 'aprovar', 'valor_limite' => null, 'created_at' => now(), 'updated_at' => now()], ['usuario_id' => 2, 'acao' => 'visualizar', 'valor_limite' => null, 'created_at' => now(), 'updated_at' => now()]]);
+    Auth::loginUsingId(2); ComPermissao::limpar();
+    t('aprovacao com margem baixa exige alcada de excecao', erro(function () use ($tb, $id, $tid) { $tb->decidir($id, $tid, 'aprovar', 'ok'); }) !== null);
+    $db->table('com_permissoes')->where('usuario_id', 2)->where('acao', 'aprovar')->update(['valor_limite' => 1000]); ComPermissao::limpar();
+    t('alcada por VGV limita a aprovacao', strpos((string) erro(function () use ($tb, $id, $tid) { $tb->decidir($id, $tid, 'aprovar', 'ok'); }), 'alçada') !== false);
+    Auth::loginUsingId(1); ComPermissao::limpar();
+    $tb->decidir($id, $tid, 'aprovar', 'Aprovada com excecao de margem pela diretoria');
+    t('tabela aprovada', $db->table('com_tabelas')->where('id', $tid)->value('situacao') === 'APROVADA');
+    $db->table('com_tabela_itens')->where('tabela_id', $tid)->limit(1)->update(['preco_final' => 1]);
+    t('publicar com conteudo alterado depois da aprovacao recusado (hash)', erro(function () use ($tb, $id, $tid) { $tb->publicar($id, $tid); }) !== null);
+    $db->table('com_tabela_itens')->where('tabela_id', $tid)->limit(1)->update(['preco_final' => $tipPreco]);
+    $tb->publicar($id, $tid);
+    $v = $tb->vigente($id);
+    t('tabela publicada e vigente', $v && (int) $v->id === $tid);
+    t('excluir tabela publicada recusado', erro(function () use ($tb, $id, $tid) { $tb->excluir($id, $tid); }) !== null);
+    t('editar tabela publicada recusado', erro(function () use ($tb, $id, $tid) { $tb->salvarParametros($id, $tid, ['margem_minima' => '10']); }) !== null);
+
+    echo "\n[nova versao]\n";
+    t('nova versao sem justificativa recusada', erro(function () use ($tb, $id, $tid) { $tb->novaVersao($id, $tid, ['justificativa' => 'x']); }) !== null);
+    $t2 = $tb->novaVersao($id, $tid, ['justificativa' => 'Reajuste de tabela para novembro', 'vigencia_ini' => date('Y-m-d', strtotime('+1 day')), 'reajuste_geral_pct' => '2,5']);
+    t('V2 criada em rascunho com regras e itens copiados', $db->table('com_tabelas')->where('id', $t2)->value('versao') == 2 && $db->table('com_tabela_regras')->where('tabela_id', $t2)->count() === 2 && $db->table('com_tabela_itens')->where('tabela_id', $t2)->count() === $tot);
+    t('V1 publicada permanece intacta', $db->table('com_tabelas')->where('id', $tid)->value('situacao') === 'PUBLICADA' && $tb->hashConteudo($tid) === $db->table('com_tabelas')->where('id', $tid)->value('hash_conteudo'));
+    t('segunda versao em andamento recusada', erro(function () use ($tb, $id, $tid) { $tb->novaVersao($id, $tid, ['justificativa' => 'Outra versao qualquer']); }) !== null);
+    $tb->submeter($id, $t2); $tb->decidir($id, $t2, 'aprovar', 'Aprovada com excecao de margem');
+    $tb->publicar($id, $t2);
+    $a = $db->table('com_tabelas')->where('id', $tid)->first();
+    t('publicar V2 (inicio amanha) encerra a vigencia da V1 hoje, sem deixar buraco', $a->situacao === 'PUBLICADA' && $a->vigencia_fim === date('Y-m-d'), (string) $a->vigencia_fim);
+    t('vigencias nao se sobrepoem', $db->table('com_tabelas')->where('emp_id', $id)->where('situacao', 'PUBLICADA')->count() === 2 && $db->table('com_tabelas')->where('id', $t2)->value('vigencia_ini') > $a->vigencia_fim);
+    t('V1 (ja usada) nao pode ser excluida', erro(function () use ($tb, $id, $tid) { $tb->excluir($id, $tid); }) !== null);
+    t('hoje a vigente ainda e a V1 (V2 comeca amanha)', (int) $tb->vigente($id)->id === $tid);
+    $db->table('com_tabelas')->where('id', $t2)->update(['vigencia_ini' => date('Y-m-d')]);
+    $db->table('com_tabelas')->where('id', $tid)->update(['vigencia_fim' => date('Y-m-d', strtotime('-1 day'))]);
+    t('V2 vigente quando a V1 expira', (int) $tb->vigente($id)->id === $t2);
+    $tid = $t2;
+
+    echo "\n[unidades: bloqueios e concorrencia]\n";
+    $u = $db->table('com_unidades')->where('unidade_id', $u101->id)->first();
+    t('bloquear sem motivo recusado', erro(function () use ($un, $id, $u101) { $un->transicao($id, $u101->id, 'BLOQ_COMERCIAL', 'x'); }) !== null);
+    $un->transicao($id, $u101->id, 'BLOQ_COMERCIAL', 'Aguardando regularizacao da fachada');
+    t('unidade bloqueada comercialmente', $db->table('com_unidades')->where('unidade_id', $u101->id)->value('situacao') === 'BLOQ_COMERCIAL');
+    t('bloqueada nao entra em proposta/reserva', erro(function () use ($un, $id, $u101) { $un->transicao($id, $u101->id, 'RESERVADA', null, 'FLUXO:teste'); }) !== null);
+    t('tela nao pode marcar como vendida/reservada', erro(function () use ($un, $id, $u101) { $un->transicao($id, $u101->id, 'VENDIDA', 'forcando a venda direta'); }) !== null);
+    $un->transicao($id, $u101->id, 'DISPONIVEL', null);
+    $v0 = (int) $db->table('com_unidades')->where('unidade_id', $u101->id)->value('versao');
+    $un->transicao($id, $u101->id, 'RESERVADA', 'reserva de teste', 'FLUXO:teste', ['DISPONIVEL', 'EM_PROPOSTA'], $v0);
+    t('reserva por fluxo valida preco, tabela e liberacao', $db->table('com_unidades')->where('unidade_id', $u101->id)->value('situacao') === 'RESERVADA');
+    t('segunda reserva da mesma unidade recusada', strpos((string) erro(function () use ($un, $id, $u101) { $un->transicao($id, $u101->id, 'RESERVADA', null, 'FLUXO:teste', ['DISPONIVEL', 'EM_PROPOSTA']); }), 'não está mais') !== false);
+    t('versao desatualizada (concorrencia) recusada', strpos((string) erro(function () use ($un, $id, $u101, $v0) { $un->transicao($id, $u101->id, 'DISPONIVEL', null, 'FLUXO:teste', null, $v0); }), 'outra pessoa') !== false);
+    t('versao incrementada a cada mudanca', (int) $db->table('com_unidades')->where('unidade_id', $u101->id)->value('versao') === $v0 + 1);
+    $db->table('emp_liberacoes')->where('emp_id', $id)->where('destino', 'COMERCIAL')->update(['situacao' => 'BLOQUEADA']);
+    $u102 = $db->table('emp_unidades')->where('emp_id', $id)->where('numero', 'A-102')->first();
+    t('empreendimento nao liberado impede reserva', erro(function () use ($un, $id, $u102) { $un->transicao($id, $u102->id, 'RESERVADA', null, 'FLUXO:teste'); }) !== null);
+    $db->table('emp_liberacoes')->where('emp_id', $id)->where('destino', 'COMERCIAL')->update(['situacao' => 'LIBERADA']);
+    $db->table('com_tabela_itens')->where('tabela_id', $tid)->where('unidade_id', $u102->id)->update(['preco_final' => 0]);
+    t('unidade sem preco impede reserva', strpos((string) erro(function () use ($un, $id, $u102) { $un->transicao($id, $u102->id, 'RESERVADA', null, 'FLUXO:teste'); }), 'sem preço') !== false);
+    $un->salvarDados($id, $u102->id, ['vista' => 'Vista livre para o mar', 'diferenciais' => 'esquina, terraço']);
+    t('dados comerciais da unidade salvos', $db->table('com_unidades')->where('unidade_id', $u102->id)->value('vista') === 'Vista livre para o mar');
+    $h = $db->table('com_historicos')->where('emp_id', $id)->where('entidade', 'UNIDADE')->where('entidade_id', $u101->id)->count();
+    t('historico da unidade registrado', $h >= 3, (string) $h);
+
+    echo "\n[complementos]\n";
+    $c1 = $un->salvarComplemento($id, ['tipo' => 'VAGA', 'codigo' => 'g-041', 'descricao' => 'Vaga coberta', 'preco' => '42.000,00', 'area' => '12,5']);
+    t('vaga cadastrada com codigo normalizado', $db->table('com_complementos')->where('id', $c1)->value('codigo') === 'G-041');
+    t('codigo duplicado recusado', erro(function () use ($un, $id) { $un->salvarComplemento($id, ['tipo' => 'VAGA', 'codigo' => 'G-041']); }) !== null);
+    $un->salvarComplemento($id, ['id' => $c1, 'tipo' => 'VAGA', 'codigo' => 'G-041', 'preco' => '45.000,00', 'unidade_id' => $u101->id, 'situacao' => 'VINCULADO', 'versao' => 1]);
+    t('edicao com versao antiga recusada (concorrencia)', erro(function () use ($un, $id, $c1) { $un->salvarComplemento($id, ['id' => $c1, 'tipo' => 'VAGA', 'codigo' => 'G-041', 'versao' => 1]); }) !== null);
+    t('excluir complemento vinculado recusado', erro(function () use ($un, $id, $c1) { $un->excluirComplemento($id, $c1); }) !== null);
+    $c2 = $un->salvarComplemento($id, ['tipo' => 'DEPOSITO', 'codigo' => 'D-01']); $un->excluirComplemento($id, $c2);
+    t('complemento livre excluido', !$db->table('com_complementos')->where('id', $c2)->exists());
+
+    echo "\n[consultas]\n";
+    $d = $co->detalhe($id);
+    t('detalhe: espelho, tabelas, tabela vigente, itens e bloqueadores', count($d['espelho']) === $tot && count($d['tabelas']) === 2 && $d['vigente'] === $tid && count($d['itens']) === $tot && count($d['bloqueadores']) === 6);
+    t('KPIs: VGV, situacoes e margem media', $d['kpis']['vgv_total'] > 0 && $d['kpis']['situacoes']['RESERVADA'] === 1 && $d['kpis']['margem_media'] !== null, 'VGV ' . number_format($d['kpis']['vgv_total'], 2, ',', '.'));
+    t('painel e indicadores', count($co->painel()) === 1 && $co->indicadores($co->painel())['empreendimentos'] === 1);
+    $du = $co->unidade($id, $u101->id);
+    t('detalhe da unidade traz historico e bloqueios', count($du['historico']) >= 3 && is_array($du['bloqueios']));
+    t('encerrar sem justificativa recusado', erro(function () use ($tb, $id, $tid) { $tb->encerrar($id, $tid, 'x'); }) !== null);
+    $tb->encerrar($id, $tid, 'Encerrando a tabela para nova campanha');
+    t('tabela encerrada nao e mais vigente', $tb->vigente($id) === null && $db->table('com_tabelas')->where('id', $tid)->value('situacao') === 'ENCERRADA');
+    t('sem tabela vigente impede operar a unidade', erro(function () use ($un, $id, $u101) { $un->transicao($id, $u101->id, 'DISPONIVEL', null, 'FLUXO:teste'); $un->transicao($id, $u101->id, 'RESERVADA', null, 'FLUXO:teste'); }) !== null);
+    file_put_contents(__DIR__ . '/com_det.json', json_encode($co->detalhe($id), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+} catch (\Throwable $e) { $f++; echo 'EXCECAO: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n"; if ($e instanceof TerrenoException) echo implode(' | ', $e->erros()) . "\n"; }
+$central->rollBack(); $db->rollBack();
+echo "\nresultado: $ok ok, $f falha(s); tabelas=" . $db->table('com_tabelas')->count() . " unidades=" . $db->table('com_unidades')->count() . " viab9=" . $db->table('emp_viabilidades')->where('versao', 9)->count() . " liberacao=" . $db->table('emp_liberacoes')->where('destino', 'COMERCIAL')->value('situacao') . "\n";

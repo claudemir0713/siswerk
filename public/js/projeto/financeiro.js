@@ -83,6 +83,16 @@ $(document).ready(function () {
                 dataType : 'JSON',
                 url : url+route,
                 success: function(val){
+                    /*********Autorização digital de pagamento (título de nota de compra do Suprimentos)*/
+                        (function(){
+                            let ad = val.autorizacao_digital; $('#mAutDigital').remove();
+                            if(!ad){ return; }
+                            let cores = {APROVADA:['#effbf3','#15803d','Aprovado digitalmente'],PENDENTE:['#fff7ea','#b45309','Aguardando a autorização do diretor'],VENCIDA:['#fff1f1','#b91c1c','O pedido de autorização venceu'],RECUSADA:['#fff1f1','#b91c1c','Autorização recusada pelo diretor'],CANCELADA:['#f3f4f6','#5b6b80','Pedido de autorização cancelado'],SEM:['#f3f4f6','#5b6b80','Nota ainda não enviada para autorização digital']};
+                            let c = cores[ad.situacao] || cores.SEM, txt = c[2];
+                            if(ad.situacao==='APROVADA'){ txt += ' por '+(ad.por||'')+' em '+String(ad.em||'').replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*$/,'$3/$2/$1 $4')+' · código '+(ad.codigo||''); }
+                            if(val.autorizacao_exigida && ad.situacao!=='APROVADA'){ txt += ' — pagamento BLOQUEADO até a aprovação'; }
+                            $('#modalEditaFinanceiro .modal-body').first().prepend('<div id="mAutDigital" style="margin:0 0 10px;padding:8px 12px;border-radius:8px;border:1px solid '+c[1]+';background:'+c[0]+';color:'+c[1]+';font-weight:700;font-size:12px"><i class="fas fa-file-signature"></i> NF '+ad.nota+': '+txt+'</div>');
+                        })();
                     /*********Calculo juros e multas************************************************/
                         let novoPeriodo = 1
                         let atualPeriodo = 30;
@@ -191,12 +201,44 @@ $(document).ready(function () {
 
                     $('select').trigger("chosen:updated");
 
+                    // botão de estorno só aparece quando o título possui baixa
+                    $('#mEstornar').toggle(!!(val.CodBancoMov || Number(val.ValorPagto)));
+
                     $(document).find('#Tipo').val()
                     $('#modalEditaFinanceiro').modal('toggle');
                     $('#modalEditaFinanceiro').modal('show');
                 }
             })
         })
+    /**********************estorno da baixa*********************************************/
+        $(document).on('click','#mEstornar',function(){
+            let N = $('#mN').val();
+            Swal.fire({
+                title: 'Estornar baixa?',
+                html: 'Serão limpos: data de pagamento, valor pago, banco e conciliação. O valor do título não será alterado.',
+                type: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Estornar',
+                cancelButtonText: 'Cancelar'
+            }).then((r) => {
+                if(!r.value) return;
+                $.ajax({
+                    data : {N:N},
+                    type : 'POST',
+                    dataType : 'JSON',
+                    url : url+'/financeiro/estorna',
+                    success: function(result){
+                        $('#modalEditaFinanceiro').modal('hide');
+                        Swal.fire({title:result.title,type:result.type,html:result.html,timer:result.timer}).then(() => { location.reload(); });
+                    },
+                    error:function(x){
+                        let r = x.responseJSON||{};
+                        Swal.fire({title:r.title||'Estorno não realizado',type:'error',html:r.html||r.message||'Não foi possível estornar.'});
+                    }
+                });
+            });
+        })
+
     /**********************mValorPagto**************************************************/
         $(document).on('click','.atmValorPagto',function(){
             let valor = $(this).html();
@@ -235,23 +277,36 @@ $(document).ready(function () {
             ValorPagto  = parseFloat(ValorPagto.replaceAll('.','').replaceAll(',','.'))
             $(document).find('#mNovaParcela').val('N');
 
-            if(ValorPagto<Valor){
-                Swal({
-                    title: 'Diferença no valor?',
-                    type: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#91a398',
-                    cancelButtonColor: '#33605a',
-                    cancelButtonText: (mTipo=="DÉBITO")? 'Dif.em Desconto' :'Dif.em Juros',
-                    confirmButtonText: 'Nova parcela'
-                }).then((result) => {
-                    if (result.value) {
-                        $(document).find('#mNovaParcela').val('S')
-                    }
-                });
-            }
-
+            // a pergunta sobre a diferença é feita ao clicar em Salvar (ver #mSalvar)
         })
+
+    /*************************Enter avança para o próximo campo no modal de baixa*****/
+        $(document).on('keydown','#modalEditaFinanceiro input',function(e){
+            if(e.key!=='Enter' || e.shiftKey || e.ctrlKey || e.altKey) return;
+            let $atual = $(this);
+            if($atual.closest('.chosen-container').length || $atual.is('[type=hidden],[type=checkbox],[type=submit],[type=button]')) return;
+            e.preventDefault();
+            // dispara o change (ex.: valor da baixa) antes de sair do campo
+            $atual.trigger('change');
+            setTimeout(function(){
+                if($('.swal2-container').length && $('.swal2-container').is(':visible')) return; // aviso aberto: não avança
+                let campos = $('#modalEditaFinanceiro').find('input,select,textarea,#mSalvar').filter(function(){
+                    let $t = $(this);
+                    if($t.closest('.chosen-container').length) return false;
+                    if($t.is('[type=hidden],[type=checkbox],[readonly],:disabled')) return false;
+                    if($t.is('select')) return $t.next('.chosen-container').is(':visible') || $t.is(':visible');
+                    return $t.is(':visible');
+                });
+                let prox = campos.eq(campos.index($atual)+1);
+                if(!prox.length) return;
+                if(prox.is('select') && prox.next('.chosen-container').length){
+                    prox.trigger('chosen:activate');
+                }else{
+                    prox.focus();
+                    if(prox.is('input[type=text],input[type=number]')) prox.select();
+                }
+            },0);
+        });
 
     /*************************Baixa Fluxo******************************************/
         $(document).on('click','#mSalvar',function(event){
@@ -269,6 +324,36 @@ $(document).ready(function () {
                 return false;
             }
             $btn.removeData('schmittCubConfirmado');
+            // Baixa normal com valor menor que o título: pergunta como tratar a diferença ao gravar
+            var difOk=$btn.data('schmittDifConfirmado'); $btn.removeData('schmittDifConfirmado');
+            if(!cubAtivo && !difOk && $('#mCodBancoMov').val()){
+                var vTit=parseBRNumber($('#mValor').val()), vPag=parseBRNumber($('#mValorPagto').val());
+                if(vPag>0 && vPag<vTit-0.004){
+                    event.preventDefault();event.stopImmediatePropagation();
+                    var fmtR=function(n){return 'R$ '+Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});};
+                    var htmlDif='<div class="sch-dif"><div><span>Valor do título</span><b>'+fmtR(vTit)+'</b></div><div><span>Valor da baixa</span><b>'+fmtR(vPag)+'</b></div><div class="sch-dif-saldo"><span>Diferença</span><b>'+fmtR(vTit-vPag)+'</b></div></div>'
+                        +'<p class="sch-dif-pergunta">Como deseja tratar a diferença?</p>'
+                        +'<div class="sch-dif-acoes">'
+                        +'<button type="button" class="btn btn-success sch-dif-op" data-op="parcela"><i class="fas fa-plus-circle"></i> Gerar nova parcela com o saldo</button>'
+                        +'<button type="button" class="btn btn-warning sch-dif-op" data-op="desconto"><i class="fas fa-percent"></i> Baixar com desconto</button>'
+                        +'<button type="button" class="btn btn-secondary sch-dif-op" data-op="voltar"><i class="fas fa-undo"></i> Voltar e corrigir</button>'
+                        +'</div>';
+                    // SweetAlert 7: Swal.close() não resolve a promessa, então a ação é feita direto no clique.
+                    Swal.fire({title:'Valor da baixa menor que o título',html:htmlDif,type:'warning',showConfirmButton:false,showCancelButton:false,allowOutsideClick:false,
+                        onOpen:function(){
+                            $('.sch-dif-op').off('click').on('click',function(){
+                                var op=$(this).data('op');
+                                Swal.close();
+                                if(op==='parcela' || op==='desconto'){
+                                    $('#mNovaParcela').val(op==='parcela'?'S':'N');
+                                    setTimeout(function(){ $btn.data('schmittDifConfirmado',true).trigger('click'); },50);
+                                }
+                            });
+                        }
+                    });
+                    return false;
+                }
+            }
             $(document).find('#mSalvar').attr('disabled',true);
 
             let N               = $(document).find('#mN').val()

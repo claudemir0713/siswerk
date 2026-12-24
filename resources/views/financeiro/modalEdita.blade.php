@@ -65,7 +65,8 @@
                             </div>
                         </div>
                         <style>
-#modalEditaFinanceiro .sch-financeiro-modal{width:97vw!important;max-width:1460px!important;margin:1rem auto!important}
+#modalEditaFinanceiro .sch-financeiro-modal{width:min(1460px,calc(100vw - var(--schmitt-sidebar-open,220px) - 52px))!important;max-width:none!important;margin:0 auto 12px!important}
+.schmitt-sidebar-collapsed #modalEditaFinanceiro .sch-financeiro-modal{width:min(1460px,calc(100vw - var(--schmitt-sidebar-closed,72px) - 52px))!important}
 #modalEditaFinanceiro .modal-content{width:100%!important}
 #modalEditaFinanceiro .modal-body{padding:18px 20px!important;overflow-x:hidden}
 #modalEditaFinanceiro .sch-layout-principal{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:24px!important;margin:0!important;align-items:start!important}
@@ -78,7 +79,7 @@
 #modalEditaFinanceiro .sch-coluna-baixa>.row>[class*=col-]{padding-left:7px!important;padding-right:7px!important}
 .sch-valor-card{border:1px solid #d7dde2;border-radius:5px;background:#fff;margin:0;min-height:145px}.sch-valor-card .card-header{height:40px;background:#fafbfc;padding:9px 12px}.sch-valor-card .card-body{padding:10px 12px}.sch-valor-card table td{padding:4px 2px}.sch-valor-card .atmValorPagto{display:block;color:#1685ee;font-weight:700;text-decoration:none;padding:2px 5px;border-radius:3px}.sch-valor-card .atmValorPagto:hover{background:#eaf4ff;color:#086fc7}
 .sch-cub-lateral{border:1px solid #d7dde2;border-radius:5px;background:#fff;margin:0}.sch-cub-head{padding:11px 13px;border-bottom:1px solid #d7dde2;background:#fafbfc;display:flex;align-items:center}.sch-badge{margin-left:8px;padding:4px 9px;border-radius:12px;background:#fff3d9;color:#8a641e;font-size:11px;font-weight:700}.sch-ref{display:grid;grid-template-columns:120px 170px minmax(220px,1fr);gap:8px;padding:11px;align-items:end}.sch-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 11px 10px}.sch-metric{border:1px solid #d8dfe5;border-left:4px solid #1685ee;border-radius:4px;padding:8px;background:#f9fafb}.sch-metric:nth-child(2){border-left-color:#c7922f}.sch-metric:nth-child(3){border-left-color:#25a847}.sch-metric:nth-child(4){border-left-color:#dc3545}.sch-metric small{display:block;color:#727c84}.sch-metric strong{white-space:nowrap;font-size:15px}.sch-cub-lateral .form-control{min-width:0}.sch-info{margin:0 11px 11px;padding:8px 10px;background:#edf6ff;border:1px solid #bfddfa;color:#41647f;border-radius:4px}.sch-manual{padding:0 11px 10px}.sch-manual-motivo{display:none;margin-top:8px}
-@media(max-width:1050px){#modalEditaFinanceiro .sch-layout-principal{grid-template-columns:1fr!important}#modalEditaFinanceiro .sch-financeiro-modal{width:98vw!important;max-width:98vw!important}.sch-ref,.sch-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1050px){#modalEditaFinanceiro .sch-layout-principal{grid-template-columns:1fr!important}#modalEditaFinanceiro .sch-financeiro-modal,.schmitt-sidebar-collapsed #modalEditaFinanceiro .sch-financeiro-modal{width:calc(100vw - var(--schmitt-sidebar-open,220px) - 24px)!important}.sch-ref,.sch-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
                         <div class="row sch-cub-cards-grid">
                             <div class="form-group col-md-12 sch-cub-column">
@@ -223,17 +224,22 @@
                                                 <input type="hidden" class="form-control semBorda" readonly id="mNovaParcela" name="mNovaParcela" value="N">
                                             </div>
                                         </div>
-                                        <div class="row">
-                                            <div class="form-group col-md-6">
-                                                <button type="submit" name="salvar" value="" id="mSalvar" class="btn btn-success btn-block salvar">
-                                                    <span class="fas fa-save"></span> Salvar
-                                                </button>
-                                            </div>
-                                            <div class="form-group col-md-6">
-                                                <button type="button" class="btn btn-danger btn-block sair" data-dismiss="modal">
-                                                    <span class="fa fa-door-open"></span> Sair
-                                                </button>
-                                            </div>
+                                        <style>
+#modalEditaFinanceiro .sch-acoes-baixa{display:flex!important;gap:10px;margin-top:6px;width:100%}
+#modalEditaFinanceiro .sch-acoes-baixa .btn{flex:1 1 0!important;width:auto!important;max-width:none!important;height:40px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;margin:0!important}
+#modalEditaFinanceiro .sch-acoes-baixa #mEstornar{background:#fff;color:#b26a00;border:1px solid #f0ad4e}
+#modalEditaFinanceiro .sch-acoes-baixa #mEstornar:hover{background:#f0ad4e;color:#fff}
+</style>
+                                        <div class="sch-acoes-baixa">
+                                            <button type="button" id="mEstornar" class="btn btn-warning" style="display:none" title="Limpa data, valor pago, banco e conciliação da baixa">
+                                                <span class="fas fa-undo"></span> Estornar baixa
+                                            </button>
+                                            <button type="submit" name="salvar" value="" id="mSalvar" class="btn btn-success salvar">
+                                                <span class="fas fa-save"></span> Salvar
+                                            </button>
+                                            <button type="button" class="btn btn-danger sair" data-dismiss="modal">
+                                                <span class="fa fa-door-open"></span> Sair
+                                            </button>
                                         </div>
                                     </div>
                                 </div>

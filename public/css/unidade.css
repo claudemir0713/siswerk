@@ -1,0 +1,73 @@
+/* Cadastro da unidade: tudo preso em #cadastro-projetos para não afetar outras telas. */
+#cadastro-projetos .card { margin-bottom: 14px; border: 1px solid #e1e9f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(23,63,95,.06); overflow: visible; }
+#cadastro-projetos .card-header { padding: 10px 18px !important; text-align: left; background: transparent !important; border-bottom: 1px solid #eef2f6; font-size: 14px; color: #173f5f; }
+#cadastro-projetos .card-header b::before { content: ''; display: inline-block; width: 4px; height: 14px; margin-right: 10px; border-radius: 2px; background: #0d7f80; vertical-align: -2px; }
+#cadastro-projetos .card-body { padding: 14px 18px 4px !important; }
+
+/* Rótulos e campos com a mesma altura */
+#cadastro-projetos .card-body [class*="col-"] { margin-bottom: 12px; font-size: 12px; font-weight: 600; color: #5b7186; }
+#cadastro-projetos .card-body .form-control { height: 38px !important; min-height: 38px; margin-top: 4px; padding: 6px 12px; border: 1px solid #cfdbe6; border-radius: 8px; font-size: 14px; font-weight: 400; color: #1f3448; }
+#cadastro-projetos .card-body .form-control:focus { border-color: #2479c7; box-shadow: 0 0 0 3px rgba(36,121,199,.15); }
+#cadastro-projetos .money-br, #cadastro-projetos #cubs, #cadastro-projetos #m2 { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Selects com busca (chosen / select2) iguais aos demais campos */
+#cadastro-projetos .chosen-container { display: block; width: 100% !important; margin-top: 4px; font-size: 14px; font-weight: 400; }
+#cadastro-projetos .chosen-single { height: 38px !important; line-height: 36px !important; padding-left: 12px; border: 1px solid #cfdbe6 !important; border-radius: 8px !important; background: #fff !important; box-shadow: none !important; }
+#cadastro-projetos .chosen-single div b { background-position-y: 8px; }
+#cadastro-projetos .select2-container { display: block; width: 100% !important; margin-top: 4px; font-size: 14px; font-weight: 400; }
+#cadastro-projetos .select2-selection { height: 38px !important; border: 1px solid #cfdbe6 !important; border-radius: 8px !important; }
+#cadastro-projetos .select2-selection__rendered { line-height: 36px !important; padding-left: 12px; }
+#cadastro-projetos .select2-selection__arrow { height: 36px !important; }
+
+#cadastro-projetos #data_base_origem { font-weight: 500 !important; line-height: 1.35; }
+
+/* Cartões de índice lado a lado com a mesma altura */
+#cadastro-projetos .un-indices > div { display: flex; flex-direction: column; }
+#cadastro-projetos .un-indices .card { flex: 1; }
+
+/* Barra de ações sempre visível */
+#cadastro-projetos .un-acoes { position: sticky; bottom: 0; z-index: 20; display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; padding: 12px 18px; background: #fff; border: 1px solid #e1e9f0; border-radius: 12px; box-shadow: 0 -4px 14px rgba(23,63,95,.08); }
+#cadastro-projetos .un-acoes .btn { min-width: 150px; height: 40px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+#cadastro-projetos .un-acoes .un-sair { background: #fff; border: 1px solid #cfdbe6; color: #41586d; }
+#cadastro-projetos .un-acoes .un-sair:hover { background: #f1f5f9; }
+
+@media (max-width: 575px) {
+    #cadastro-projetos .un-acoes .btn { flex: 1; min-width: 0; }
+}
+
+/* Identificação da unidade, sempre visível no topo */
+.un-topo { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; margin-bottom: 14px; padding: 12px 18px; background: #eef6fb; border: 1px solid #cfe3f1; border-radius: 12px; color: #173f5f; }
+.un-topo small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5b7186; }
+.un-topo strong { font-size: 18px; }
+.un-topo .un-apto { font-size: 26px; line-height: 1.1; }
+.un-topo .un-cub { margin-left: auto; font-size: 12px; color: #5b7186; }
+.un-pendencias { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 10px 18px; background: #fff8e1; border: 1px solid #f1dfa0; border-radius: 12px; color: #5c4400; }
+.un-pendencias small { display: block; }
+
+
+/* Compacto, para caber o máximo na tela */
+.un-topo { padding: 6px 16px; margin-bottom: 8px; }
+.un-topo strong { font-size: 16px; }
+.un-topo .un-apto { font-size: 20px; }
+.un-pendencias { margin-bottom: 8px; padding: 6px 16px; font-size: 13px; }
+.un-pendencias small { display: inline; margin-left: 8px; }
+#cadastro-projetos .card { margin-bottom: 8px; }
+#cadastro-projetos .card-header { min-height: 0; padding: 6px 16px !important; }
+#cadastro-projetos .card-body { padding: 8px 16px 0 !important; }
+#cadastro-projetos .card-body [class*="col-"] { margin-bottom: 8px; }
+#cadastro-projetos .un-acoes { margin-top: 0; padding: 8px 16px; }
+#cadastro-projetos .un-acoes .btn { height: 36px; }
+#cadastro-projetos .un-decimal { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Campos das pendências */
+#cadastro-projetos .un-falta { color: #8a6100; }
+#cadastro-projetos .un-falta .form-control,
+#cadastro-projetos .un-falta .chosen-single { border: 2px solid #e0ac1c !important; background: #fff8e1 !important; }
+
+/* Dados da unidade em uma linha só nas telas largas */
+@media (min-width: 1200px) {
+    #cadastro-projetos > .row:first-of-type .card-body [class*="col-"] { flex: 1 1 0; max-width: none; }
+}
+
+/* siswerk: o topo do sistema é fixo, a identificação da unidade fica logo abaixo dele */
+.un-topo { top: var(--st-top, 0); }

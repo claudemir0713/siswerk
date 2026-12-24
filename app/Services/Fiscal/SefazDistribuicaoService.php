@@ -52,10 +52,12 @@ class SefazDistribuicaoService
         }
         $agora = time();
         $ate = $c->valido_ate ? strtotime($c->valido_ate) : 0;
-        $valido = $ate > $agora;
+        $arquivoAusente = !is_file(storage_path('app/' . $c->arquivo));   // banco copiado de outra máquina: o .pfx não veio junto
+        $valido = $ate > $agora && !$arquivoAusente;
         $proxima = $c->proxima_consulta ? strtotime($c->proxima_consulta) : 0;
         return [
-            'configurado' => true, 'valido' => $valido, 'motivo' => $valido ? null : 'Certificado vencido em ' . date('d/m/Y', $ate) . '.',
+            'configurado' => true, 'valido' => $valido, 'arquivo_ausente' => $arquivoAusente,
+            'motivo' => $valido ? null : ($arquivoAusente ? 'O arquivo do certificado não está neste servidor. Envie o .pfx novamente.' : 'Certificado vencido em ' . date('d/m/Y', $ate) . '.'),
             'titular' => $c->titular, 'cnpj' => $c->cnpj, 'serial' => $c->serial, 'valido_de' => $c->valido_de, 'valido_ate' => $c->valido_ate,
             'dias_restantes' => $valido ? (int) floor(($ate - $agora) / 86400) : 0, 'ambiente' => (int) $c->ambiente,
             'ultimo_nsu' => $c->ultimo_nsu, 'max_nsu' => $c->max_nsu, 'ultima_consulta' => $c->ultima_consulta, 'proxima_consulta' => $c->proxima_consulta,
@@ -522,6 +524,38 @@ class SefazDistribuicaoService
             ]);
             $novos['eventos']++;
         }
+    }
+
+    /**
+     * Guarda um XML completo (nfeProc) obtido fora da distribuicao (ex.: anexado na Apuracao CBS), para que a NF-e apareca
+     * em Notas de Compra > Buscar na SEFAZ e possa ser importada. Nunca sobrescreve um XML ja arquivado.
+     */
+    public function registrarXmlManual(string $xml): bool
+    {
+        $xml = preg_replace('/^\xEF\xBB\xBF/', '', $xml);
+        if (!preg_match('/<(\w+:)?nfeProc[\s>]/', $xml) || !preg_match('/Id="NFe(\d{44})"/', $xml, $m) || substr($m[1], 20, 2) !== '55') {
+            return false;
+        }
+        if ($this->xmlCompleto($m[1]) !== null) {
+            return false;
+        }
+        $novos = ['resNFe' => 0, 'procNFe' => 0, 'eventos' => 0];
+        // NSU sintetico (prefixo M): nao interfere no ultNSU, que fica no cadastro do certificado
+        $this->gravarDocumento('M' . substr(sha1($m[1] . microtime()), 0, 14), $xml, $novos);
+
+        return $novos['procNFe'] === 1;
+    }
+
+    /** Garante a marca local da ciencia quando o resumo da nota ainda nao tinha chegado pela distribuicao. */
+    public function marcarCienciaSemResumo(string $chave, ?string $emissao): void
+    {
+        if ($this->db()->table('nfe_distribuicao')->where('chave', $chave)->whereIn('tipo', ['resNFe', 'procNFe'])->exists()) {
+            return;
+        }
+        $this->db()->table('nfe_distribuicao')->insert([
+            'nsu' => 'C' . substr(sha1($chave), 0, 14), 'chave' => $chave, 'tipo' => 'resNFe', 'cnpj_emitente' => substr($chave, 6, 14),
+            'dh_emissao' => $emissao, 'manifestacao' => '210210', 'manifestada_em' => now(), 'created_at' => now(),
+        ]);
     }
 
     private function filho(\DOMElement $e, string $nome): ?string

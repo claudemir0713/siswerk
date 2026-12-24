@@ -1,0 +1,62 @@
+/* Automacao SINAPI: complementa o visual tz- (css/terrenos/aquisicao-terreno.css) com os blocos especificos da previa aprovada. Prefixo sn-. */
+.sn-flowbox { overflow-x: auto; padding: 14px 16px; margin: 15px 0; }
+.sn-flowbox .tz-flow { min-width: 1000px; }
+.tz-step.wait { background: var(--orange-soft); border-color: #f0cf86; color: #965f00; }
+.tz-step.err { background: var(--red-soft); border-color: #f1c4cc; color: #9c2b3d; }
+.sn-jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }
+.sn-job { border: 1px solid var(--line); border-radius: 10px; padding: 12px 13px; }
+.sn-job h4 { margin: 0 0 4px; font-size: 12px; font-weight: 800; }
+.sn-job p { margin: 0 0 10px; font-size: 10px; color: var(--muted); line-height: 1.4; }
+.sn-job .ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+.sn-two { display: grid; grid-template-columns: 1fr 360px; gap: 15px; align-items: start; }
+.sn-check { display: grid; grid-template-columns: 27px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; }
+.sn-check b { display: block; font-size: 12px; }
+.sn-check small { color: var(--muted); font-size: 11px; }
+.sn-mk { width: 25px; height: 25px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 900; background: var(--green-soft); color: var(--green); }
+.sn-mk.p { background: var(--orange-soft); color: var(--orange); }
+.sn-mk.x { background: var(--red-soft); color: var(--red); }
+.sn-log { background: #0f1d2d; color: #c7d8eb; border-radius: 9px; padding: 14px; font: 11px/1.7 Consolas, monospace; max-height: 520px; overflow: auto; }
+.sn-log .OK { color: #70d3a5; } .sn-log .WARN { color: #ffc66d; } .sn-log .ERRO { color: #ff8296; }
+.sn-sel { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.sn-bar { height: 7px; background: #e9eef4; border-radius: 5px; overflow: hidden; min-width: 90px; }
+.sn-bar span { display: block; height: 100%; background: var(--blue); }
+.sn-cfg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+.sn-cfg .full { grid-column: 1 / -1; }
+.sn-cfg label { display: block; font-size: 10px; color: #65758a; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
+.sn-cfg input, .sn-cfg select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px; font: inherit; }
+.sn-cfg input[readonly] { background: #f6f8fb; color: #5b6b7e; }
+.sn-pager { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 10px; font-size: 12px; }
+@media (max-width: 1100px) { .sn-jobs { grid-template-columns: repeat(2, 1fr); } .sn-two { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .sn-jobs, .sn-cfg { grid-template-columns: 1fr; } }
+
+/* Situacao do processo (painel) e acompanhamento no Swal */
+.sn-status{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:14px;border-radius:12px;border:1px solid #d8dee8;background:#f4f6fa;border-left-width:5px}
+.sn-status>i{font-size:24px;color:#64748b}
+.sn-status-tx{flex:1;min-width:0}
+.sn-status-tx b{display:block;font-size:15px;color:#1e293b}
+.sn-status-tx span{display:block;font-size:13px;color:#475569;margin-top:2px}
+.sn-status-tx .sn-bar{margin-top:8px}
+.sn-status.run{border-color:#93c5fd;background:#eff6ff;border-left-color:#2563eb}.sn-status.run>i{color:#2563eb}
+.sn-status.wait{border-color:#fcd34d;background:#fffbeb;border-left-color:#f59e0b}.sn-status.wait>i{color:#d97706}
+.sn-status.ok{border-color:#86efac;background:#f0fdf4;border-left-color:#16a34a}.sn-status.ok>i{color:#16a34a}
+.sn-status.err{border-color:#fca5a5;background:#fef2f2;border-left-color:#dc2626}.sn-status.err>i{color:#dc2626}
+.sn-acomp{text-align:center}
+.sn-acomp-et{font-weight:700;font-size:16px;color:#1e293b;margin-top:6px}
+.sn-acomp-lg{font-size:13px;color:#475569;margin-top:6px;min-height:18px}
+.sn-acomp-av{font-size:12px;color:#94a3b8;margin-top:10px}
+
+/* Filtros da aba Itens publicados (selects com busca via Chosen) */
+.sn-itfiltros { display: grid; grid-template-columns: 150px minmax(220px, 1.4fr) 190px minmax(260px, 1.6fr) 170px auto; gap: 10px; align-items: start; padding: 4px 0 14px; }
+.sn-itfiltros .tz-in, .sn-itfiltros .tz-btn { height: 42px; }
+.sn-itfiltros .chosen-container { width: 100% !important; font-size: 14px; }
+.sn-itfiltros .chosen-container-single .chosen-single { height: 42px; line-height: 40px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; box-shadow: none; padding: 0 12px; color: #1e293b; }
+.sn-itfiltros .chosen-container-single .chosen-single span { line-height: 40px; margin-right: 24px; }
+.sn-itfiltros .chosen-container-single .chosen-single div { height: 40px; width: 24px; }
+.sn-itfiltros .chosen-container-single .chosen-single abbr { top: 14px; right: 26px; }
+.sn-itfiltros .chosen-container-active .chosen-single, .sn-itfiltros .chosen-container .chosen-drop { border-color: #2563eb; }
+.sn-itfiltros .chosen-container .chosen-drop { border-radius: 0 0 10px 10px; z-index: 50; min-width: 100%; width: max-content; max-width: 520px; }
+.sn-itfiltros .chosen-container .chosen-results { max-height: 280px; }
+.sn-itfiltros .chosen-container .chosen-results li { padding: 8px 12px; line-height: 1.3; }
+.sn-itfiltros .chosen-container .chosen-search input { height: 36px; border-radius: 8px; padding: 0 10px; }
+@media (max-width: 1280px) { .sn-itfiltros { grid-template-columns: 1fr 1fr 1fr; } }
+@media (max-width: 720px) { .sn-itfiltros { grid-template-columns: 1fr; } }

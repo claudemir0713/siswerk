@@ -64,7 +64,7 @@ class NfcController extends Controller
         $baseStats = nfc::where($filtros)->leftJoin('cli', 'cli.Cod', '=', 'nfc.id_fornecedor');
         $stats = [
             'notas'      => (clone $baseStats)->count(),
-            'valor'      => (float) (clone $baseStats)->sum('nfc.vl_total'),
+            'valor'      => (float) (clone $baseStats)->sum(DB::raw('COALESCE(nfc.vl_total,0) + COALESCE(nfc.vl_despesas,0) - COALESCE(nfc.vl_desconto,0)')),
             'xml'        => $temNfcXml ? (clone $baseStats)->whereExists(function ($q) {
                                 $q->select(DB::raw(1))->from('nfc_xml')->whereColumn('nfc_xml.id_nfc', 'nfc.Id');
                             })->count() : 0,

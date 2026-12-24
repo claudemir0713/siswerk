@@ -164,7 +164,7 @@ class pedidoController extends Controller
     */
         $validator = Validator::make($request->all(), [
             'id_centro_custo' => 'required',
-            'id_conta'        => 'required',
+            'id_conta'        => 'nullable',
             'data_pedido'     => 'required|date',
             'data_entrega'    => 'required|date',
             'nr_pedido'       => 'nullable',
@@ -176,7 +176,6 @@ class pedidoController extends Controller
             'itens.*.valor_unitario' => 'required',
         ], [
             'id_centro_custo.required' => 'Informe o Centro de Custo.',
-            'id_conta.required'        => 'Informe a Conta.',
             'data_pedido.required'     => 'Informe a Data do Pedido.',
             'data_pedido.date'         => 'Informe uma Data do Pedido válida.',
             'data_entrega.required'    => 'Informe a Data de Entrega.',
@@ -408,7 +407,7 @@ class pedidoController extends Controller
 
                 $pedido->fornecedor_id   = $fornecedorIdBanco;
                 $pedido->id_centro_custo = $request->id_centro_custo;
-                $pedido->id_conta        = $request->id_conta;
+                $pedido->id_conta        = $request->id_conta ?: 0; // conta opcional (0 = sem conta)
                 $pedido->nr_pedido       = $nrPedidoGerado;
                 $pedido->obra            = $request->obra ?: null;
                 $pedido->etapa           = $request->etapa ?: null;

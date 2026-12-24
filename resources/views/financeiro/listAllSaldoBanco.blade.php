@@ -63,6 +63,12 @@
                             <span class="far fa-file-excel"></span>
                         </button>
                     </div>
+                    <div class="form-group col-md-1">
+                        <br>
+                        <button class="btn btn-outline-primary btn-sm btn-block fonte-12" type="button" id="btnImportarExtrato" {{ empty($dateForm["CodBancoMov"]) ? "disabled" : "" }} title="Importar extrato do banco (OFX/PDF) para conciliar" data-toggle="modal" data-target="#modalExtrato">
+                            <span class="fas fa-file-import"></span>
+                        </button>
+                    </div>
                 </div>
             </form >
         </div>
@@ -212,6 +218,27 @@
         </div>
     </div>
 
+    @php
+        $bancoSel = collect($banco)->firstWhere('Cod', $dateForm['CodBancoMov'] ?? null);
+        $nomeBanco = $bancoSel ? $bancoSel->Banco : '';
+        $podeLancar = true;
+    @endphp
+    @if (!empty($dateForm['CodBancoMov']))
+        @include('financeiro._modalExtrato')
+        @include('financeiro._modalExtratoLancar')
+        @push('scripts')
+            <script>
+                window.EXTRATO = {
+                    banco: {{ (int) $dateForm['CodBancoMov'] }},
+                    podeLancar: true,
+                    analisar: @json(route('extrato.analisar')),
+                    conciliar: @json(route('extrato.conciliar')),
+                    lancar: @json(route('extrato.lancar'))
+                };
+            </script>
+            <script src="{{ asset('js/projeto/extrato.js?v='.$version_js.'-extrato-2') }}"></script>
+        @endpush
+    @endif
 @endsection
 
 

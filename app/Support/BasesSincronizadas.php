@@ -5,13 +5,13 @@ namespace App\Support;
 use Illuminate\Support\Facades\DB;
 
 /**
- * As tres empresas (bases) que recebem os cadastros sincronizados: conexoes de
+ * As empresas (bases) que recebem os cadastros sincronizados: conexoes de
  * config/database.php, na ordem de gravacao. Os nomes vem da tabela `bases` do
  * banco de acesso (conexao padrao).
  */
 class BasesSincronizadas
 {
-    const BASES = ['schmitt', 'dma', 'dsz'];
+    const BASES = ['financeiro'];
 
     /** @return array<string, string> conexao => nome da empresa */
     public static function nomes(): array

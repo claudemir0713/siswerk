@@ -312,17 +312,61 @@
         $.each(ST.itens, function (k) { renderLinha(k); });
     }
 
+    /* Lista de sugestoes: position:fixed ancorada no campo, para nao ser cortada pela rolagem da tabela. */
+    function posicionaSugestoes($inp, $ul) {
+        var r = $inp[0].getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+        var larg = Math.min(Math.max(r.width, 460), vw - 16);
+        var esq = Math.max(8, Math.min(r.left, vw - larg - 8));
+        var abaixo = vh - r.bottom - 12, acima = r.top - 12;
+        var sobe = abaixo < 200 && acima > abaixo;
+        var css = { left: esq, width: larg, maxHeight: Math.max(120, Math.min(340, sobe ? acima : abaixo)) };
+        if (sobe) { css.top = 'auto'; css.bottom = vh - r.top + 2; } else { css.bottom = 'auto'; css.top = r.bottom + 2; }
+        $ul.css(css);
+    }
+    function abreSugestoes($inp, $ul) {
+        $ul.show();
+        posicionaSugestoes($inp, $ul);
+        $ul.scrollTop(0).find('li[data-id]').removeClass('ativo').first().addClass('ativo');
+    }
+    function fechaSugestoes() { $('.nx-sugestoes').hide(); }
+    function destaca(texto, termo) {
+        var t = esc(texto);
+        if (!termo || (/^\d+$/.test(termo) && termo.length < 2)) { return t; }
+        var re = new RegExp('(' + esc(termo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        return t.replace(re, '<mark>$1</mark>');
+    }
+    $modal.on('scroll', '.nx-tabela-rolagem', fechaSugestoes);
+    $modal.find('.modal-body').on('scroll', fechaSugestoes);
+    $(window).on('resize', fechaSugestoes);
+    $modal.on('keydown', '.nx-busca', function (e) {
+        var $ul = $(this).siblings('.nx-sugestoes');
+        if (e.which === 27 && $ul.is(':visible')) { e.stopPropagation(); $ul.hide(); return; }
+        if (e.which !== 38 && e.which !== 40) { return; }
+        var $lis = $ul.find('li[data-id]');
+        if (!$lis.length) { return; }
+        e.preventDefault();
+        if (!$ul.is(':visible')) { abreSugestoes($(this), $ul); return; }
+        var i = $lis.index($lis.filter('.ativo'));
+        i = e.which === 40 ? Math.min(i + 1, $lis.length - 1) : Math.max(i - 1, 0);
+        $lis.removeClass('ativo').eq(i).addClass('ativo');
+        var li = $lis[i], ul = $ul[0];
+        if (li.offsetTop < ul.scrollTop) { ul.scrollTop = li.offsetTop; }
+        else if (li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight) { ul.scrollTop = li.offsetTop + li.offsetHeight - ul.clientHeight; }
+    });
+    $modal.on('mouseenter', '.nx-sugestoes li[data-id]', function () { $(this).addClass('ativo').siblings().removeClass('ativo'); });
+
     var timerBusca = null;
     $modal.on('input', '.nx-busca', function () {
         var $inp = $(this), termo = $.trim($inp.val()), $ul = $inp.siblings('.nx-sugestoes');
         clearTimeout(timerBusca);
         if (termo.length < 2 && !/^\d+$/.test(termo)) { $ul.hide().empty(); return; }
+        $ul.html('<li class="nx-msg">Buscando…</li>'); abreSugestoes($inp, $ul);
         timerBusca = setTimeout(function () {
             post('/nfc/xml/produtos', { termo: termo }).done(function (lista) {
-                if (!lista.length) { $ul.html('<li style="cursor:default;color:#6c757d">Nenhum produto encontrado</li><li class="nx-cad"><i class="fas fa-plus"></i> Cadastrar novo produto</li>').show(); return; }
+                if (!lista.length) { $ul.html('<li class="nx-msg">Nenhum produto encontrado</li><li class="nx-cad"><i class="fas fa-plus"></i> Cadastrar novo produto</li>'); abreSugestoes($inp, $ul); return; }
                 $ul.html($.map(lista, function (p) {
-                    return '<li data-id="' + p.id + '" data-und="' + esc(p.und) + '" data-desc="' + esc(p.descricao) + '">' + p.id + ' - ' + esc(p.descricao) + ' <small>(' + esc(p.und) + ')</small></li>';
-                }).join('')).show();
+                    return '<li data-id="' + p.id + '" data-und="' + esc(p.und) + '" data-desc="' + esc(p.descricao) + '"><span class="nx-cod">' + p.id + '</span><span class="nx-desc">' + destaca(p.descricao, termo) + '</span><small>' + esc(p.und) + '</small></li>';
+                }).join('')); abreSugestoes($inp, $ul);
             });
         }, 250);
     });
@@ -359,7 +403,7 @@
     });
     $modal.on('change', '.nx-sv', function () { ST.itens[$(this).closest('tr').data('k')].sv = this.checked; });
     $modal.on('change', '.nx-sc', function () { ST.itens[$(this).closest('tr').data('k')].sc = this.checked; });
-    $modal.on('click', function (e) { if (!$(e.target).closest('.nx-vinc').length) { $('.nx-sugestoes').hide(); } });
+    $modal.on('click', function (e) { if (!$(e.target).closest('.nx-vinc, .nx-sugestoes').length) { $('.nx-sugestoes').hide(); } });
 
     /* ----------------------------- cadastro de produto pelo XML ----------------------------- */
     var cadItem = null, cadSalvando = false;
@@ -592,7 +636,7 @@
         if (typeof somaTotalFin === 'function') { somaTotalFin(); }
 
         $('.nx-banner-importacao').remove();
-        $f.before('<div class="nx-banner-importacao"><i class="fa fa-file-code"></i> <b>Dados importados do XML da NF-e ' + esc(d.nrNota) +
+        $f.before('<div class="nx-banner-importacao"><i class="fa fa-file-code"></i> <b>Dados importados do XML da ' + (d.origem === 'nfse' ? 'NFS-e ' : 'NF-e ') + esc(d.nrNota) +
             '.</b> Confira fornecedor, itens, conversões e parcelas — a nota só será gravada quando você clicar em Salvar.</div>');
         chavePendente = d.token;
         $(document).trigger("nfc:xml-preenchido", [d]);
@@ -636,7 +680,8 @@
         if (!$t.is('input, select, textarea')) { return; }
         e.preventDefault();
         if ($t.is('.nx-busca')) {
-            var $li = $t.siblings('.nx-sugestoes').find('li[data-id]:first');
+            var $ls = $t.siblings('.nx-sugestoes').find('li[data-id]'), $li = $ls.filter('.ativo').first();
+            if (!$li.length) { $li = $ls.first(); }
             if ($li.length) { $li.trigger('click'); setTimeout(function () { $t.closest('tr').find('.nx-fator').first().trigger('focus'); }, 300); }
             return;
         }

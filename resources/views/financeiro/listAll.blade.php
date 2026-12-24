@@ -132,6 +132,16 @@
                         <input type="text" class="form-control" id="dpl" name="dpl"
                             value="{{ array_key_exists('dpl', $dateForm) ? $dateForm['dpl'] : '' }}">
                     </div>
+                    <div class="form-group col-md-2" title="Traz todos os títulos da unidade da nota, em qualquer data">
+                        NF-e ABI nº:
+                        <input type="text" class="form-control" id="nfeabi" name="nfeabi" inputmode="numeric" autocomplete="off"
+                            value="{{ $dateForm['nfeabi'] ?? '' }}">
+                    </div>
+                    <div class="form-group col-md-2" title="Traz todos os títulos da unidade, em qualquer data. Escolha o Centro Custo se o número se repete em outro empreendimento.">
+                        Unidade:
+                        <input type="text" class="form-control" id="unidade" name="unidade" autocomplete="off"
+                            value="{{ $dateForm['unidade'] ?? '' }}">
+                    </div>
                     <div class="form-group col-md-2">
                         Moeda:
                         <select id="moeda" name="moeda">
@@ -416,6 +426,8 @@
                     <th width="500px">Cliente/Fornecedor <i class="fas fa-caret-down icone-ordem"></th>
                     <th width="400px">Conta <i class="fas fa-caret-down icone-ordem"></th>
                     <th width="400px">Centro Custo <i class="fas fa-caret-down icone-ordem"></th>
+                    <th width="80px">Unidade <i class="fas fa-caret-down icone-ordem"></th>
+                    <th width="90px" title="Série/número da NF-e ABI autorizada da unidade">NF-e ABI <i class="fas fa-caret-down icone-ordem"></th>
                     <th width="100px">DtEmissão <i class="fas fa-caret-down icone-ordem"></th>
                     <th width="150px">R$ Emissão <i class="fas fa-caret-down icone-ordem"></th>
                     <th width="150px">Moeda <i class="fas fa-caret-down icone-ordem"></th>
@@ -536,11 +548,17 @@
                             </button>
                         </td>
                         <td align="center">{{ substr((string) $item->Serie, 10) }} </td>
-                        <td align="center">{{ $item->NF }} </td>
+                        <td align="center">{{ $item->NF }}
+                            @if (isset($autDigital[$item->N]))
+                                @php $ad = $autDigital[$item->N]; $adCor = ['APROVADA' => 'success', 'PENDENTE' => 'warning', 'VENCIDA' => 'danger', 'RECUSADA' => 'danger', 'CANCELADA' => 'secondary', 'SEM' => ($autExigida ? 'danger' : 'secondary')][$ad['situacao']] ?? 'secondary'; $adTxt = ['APROVADA' => 'Aut. digital', 'PENDENTE' => 'Aguarda aut.', 'VENCIDA' => 'Aut. vencida', 'RECUSADA' => 'Recusada', 'CANCELADA' => 'Sem aut.', 'SEM' => 'Sem aut.'][$ad['situacao']] ?? ''; @endphp
+                                <br><span class="badge badge-{{ $adCor }}" title="{{ $ad['situacao'] === 'APROVADA' ? 'Aprovado digitalmente por ' . $ad['por'] . ' em ' . ($ad['em'] ? \Carbon\Carbon::parse($ad['em'])->format('d/m/Y H:i') : '') . ' (código ' . $ad['codigo'] . ')' : 'Autorização digital de pagamento da NF ' . $ad['nota'] . ($autExigida ? ' - o pagamento está bloqueado sem aprovação' : '') }}">{!! $ad['situacao'] === 'APROVADA' ? '<i class="fas fa-check"></i> ' : '' !!}{{ $adTxt }}</span>
+                            @endif </td>
                         <td align="center">{{ $item->Dpl }} </td>
                         <td align="">{{ $item->Razao }} </td>
                         <td align="">{{ $item->Conta }} </td>
                         <td align="">{{ $item->Ca }} </td>
+                        <td align="center">{{ $item->unidade }} </td>
+                        <td align="center" class="text-nowrap">{{ $item->nfeabi }} </td>
                         <td align="center">{{ date('d/m/Y', strtotime($item->DataCom)) }} </td>
                         <td align="right">{{ number_format($item->Valor, 2, ',', '.') }} </td>
                         <td align="center">{{ $item->moeda }} </td>
@@ -555,7 +573,7 @@
                     </tr>
                     @if (trim((string) $item->Obs) !== '')
                         <tr class="linha-observacao-financeiro {{ $fonte }}{{ $fundPgto }}" data-financeiro-grupo="{{ $item->N }}">
-                            <td colspan="19">
+                            <td colspan="21">
                                 <div class="observacao-financeiro" title="{{ $item->Obs }}">
                                     <i class="far fa-sticky-note"></i>
                                     <strong>Observação:</strong>

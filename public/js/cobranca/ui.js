@@ -44,7 +44,29 @@ window.UI = (function () {
         });
     }
 
+    /** Copia o data-copiar do botão (jQuery) e troca o ícone por um "certo" por instantes. */
+    function copiar($b) {
+        var texto = String($b.attr('data-copiar'));
+        function ok() {
+            $b.addClass('ok').find('i').attr('class', 'fas fa-check');
+            setTimeout(function () { $b.removeClass('ok').find('i').attr('class', 'far fa-copy'); }, 1500);
+        }
+        function manual() {
+            /* o campo temporário fica ao lado do botão: fora do modal o Bootstrap rouba o foco */
+            var campo = document.createElement('textarea');
+            campo.value = texto;
+            campo.style.cssText = 'position:absolute;opacity:0';
+            $b[0].parentNode.appendChild(campo);
+            campo.select();
+            var feito = document.execCommand('copy');
+            campo.parentNode.removeChild(campo);
+            if (feito) { ok(); } else { aviso('warning', 'Não foi possível copiar', texto); }
+        }
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(texto).then(ok, manual); } else { manual(); }
+    }
+
     return {
+        copiar: copiar,
         aviso: aviso,
         confirmar: confirmar,
         post: function (url, dados) { return requisicao('POST', url, dados); },

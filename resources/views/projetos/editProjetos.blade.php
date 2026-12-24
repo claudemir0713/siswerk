@@ -4,13 +4,17 @@
     $version_js = env('VERSAO_JS');
     $version_css = env('VERSAO_CSS');
 @endphp
-    <div class="row">
-        <div class="form-group col-md-8">
-            <h3 class=""><i class="fa fa-pencil-ruler"></i> Unidade</h3>
-        </div>
-        <div class="form-group col-md-4">
-            <div id="vlr_cub"> valor do cub para {{ str_pad($cubs['mes'], 2, '0', STR_PAD_LEFT) . '/' . $cubs['ano'] . ' -> ' . number_format((float) $cubs['vlrCub'], 2, ',', '.') }}</div>
-        </div>
+    @push('styles')<link rel="stylesheet" href="{{ asset('css/unidade.css?v='.filemtime(public_path('css/unidade.css'))) }}">@endpush
+    @php
+        $nomeEmpreendimento = collect($centroCustos)->firstWhere('id', $projetos->centro_custo)['nome'] ?? 'Sem empreendimento';
+        $clienteAtual = collect($clientes)->first(fn ($c) => (string) $projetos->cod_cli === trim((string) data_get($c, 'Cod', data_get($c, 'id'))));
+        $nomeCliente = data_get($clienteAtual, 'Razao', data_get($clienteAtual, 'nome', 'Sem cliente'));
+    @endphp
+    <div class="un-topo">
+        <div><small>Empreendimento</small><strong>{{ $nomeEmpreendimento }}</strong></div>
+        <div><small>Unidade</small><strong class="un-apto">{{ $projetos->no_apto }}</strong></div>
+        <div><small>Cliente</small><strong>{{ $nomeCliente }}</strong></div>
+        <div id="vlr_cub" class="un-cub"> valor do cub para {{ str_pad($cubs['mes'], 2, '0', STR_PAD_LEFT) . '/' . $cubs['ano'] . ' -> ' . number_format((float) $cubs['vlrCub'], 2, ',', '.') }}</div>
     </div>
     <form id="cadastro-projetos" method="post" onsubmit="return false;" action="{{ route('projetos.edit', ['projeto' => $projetos->Id]) }}" data-lista-url="{{ route('projetos.listAll') }}">
         @csrf
@@ -28,7 +32,7 @@
         <input type="hidden" name="recalculo_modo" id="recalculo_modo" value="">
 
         <div class="row">
-            <div class="form-grouo col-md-12">
+            <div class="form-group col-md-12">
                 <div class="card">
                     <div class="card-header" align="center"><b>Dados da Unidade</b></div>
                     <div class="card-body">
@@ -81,14 +85,13 @@
                 </div>
             </div>
         </div>
-        <br>
         <div class="row">
-            <div class="form-grouo col-md-12">
+            <div class="form-group col-md-12">
                 <div class="card">
                     <div class="card-header" align="center"><b>Dados de venda</b></div>
                     <div class="card-body">
                         <div class="row">
-                            <div class="form-group col-md-4">
+                            <div class="form-group col-md-5">
                                 Cliente:
                                 <select id="cod_cli" name="cod_cli" class="form-control">
                                     <option value="">Selecione</option>
@@ -105,37 +108,40 @@
                                 Indicador:
                                 <input class="form-control" type="text" name="indicador" id="indicador" value="{{ $movimentacoes[0]['indicador'] ?? '' }}">
                             </div>
-                            <div class="form-group col-md-2">
+                            <div class="form-group col-md-3">
                                 R$ Comissão:
                                 <input class="form-control moeda" type="text" inputmode="decimal" data-mascara="moeda" data-casas="2" name="Vlr_comissao" id="Vlr_comissao" value="{{ number_format((float) $projetos->Vlr_comissao, 2, ',', '.') }}">
                             </div>
                         </div>
                         <div class="row">
-                            <div class="form-group col-md-2">
+                            <div class="form-group col-sm-6 col-lg">
                                 Data base p/Índices:
                                 <input class="form-control" type="date" name="data_base" id="data_base" value="{{ $dataBaseInfo['data'] ?? '' }}" data-alterada="{{ !empty($dataBaseInfo['alterada']) ? '1' : '0' }}" data-sugerida="{{ $dataBaseInfo['data'] ?? '' }}">
                                 <small id="data_base_origem" style="display:block;margin-top:4px;font-size:11px;font-weight:700;color:{{ !empty($dataBaseInfo['data']) ? '#258a64' : '#c94444' }}">{{ !empty($dataBaseInfo['data']) ? $dataBaseInfo['texto'] : 'Nenhuma data de venda foi encontrada no cadastro da unidade.' }}</small>
                             </div>
-                            <div class="form-group col-md-2">
+                            <div class="form-group col-sm-6 col-lg">
                                 R$ Negociado:
                                 <input class="form-control moeda" type="text" inputmode="decimal" data-mascara="moeda" data-casas="2" name="vl_negociado" id="vl_negociado" value="{{ number_format((float) $projetos->vl_negociado, 2, ',', '.') }}">
                             </div>
-                            <div class="form-group col-md-2">
+                            <div class="form-group col-sm-6 col-lg">
                                 Cubs:
                                 <input class="form-control right moeda" type="text" inputmode="decimal" data-mascara="decimal" data-casas="4" name="cubs" id="cubs" value="{{ number_format((float) $projetos->cubs, 3, ',', '.') }}">
                             </div>
-                            <div class="form-group col-md-2">
+                            <div class="form-group col-sm-6 col-lg">
                                 R$ Permuta:
                                 <input class="form-control moeda" type="text" inputmode="decimal" data-mascara="moeda" data-casas="2" name="vlrPermuta" id="vlrPermuta" value="{{ number_format((float) $projetos->vlrPermuta, 2, ',', '.') }}">
+                            </div>
+                            <div class="form-group col-sm-6 col-lg">
+                                Tipo Envio:
+                                <input class="form-control" type="text" name="tipo_envio" id="tipo_envio" maxlength="100" value="{{ $projetos->tipo_envio }}">
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <br>
-        <div class="row">
-            <div class="form-grouo col-md-6">
+        <div class="row un-indices">
+            <div class="col-lg-6">
                 <div class="card">
                     <div class="card-header" align="center"><b>Índice de correção do contrato</b></div>
                     <div class="card-body">
@@ -162,7 +168,7 @@
                     </div>
                 </div>
             </div>
-            <div class="form-grouo col-md-6">
+            <div class="col-lg-6">
                 <div class="card">
                     <div class="card-header" align="center"><b>Índice após a entrega</b></div>
                     <div class="card-body">
@@ -177,12 +183,12 @@
                                 </select>
                             </div>
                             <div class="form-group col-md-4">
-                                Data entrega:
-                                <input class="form-control" type="date" name="entrega_data" id="entrega_data" value="{{ $projetos->entrega_data }}">
-                            </div>
-                            <div class="form-group col-md-4">
                                 Acréscimo:
                                 <input class="form-control moeda" type="text" inputmode="decimal" data-mascara="decimal" data-casas="2" name="entrega_acrescimo" id="entrega_acrescimo" value="{{ number_format((float) $projetos->entrega_acrescimo, 2, ',', '.') }}">
+                            </div>
+                            <div class="form-group col-md-4">
+                                Data entrega:
+                                <input class="form-control" type="date" name="entrega_data" id="entrega_data" value="{{ $projetos->entrega_data }}">
                             </div>
                         </div>
                     </div>
@@ -194,23 +200,54 @@
                 @include('projetos._financeiroUnidadeBloco', ['f' => $financeiroUnidade])
             @endif
         </div>
-        <hr>
-        <div class="row">
-            <div class="form-group col-md-3">
-                <button type="button" class="btn btn-success btn-block" id="btn-salvar-unidade">
-                    <span class="fas fa-save"></span> Salvar
-                </button>
-            </div>
-            <div class="form-group col-md-3">
-                <button type="button" name="sair" id="sair" value="" class="btn btn-danger btn-block" data-href="{{ route('projetos.listAll') }}">
-                    <span class="fa fa-door-open"></span> Sair
-                </button>
-            </div>
+        <div class="un-acoes">
+            <button type="button" name="sair" id="sair" value="" class="btn un-sair" data-href="{{ route('projetos.listAll') }}">
+                <span class="fa fa-door-open"></span> Sair
+            </button>
+            <button type="button" class="btn btn-info" data-toggle="modal" data-target="#modalDadosNota"><span class="fas fa-file-invoice"></span> Dados da nota</button>
+            <button type="button" class="btn btn-success" id="btn-salvar-unidade">
+                <span class="fas fa-save"></span> Salvar
+            </button>
         </div>
     </form>
+    @include('fiscal._dadosNotaUnidade')
     @include('projetos._financeiroUnidadeModais')
-    @push('styles')<link rel="stylesheet" href="{{ asset('css/unidade-financeiro.css?v='.$version_css) }}">@endpush
+    @push('styles')<link rel="stylesheet" href="{{ asset('css/unidade-financeiro.css?v='.filemtime(public_path('css/unidade-financeiro.css'))) }}">@endpush
     @push('scripts')<script src="{{ asset('js/projeto/unidade-financeiro.js?v='.$version_js) }}"></script>@endpush
+    @push('scripts')
+    <script>
+        // Enter passa para o próximo campo visível; no último, vai para o botão Salvar
+        $(function () {
+            var $form = $('#cadastro-projetos');
+
+            function proximo(atual) {
+                var $campos = $form.find('.card-body').find('input, select').filter(function () {
+                    return this.type !== 'hidden' && !this.readOnly && !this.disabled && !$(this).closest('.un-oculto').length
+                        && !$(this).closest('.chosen-container').length;
+                });
+                var $prox = $campos.eq($campos.index(atual) + 1);
+                if (!$prox.length) { $form.find('#btn-salvar-unidade').focus(); return; }
+                if ($prox.is('select') && $prox.data('chosen')) { $prox.trigger('chosen:activate'); return; }
+                $prox.focus();
+                if ($prox.is('input:not([type="date"])')) { $prox.select(); }
+            }
+
+            $form.on('keydown', '.card-body input, .card-body select', function (e) {
+                if (e.which !== 13) { return; }
+                e.preventDefault();
+                var $chosen = $(this).closest('.chosen-container');
+                if (!$chosen.length) { proximo(this); return; }
+
+                var select = $chosen.prev('select')[0];
+                if ($chosen.hasClass('chosen-with-drop')) {
+                    // lista aberta: o Enter escolhe o item e só depois avança
+                    $(this).one('keyup', function () { setTimeout(function () { proximo(select); }, 0); });
+                } else {
+                    proximo(select);
+                }
+            });
+        });
+    </script>
     <script>
         $(document).ready(function () {
             $('button#sair').click(function () {
@@ -221,5 +258,6 @@
             });
         });
     </script>
+    @endpush
 <script src="{{ asset('js/projeto/projeto-loader.js?v='.$version_js) }}" data-versao="{{ $version_js }}"></script>
 @endsection

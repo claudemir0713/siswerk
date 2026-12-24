@@ -17,16 +17,8 @@ class bases extends Seeder
         base::truncate();
         $base=[
             [
-                'nome' => 'Schmitt',
-                'base' => 'schmitt',
-            ],
-            [
-                'nome' => 'DMA',
-                'base' => 'dma',
-            ],
-            [
-                'nome' => 'DSZ',
-                'base' => 'dsz',
+                'nome' => 'Werk',
+                'base' => 'financeiro',
             ],
         ];
         base::insert($base);

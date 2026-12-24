@@ -19,6 +19,8 @@ class MenuFinanceiroSeeder extends Seeder
         $itens = [
             ['rota' => 'visaoFinanceira.index', 'ordem' => '04.007', 'descricao' => 'Visão Financeira', 'icone' => 'fas fa-chart-pie'],
             ['rota' => 'fluxoPrevisto.index', 'ordem' => '04.008', 'descricao' => 'Fluxo Previsto', 'icone' => 'fas fa-chart-line'],
+            ['rota' => 'conferenciaFinanceira.index', 'ordem' => '04.009', 'descricao' => 'Conferência Financeira', 'icone' => 'fas fa-clipboard-check'],
+            ['rota' => 'pagarFinanceiro.index', 'ordem' => '04.010', 'descricao' => 'Contas a Pagar', 'icone' => 'fas fa-file-invoice-dollar'],
         ];
 
         foreach ($itens as $i) {

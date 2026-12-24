@@ -1,0 +1,86 @@
+/* NFS-e recebidas: modal de detalhe (o mesmo modal serve à "Dar entrada"). */
+/* acima da barra do topo (1200), senão o cabeçalho fica escondido atrás dela; o Swal continua acima */
+.modal.nfr-modal { z-index: 1300 !important; }
+.nfr-modal .modal-dialog { width: calc(100% - 16px); max-width: 780px !important; }
+.modal.nfr-modal .modal-content { overflow: hidden; border: 0 !important; border-radius: 18px !important; box-shadow: 0 30px 80px rgba(8, 30, 52, .35) !important; }
+
+.nfr-modal .modal-header { flex-shrink: 0; align-items: center; padding: 16px 22px !important; border: 0 !important; background: linear-gradient(120deg, #0f2d4a 0%, #1b4f7a 60%, #1f7a86 100%) !important; }
+.nfr-modal .modal-title { display: flex; align-items: center; gap: 12px; margin: 0 !important; color: #fff !important; font-size: 18px !important; font-weight: 700 !important; line-height: 1.25; }
+.nfr-modal .modal-title .ico { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, .15); font-size: 17px; }
+.nfr-modal .modal-title small { display: block; color: rgba(255, 255, 255, .72); font-size: 11px; font-weight: 500; }
+.nfr-modal .modal-header .close { width: 32px; height: 32px; margin: 0 0 0 auto; padding: 0; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff !important; font-size: 22px; line-height: 30px; text-shadow: none; opacity: 1; }
+.nfr-modal .modal-header .close:hover { background: rgba(255, 255, 255, .28); }
+
+.nfr-modal .modal-body { overflow-y: auto; max-height: calc(100vh - 150px); padding: 18px 22px !important; background: #f5f8fb; color: #243b50; }
+.nfr-modal .modal-footer { flex-shrink: 0; gap: 8px; padding: 12px 22px !important; border-top: 1px solid #e3eaf1 !important; background: #fff !important; }
+.nfr-modal .modal-footer > * { margin: 0; }
+.nfr-modal .modal-footer .btn { padding: 7px 16px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+
+.nfr-bloco { margin-bottom: 12px; padding: 14px 16px; border: 1px solid #e3eaf1; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(15, 45, 74, .05); }
+.nfr-bloco:last-child { margin-bottom: 0; }
+.nfr-rot { display: block; color: #7b8fa3; font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+
+.nfr-aviso { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; font-weight: 600; }
+.nfr-aviso.ok { background: #e6f6ec; color: #1c6b3c; } .nfr-aviso.ruim { background: #fdecee; color: #a92732; }
+
+/* prestador */
+.nfr-emit { display: flex; align-items: center; gap: 14px; }
+.nfr-avatar { display: flex; flex: 0 0 48px; align-items: center; justify-content: center; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #2b6ca3, #2597a0); color: #fff; font-size: 16px; font-weight: 700; }
+.nfr-emit .quem { min-width: 0; } .nfr-emit .quem b { display: block; color: #10304c; font-size: 15px; line-height: 1.3; }
+.nfr-emit .quem span { color: #60768a; font-variant-numeric: tabular-nums; }
+.nfr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e0e8f0; }
+.nfr-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: #f1f5f9; }
+.nfr-chip > i { color: #2b6ca3; } .nfr-chip b { display: block; color: #17344f; font-size: 12px; font-weight: 600; }
+
+/* valores */
+.nfr-resumo { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 10px; margin-bottom: 12px; }
+.nfr-valor { padding: 12px 14px; border: 1px solid #e3eaf1; border-radius: 14px; background: #fff; }
+.nfr-valor b { display: block; margin-top: 2px; color: #10304c; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nfr-valor b i { margin-right: 3px; font-size: 12px; font-style: normal; font-weight: 600; opacity: .65; }
+.nfr-valor em { display: block; color: #8497a9; font-size: 11px; font-style: normal; }
+.nfr-valor.ret b { color: #b7741a; } .nfr-valor.zero b { color: #8a9aa8; }
+.nfr-valor.liq { border: 0; background: linear-gradient(135deg, #157a4c, #22a06b); box-shadow: 0 8px 20px rgba(26, 140, 90, .25); }
+.nfr-valor.liq .nfr-rot, .nfr-valor.liq em { color: rgba(255, 255, 255, .82); } .nfr-valor.liq b { color: #fff; font-size: 23px; }
+.nfr-barra { display: flex; height: 8px; margin: 0 0 8px; overflow: hidden; border-radius: 99px; background: #e3eaf1; }
+.nfr-barra span { display: block; } .nfr-barra .l { background: #22a06b; } .nfr-barra .r { background: #eaa23a; }
+.nfr-legenda { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: #60768a; font-size: 11px; }
+.nfr-legenda i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
+.nfr-legenda .cbs { padding: 3px 10px; border-radius: 99px; background: #eaf2fb; color: #245f9d; font-weight: 700; }
+
+/* descrição e chave */
+.nfr-texto { margin-top: 6px; color: #243b50; font-size: 12.5px; line-height: 1.65; white-space: pre-line; word-break: break-word; }
+.nfr-chave { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nfr-chave .mono { margin-top: 3px; color: #17344f; font-family: Consolas, monospace; font-size: 12px; word-spacing: 2px; }
+.nfr-copiar { padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; color: #2b6ca3; cursor: pointer; }
+.nfr-copiar:hover { background: #e3edf7; } .nfr-copiar.ok { color: #1c6b3c; }
+.nfr-chave .nfr-copiar { flex: 0 0 36px; height: 36px; background: #eef4fa; }
+
+/* dar entrada */
+.modal.nfr-modal .modal-footer #eAbrir:disabled { opacity: .5; cursor: not-allowed; }
+.nfe-forn { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 8px 12px; border: 1px solid transparent; border-radius: 10px; }
+.nfe-forn.ok { background: #e6f6ec; color: #1c6b3c; } .nfe-forn.pend { background: #fff5e6; color: #8a5a10; font-weight: 600; cursor: pointer; }
+.nfe-forn input { margin: 0; }
+.nfe-desc { max-height: 66px; overflow-y: auto; margin-top: 10px; color: #60768a; font-size: 12px; }
+.nfe-sec { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #10304c; font-size: 13px; font-weight: 700; }
+.nfe-sec > i { color: #2b6ca3; }
+.nfe-sec button { margin-left: auto; padding: 5px 12px; border: 0; border-radius: 8px; background: #eaf2fb; color: #245f9d; font-size: 11px; font-weight: 700; cursor: pointer; }
+.nfe-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nfe-campo { min-width: 0; } .nfe-campo.largo { grid-column: 1 / -1; } .nfe-campo label { margin-bottom: 4px; }
+.nfe-campo.falta .chosen-single, .nfe-campo.falta select, .nfe-forn.falta { border-color: #d64550 !important; }
+.nfe-campo.falta label { color: #c02f3b; }
+.nfe-linha { display: grid; grid-template-columns: 24px 1fr 1.2fr 1fr 34px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.modal.nfr-modal .nfe-linha .form-control { width: 100%; min-width: 0; height: 36px; min-height: 36px; font-size: 12px; }
+.modal.nfr-modal .nfe-linha .p-valor { text-align: right; font-variant-numeric: tabular-nums; }
+.nfe-cab { margin-bottom: 4px; color: #7b8fa3; font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.nfe-n { color: #7b8fa3; font-weight: 700; text-align: center; }
+.nfe-linha .p-del { height: 34px; padding: 0; border: 0; border-radius: 8px; background: #fdecee; color: #c02f3b; cursor: pointer; }
+.nfe-linha .p-del:disabled { background: #f1f5f9; color: #b4c1cd; cursor: default; }
+.nfe-soma { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 14px; border-radius: 10px; font-weight: 600; }
+.nfe-soma b { font-size: 15px; font-variant-numeric: tabular-nums; } .nfe-soma small { font-weight: 500; opacity: .75; }
+.nfe-soma.ok { background: #e6f6ec; color: #1c6b3c; } .nfe-soma.ruim { background: #fdecee; color: #a92732; }
+.nfe-dica { margin-top: 8px; color: #7b8fa3; font-size: 11px; }
+
+@media (max-width: 640px) {
+    .nfr-resumo, .nfe-campos { grid-template-columns: 1fr; }
+    .nfe-linha { grid-template-columns: 18px 1fr 1.3fr 1fr 30px; gap: 4px; }
+}

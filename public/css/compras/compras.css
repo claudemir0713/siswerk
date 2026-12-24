@@ -1,0 +1,143 @@
+/* Visual das listagens do menu Compras, igual ao de NFS-e recebidas.
+ * .nfm.cmp = telas no padrao nfc-moderno.css; .sup.cmp-sup = Suprimentos e Contratos. Nao altera outras telas. */
+.nfm.cmp { padding-bottom: 12px; color: #243b50; }
+
+/* topo */
+.nfm.cmp .nfm-head, .sup.cmp-sup .tz-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; padding: 18px 22px; border-radius: 18px; background: linear-gradient(120deg, #0f2d4a 0%, #1b4f7a 60%, #1f7a86 100%); box-shadow: 0 12px 30px rgba(15, 45, 74, .18); color: #fff; }
+.cmp-ico { display: flex; flex: 0 0 52px; align-items: center; justify-content: center; height: 52px; border-radius: 15px; background: rgba(255, 255, 255, .15); color: #fff; font-size: 22px; }
+.cmp-txt { flex: 1 1 280px; min-width: 0; }
+.nfm.cmp .nfm-head h1, .sup.cmp-sup .tz-head h1 { margin: 0; color: #fff; font-size: 21px; font-weight: 700; }
+.nfm.cmp .nfm-head p, .sup.cmp-sup .tz-head p, .sup.cmp-sup .tz-head .tz-sub { margin: 2px 0 0; color: rgba(255, 255, 255, .78); font-size: 12px; }
+.nfm.cmp .nfm-head .nfm-btn { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, .13); color: #fff; font-size: 12px; }
+.nfm.cmp .nfm-head .nfm-btn:not(:disabled):hover { background: rgba(255, 255, 255, .24); color: #fff; filter: none; transform: translateY(-1px); }
+.nfm.cmp .nfm-head .nfm-btn.teal { background: #14968f; }
+.nfm.cmp .nfm-head .nfm-btn.primary, .nfm.cmp .nfm-head .nfm-btn.primary:hover { background: #fff; color: #10304c; box-shadow: 0 6px 16px rgba(0, 0, 0, .16); }
+.sup.cmp-sup .tz-head .tz-btn { border: 0; background: #fff; color: #10304c; }
+
+/* indicadores */
+.nfm.cmp .nfm-cards { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.nfm.cmp .nfm-card { border-color: #e3eaf1; border-radius: 16px; box-shadow: 0 4px 18px rgba(15, 45, 74, .06); margin-bottom: 14px; }
+.nfm.cmp .nfm-cards .nfm-card { margin-bottom: 0; }
+.nfm.cmp .nfm-metric { justify-content: flex-start; gap: 12px; padding: 14px 16px; }
+.nfm.cmp .nfm-metric > div { min-width: 0; }
+.nfm.cmp .nfm-metric small { display: block; color: #7b8fa3; font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.nfm.cmp .nfm-metric strong { margin: 0; overflow: hidden; color: #10304c; font-size: 18px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nfm.cmp .nfm-icon { order: -1; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; background: #eaf2fb; color: #2b6ca3; font-size: 16px; }
+.nfm.cmp .nfm-icon.verde { background: #e6f6ec; color: #17895a; }
+.nfm.cmp .nfm-icon.ambar { background: #fff3df; color: #b7741a; }
+.nfm.cmp .nfm-icon.roxo { background: #f0ecfd; color: #6a4fc9; }
+.nfm.cmp .nfm-icon.pdm-icon-red { background: #fdecee; color: #d94752; }
+
+/* filtros */
+.nfm.cmp .nfm-filters { padding: 14px 16px; }
+.nfm.cmp .nfm-field { min-width: 0; margin: 0; }
+.nfm.cmp .nfm-field label { color: #7b8fa3; }
+.nfm.cmp .nfm-field input, .nfm.cmp .nfm-field select { height: 38px; border-color: #dbe4ec; border-radius: 11px; background-color: #f7f9fc; color: #243b50; font-size: 12px; }
+.nfm.cmp .nfm-field input:focus, .nfm.cmp .nfm-field select:focus { border-color: #4c8fc4; background-color: #fff; box-shadow: 0 0 0 3px rgba(43, 108, 163, .13); }
+.cmp-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; align-items: end; }
+.cmp-grade .cmp-2 { grid-column: span 2; }
+.nfm.cmp .nfm-filters .nfm-btn { justify-content: center; height: 38px; border-radius: 11px; font-size: 12px; white-space: nowrap; }
+.nfm.cmp .nfm-filters .nfm-btn.primary, .nfm.cmp .cmp-bt-escuro { background: #163a5f; color: #fff; }
+.nfm.cmp .chosen-container { width: 100% !important; font-size: 12px; }
+.nfm.cmp .chosen-container-single .chosen-single { height: 38px; padding: 0 10px; border: 1px solid #dbe4ec; border-radius: 11px; background: #f7f9fc; box-shadow: none; line-height: 36px; }
+.nfm.cmp .chosen-container-single .chosen-single div b { background-position: 0 10px; }
+.nfm.cmp .chosen-container-active.chosen-with-drop .chosen-single div b { background-position: -18px 10px; }
+
+/* lista */
+.nfm.cmp .nfm-table-title { padding: 13px 16px; border-color: #e9eef4; }
+.nfm.cmp .nfm-table-title h3 { color: #14304a; font-size: 14px; font-weight: 700; }
+.nfm.cmp .nfm-table th { padding: 10px 14px; border-color: #e3eaf1; background: #f7f9fc; color: #7b8fa3; font-weight: 700; letter-spacing: .6px; }
+.nfm.cmp .nfm-table td { padding: 11px 14px; border-color: #eef2f7; font-size: 12px; }
+.nfm.cmp .nfm-table tbody tr:hover td { background: #f4f9fd; }
+.nfm.cmp .nfm-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 #2b6ca3; }
+.nfm.cmp .nfm-table .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nfm.cmp .nfm-table .c { text-align: center; }
+.nfm.cmp .nfm-table.compacta th, .nfm.cmp .nfm-table.compacta td { padding: 8px; font-size: 11px; }
+.nfm.cmp .nfm-table.compacta th { font-size: 9.5px; letter-spacing: .3px; }
+.nfm.cmp .nfm-table tfoot td { border-top: 2px solid #dbe4ec; background: #f7f9fc; color: #10304c; font-weight: 700; }
+.nfm.cmp .nfm-table.curta { min-width: 640px; }
+.cmp-num { display: inline-block; padding: 2px 10px; border-radius: 8px; background: #eaf2fb; color: #1d5686; font-weight: 700; white-space: nowrap; }
+.nfm.cmp td .btn { border-radius: 9px; }
+.nfm.cmp .nfm-footer { background: #fbfcfe; border-radius: 0 0 16px 16px; }
+.nfm.cmp .nfm-vazio i { display: block; margin-bottom: 8px; color: #b9cbdc; font-size: 30px; }
+.cmp-barra { display: flex; justify-content: flex-end; padding: 12px 16px; }
+
+/* Suprimentos */
+.sup.cmp-sup .tz-kpi { border-radius: 16px; box-shadow: 0 4px 18px rgba(15, 45, 74, .06); }
+.sup.cmp-sup .tz-kpi .l { font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.sup.cmp-sup .tz-card { border-radius: 16px; }
+.sup.cmp-sup .tz-tbl th { background: #f7f9fc; color: #7b8fa3; }
+.sup.cmp-sup .tz-tbl tr.clk:hover td { background: #f4f9fd; }
+
+@media (max-width: 720px) {
+    .nfm.cmp .nfm-head { display: flex; padding: 14px; }
+    .nfm.cmp .nfm-actions { margin-top: 0; }
+    .cmp-grade .cmp-2 { grid-column: span 1; }
+}
+
+/* menu "Ação" das linhas */
+.nfm.cmp .cmp-menu { min-width: 218px; margin-top: 6px; padding: 6px; border: 1px solid #e3eaf1; border-radius: 13px; box-shadow: 0 14px 34px rgba(15, 45, 74, .16); }
+.nfm.cmp .cmp-menu .dropdown-item { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 8px; border-radius: 9px; color: #243b50; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.nfm.cmp .cmp-menu a.dropdown-item:hover, .nfm.cmp .cmp-menu a.dropdown-item:focus { background: #f1f6fb; color: #10304c; }
+.nfm.cmp .cmp-menu .dropdown-item > i { display: flex; flex: 0 0 28px; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; border-radius: 8px; background: #eaf2fb; color: #2b6ca3; font-size: 12px; }
+.nfm.cmp .cmp-menu .dropdown-item.perigo { color: #a92732; }
+.nfm.cmp .cmp-menu .dropdown-item.perigo > i { background: #fdecee; color: #d94752; }
+.nfm.cmp .cmp-menu a.dropdown-item.perigo:hover { background: #fdf1f2; color: #a92732; }
+.nfm.cmp .cmp-menu .dropdown-item form { display: flex; flex: 1; align-items: center; gap: 10px; margin: 0; }
+.nfm.cmp .cmp-menu .dropdown-item form > i { display: flex; flex: 0 0 28px; align-items: center; justify-content: center; height: 28px; border-radius: 8px; background: #fdecee; color: #d94752; }
+.nfm.cmp .cmp-menu .dropdown-item form .btn { flex: 1; padding: 0; border: 0; background: none; color: #a92732; font-size: 12px; font-weight: 600; text-align: left; box-shadow: none; }
+.nfm.cmp .cmp-menu .cmp-aviso { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 5px; padding: 9px 10px; border-radius: 9px; background: #fff6e5; color: #8f5f12; }
+.nfm.cmp .cmp-menu .cmp-aviso i { margin-top: 2px; font-size: 12px; }
+.nfm.cmp .cmp-menu .cmp-aviso b { display: block; font-size: 11.5px; }
+.nfm.cmp .cmp-menu .cmp-aviso small { display: block; font-size: 10.5px; line-height: 1.35; }
+
+/* Filtro por empreendimento no topo do detalhe de Suprimentos */
+.sup.cmp-sup .tz-head .tz-emp-f { display: flex; flex-direction: column; gap: 3px; margin: 0 10px 0 0; min-width: 260px; }
+.sup.cmp-sup .tz-head .tz-emp-f > span { color: rgba(255, 255, 255, .78); font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.sup.cmp-sup .tz-head .tz-emp-f .tz-ss-btn { background: #fff; color: #10304c; border: 0; border-radius: 10px; font-weight: 600; }
+.sup.cmp-sup .tz-emp-lista { margin: 0; min-width: 280px; }
+.sup.cmp-sup .tz-emp-lista > span { color: #64748b; }
+.sup.cmp-sup .tz-emp-lista .tz-ss-btn { background: #f8fafc; color: #1e293b; border: 1.5px solid #e5eaf1; border-radius: 10px; font-weight: 600; }
+.sup.cmp-sup .tz-filtros { margin-top: 15px; padding: 16px 20px; }
+.sup.cmp-sup .tz-filtros-lin { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 18px; }
+.sup.cmp-sup .tz-filtros-dica { color: #94a3b8; font-size: 12px; padding-bottom: 12px; }
+
+/* ===== Suprimentos: disposicao da tela (cabecalho compacto, filtro + abas num so cartao) ===== */
+.sup.cmp-sup #supPainel .tz-head { padding: 12px 20px; margin-bottom: 10px; gap: 12px; }
+.sup.cmp-sup #supPainel .tz-head h1 { font-size: 18px; }
+.sup.cmp-sup #supPainel .tz-head p { display: none; }
+.sup.cmp-sup #supPainel .tz-head .cmp-ico { width: 40px; height: 40px; font-size: 16px; }
+.sup.cmp-sup .tz-nav { margin-top: 0; padding: 0; overflow: visible; border-radius: 14px; }
+.sup.cmp-sup .tz-nav-top { display: flex; align-items: center; gap: 14px; padding: 12px 16px 4px; }
+.sup.cmp-sup .tz-nav-top .tz-emp-f { flex-direction: row; align-items: center; gap: 10px; min-width: 0; width: 100%; max-width: 520px; }
+.sup.cmp-sup .tz-nav-top .tz-emp-f > span { white-space: nowrap; color: #64748b; font-size: 11px; }
+.sup.cmp-sup .tz-nav-top .tz-emp-f .tz-ss { flex: 1; min-width: 220px; }
+.sup.cmp-sup .tz-nav .tz-tabs { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 10px 14px 12px; border: 0; background: transparent; }
+.sup.cmp-sup .tz-nav .tz-tab { padding: 7px 13px; border: 1px solid transparent; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 12px; transition: background .15s, color .15s, transform .15s; }
+.sup.cmp-sup .tz-nav .tz-tab:hover { background: #e2eaf3; color: #10304c; }
+.sup.cmp-sup .tz-nav .tz-tab.active { background: #1769d8; color: #fff; border-color: #1769d8; box-shadow: 0 6px 14px -8px rgba(23, 105, 216, .7); }
+.sup.cmp-sup .tz-nav .tz-tab:focus { outline: none; }
+.sup.cmp-sup .tz-conteudo { margin-top: 12px; padding: 0; }
+.sup.cmp-sup .tz-conteudo .tz-body { padding: 16px 20px 20px; }
+
+/* ===== Suprimentos: fontes menores ===== */
+.sup.cmp-sup { font-size: 11px; }
+.sup.cmp-sup #supPainel .tz-head h1 { font-size: 16px; }
+.sup.cmp-sup .tz-nav-top .tz-emp-f > span { font-size: 10px; }
+.sup.cmp-sup .tz-nav-top .tz-ss-btn, .sup.cmp-sup .tz-nav-top .tz-ss-txt { font-size: 11px; }
+.sup.cmp-sup .tz-nav .tz-tab { padding: 5px 11px; font-size: 11px; }
+.sup.cmp-sup .tz-nav .tz-tabs { gap: 5px; padding: 8px 14px 10px; }
+.sup.cmp-sup .tz-conteudo .tz-body { padding: 12px 16px 16px; }
+.sup.cmp-sup .tz-conteudo .tz-dica { font-size: 11px; padding: 8px 12px; }
+.sup.cmp-sup .tz-conteudo .tz-kpi .l { font-size: 10px; }
+.sup.cmp-sup .tz-conteudo .tz-kpi .v { font-size: 17px; margin: 5px 0 2px; }
+.sup.cmp-sup .tz-conteudo .tz-kpi .n { font-size: 10px; }
+.sup.cmp-sup .tz-conteudo .tz-sec h3, .sup.cmp-sup .tz-conteudo h3 { font-size: 12px; }
+.sup.cmp-sup .tz-conteudo .tz-tbl { font-size: 11px; }
+.sup.cmp-sup .tz-conteudo .tz-tbl th { font-size: 9px; padding: 7px 8px; }
+.sup.cmp-sup .tz-conteudo .tz-tbl td { padding: 7px 8px; }
+.sup.cmp-sup .tz-conteudo .tz-btn { font-size: 11px; padding: 6px 10px; }
+.sup.cmp-sup .tz-conteudo .tz-btn.sm { font-size: 10px; padding: 4px 8px; }
+.sup.cmp-sup .tz-conteudo .tz-sub { font-size: 10px; }
+.sup.cmp-sup .tz-conteudo .tz-badge { font-size: 9px; padding: 3px 8px; }
+.sup.cmp-sup .tz-conteudo .tz-in, .sup.cmp-sup .tz-conteudo .tz-sel { font-size: 11px; height: 30px; }

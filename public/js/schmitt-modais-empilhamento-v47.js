@@ -9,6 +9,9 @@
     }
 
     function classify($modal) {
+        /* modal com visual próprio: não é reclassificado pelo texto */
+        if ($modal.hasClass('schmitt-sem-financeiro')) { return; }
+
         var text = modalText($modal);
         var id = String($modal.attr('id') || '').toLowerCase();
 

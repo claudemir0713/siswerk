@@ -13,9 +13,10 @@
         };
         $statusOpcoes = ['ABERTO' => 'Aberto', 'PARCIAL' => 'Parcialmente atendido', 'ATENDIDO' => 'Atendido', 'DIVERGENTE' => 'Divergente', 'CANCELADO' => 'Cancelado', 'ENCERRADO' => 'Encerrado'];
     @endphp
-    <div class="nfm">
+    <div class="nfm cmp">
         <div class="nfm-head">
-            <div>
+            <span class="cmp-ico"><i class="fas fa-dolly"></i></span>
+            <div class="cmp-txt">
                 <h1>Pedidos de Compra</h1>
                 <p>Acompanhe pedidos, notas vinculadas e recebimentos.</p>
             </div>
@@ -91,21 +92,21 @@
                                 <td class="pdm-obs" title="{{ $item->obs }}">{{ $item->obs }}</td>
                                 <td>
                                     <div class="btn-group">
-                                        <button type="button" class="nfm-btn light sm dropdown-toggle" data-toggle="dropdown">
+                                        <button type="button" class="nfm-btn light sm dropdown-toggle" data-toggle="dropdown" data-boundary="viewport">
                                             <i class="fas fa-cogs"></i> Ação
                                         </button>
-                                        <div class="dropdown-menu">
+                                        <div class="dropdown-menu dropdown-menu-right cmp-menu">
                                             <a class="dropdown-item" href="{{ route('pedido.formEdit', ['id' => $item->id]) }}">
-                                                <i class="far fa-edit"></i>&nbsp;&nbsp;&nbsp;<span>Notas e recebimentos</span>
+                                                <i class="far fa-edit"></i><span>Notas e recebimentos</span>
                                             </a>
                                             @if ((string) $item->status === 'ABERTO')
-                                                <a class="dropdown-item eliminar-pedido" href="#" data-id="{{ $item->id }}"
+                                                <a class="dropdown-item eliminar-pedido perigo" href="#" data-id="{{ $item->id }}"
                                                     data-url="{{ route('pedido.destroy') }}">
-                                                    <i class="far fa-trash-alt"></i>&nbsp;&nbsp;&nbsp;<span>Eliminar</span>
+                                                    <i class="far fa-trash-alt"></i><span>Eliminar</span>
                                                 </a>
                                             @endif
                                             <a class="dropdown-item" href="{{ route('pedido.relatorioFornecedor', ['id' => $item->id]) }}" target="_blank">
-                                                <i class="fas fa-print"></i>&nbsp;&nbsp;&nbsp;<span>Relatório do fornecedor</span>
+                                                <i class="fas fa-print"></i><span>Relatório do fornecedor</span>
                                             </a>
                                         </div>
                                     </div>
@@ -123,8 +124,7 @@
         </div>
     </div>
 
-    @php $nfmCss = 'css/nfc/nfc-moderno.css'; @endphp
-    <link href="{{ asset($nfmCss) }}?v={{ @filemtime(public_path($nfmCss)) }}" rel="stylesheet">
+    @include('compras._assets')
     <style>
         .pdm-filter-grid { grid-template-columns: .6fr .8fr 1.6fr .9fr 1fr 1.2fr auto; }
         .pdm-icon-red { background: #fdecee; color: #d94752; }

@@ -1,0 +1,30 @@
+/* Automacao SINAPI: complementa o visual tz- (css/terrenos/aquisicao-terreno.css) com os blocos especificos da previa aprovada. Prefixo sn-. */
+.sn-flowbox { overflow-x: auto; padding: 14px 16px; margin: 15px 0; }
+.sn-flowbox .tz-flow { min-width: 1000px; }
+.tz-step.wait { background: var(--orange-soft); border-color: #f0cf86; color: #965f00; }
+.tz-step.err { background: var(--red-soft); border-color: #f1c4cc; color: #9c2b3d; }
+.sn-jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }
+.sn-job { border: 1px solid var(--line); border-radius: 10px; padding: 12px 13px; }
+.sn-job h4 { margin: 0 0 4px; font-size: 12px; font-weight: 800; }
+.sn-job p { margin: 0 0 10px; font-size: 10px; color: var(--muted); line-height: 1.4; }
+.sn-job .ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+.sn-two { display: grid; grid-template-columns: 1fr 360px; gap: 15px; align-items: start; }
+.sn-check { display: grid; grid-template-columns: 27px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 8px; }
+.sn-check b { display: block; font-size: 12px; }
+.sn-check small { color: var(--muted); font-size: 11px; }
+.sn-mk { width: 25px; height: 25px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 900; background: var(--green-soft); color: var(--green); }
+.sn-mk.p { background: var(--orange-soft); color: var(--orange); }
+.sn-mk.x { background: var(--red-soft); color: var(--red); }
+.sn-log { background: #0f1d2d; color: #c7d8eb; border-radius: 9px; padding: 14px; font: 11px/1.7 Consolas, monospace; max-height: 520px; overflow: auto; }
+.sn-log .OK { color: #70d3a5; } .sn-log .WARN { color: #ffc66d; } .sn-log .ERRO { color: #ff8296; }
+.sn-sel { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.sn-bar { height: 7px; background: #e9eef4; border-radius: 5px; overflow: hidden; min-width: 90px; }
+.sn-bar span { display: block; height: 100%; background: var(--blue); }
+.sn-cfg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+.sn-cfg .full { grid-column: 1 / -1; }
+.sn-cfg label { display: block; font-size: 10px; color: #65758a; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; }
+.sn-cfg input, .sn-cfg select { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px; font: inherit; }
+.sn-cfg input[readonly] { background: #f6f8fb; color: #5b6b7e; }
+.sn-pager { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 10px; font-size: 12px; }
+@media (max-width: 1100px) { .sn-jobs { grid-template-columns: repeat(2, 1fr); } .sn-two { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .sn-jobs, .sn-cfg { grid-template-columns: 1fr; } }

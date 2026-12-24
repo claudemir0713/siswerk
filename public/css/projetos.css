@@ -16,3 +16,15 @@
 @media(max-width:700px){
   .unidades-page,.unidades-card{min-height:0}
 }
+
+/* Fontes reduzidas na listagem de unidades */
+.unidades-header h3{font-size:1.35rem!important}
+.unidades-header p{font-size:12px!important;margin-bottom:0}
+.unidades-page .btn,.unidades-page .unidades-btn-primary,.unidades-page .unidades-btn-light,.unidades-page .unidades-btn-filter{font-size:12px!important;padding:6px 12px!important}
+.unidades-toolbar small{font-size:11px!important}
+.unidades-filtros label{font-size:11px!important;margin-bottom:2px}
+.unidades-filtros .form-control,.unidades-filtros select{font-size:12px!important;height:34px!important;min-height:34px!important;padding:4px 10px!important}
+.unidades-table th{font-size:10px!important}
+.unidades-table td{font-size:12px!important}
+.unidades-status{font-size:10px!important}
+.unidades-card>*:last-child,.unidades-card .text-muted{font-size:11px}

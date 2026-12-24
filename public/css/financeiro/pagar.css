@@ -1,0 +1,37 @@
+/* Financeiro > Contas a Pagar. Reaproveita as classes tz-* de aquisicao-terreno.css; só acrescenta o que a tela precisa. */
+.fpg .fpg-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.fpg .fpg-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #5b6b7d; }
+.fpg .fpg-filtros select, .fpg .fpg-filtros input { height: 34px; border: 1px solid #d3dbe5; border-radius: 6px; padding: 0 10px; font-size: 13px; min-width: 150px; }
+.fpg .fpg-filtros .fpg-emp { min-width: 280px; }
+.fpg .fpg-filtros .fpg-emp select { width: 100%; }
+.fpg .fpg-filtros .fpg-busca { flex: 1; min-width: 220px; }
+.fpg .fpg-filtros .fpg-busca input { width: 100%; }
+.fpg .fpg-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.fpg .fpg-aviso { margin: 0 0 12px; }
+.fpg .fpg-aviso .a { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; border: 1px solid #d3dbe5; background: #f4f7fb; color: #36485c; }
+.fpg .fpg-aviso .a.warn { background: #fff6e0; border-color: #f0d28a; color: #7a5a00; }
+.fpg .fpg-aviso .a.erro { background: #fdecef; border-color: #f1b5c0; color: #8f2438; }
+.fpg .fpg-tabela { overflow-x: auto; }
+.fpg .fpg-vazio { padding: 28px; text-align: center; color: #7a8899; }
+.fpg .fpg-tbl td, .fpg .fpg-tbl th { white-space: nowrap; }
+.fpg .fpg-tbl td.tit { white-space: normal; min-width: 220px; max-width: 380px; }
+.fpg .fpg-tbl tr.venc td { background: #fff4f5; }
+.fpg .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fpg .neg { color: #b7354a; font-weight: 700; }
+.fpg .pos { color: #147651; font-weight: 700; }
+/* janelas (SweetAlert) */
+.fpg-sw { text-align: left; font-size: 13px; }
+.fpg-sw table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+.fpg-sw th, .fpg-sw td { padding: 5px 7px; border-bottom: 1px solid #e3e9f0; text-align: left; }
+.fpg-sw th { font-size: 10px; text-transform: uppercase; color: #7a8899; letter-spacing: .4px; }
+.fpg-sw td.num, .fpg-sw th.num { text-align: right; }
+.fpg-sw input.f, .fpg-sw select.f, .fpg-sw textarea.f { width: 100%; height: 32px; border: 1px solid #d3dbe5; border-radius: 6px; padding: 0 8px; font-size: 13px; box-sizing: border-box; }
+.fpg-sw textarea.f { height: 60px; padding: 6px 8px; }
+.fpg-sw table input.v { width: 92px; text-align: right; }
+.fpg-sw .lin { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.fpg-sw .lin label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: #5b6b7d; }
+.fpg-sw .tot { font-weight: 800; text-align: right; margin: 4px 0; }
+.fpg-sw .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; margin: 6px 0 10px; }
+.fpg-sw .kv .k { font-size: 10px; text-transform: uppercase; color: #7a8899; font-weight: 800; }
+.fpg-sw .kv .v { font-weight: 600; word-break: break-word; }
+.swal2-popup.fpg-pop { width: 860px; max-width: 96vw; }

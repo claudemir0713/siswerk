@@ -33,9 +33,9 @@
 
 /* submenus */
 .schmitt-sidebar .schmitt-nav .schmitt-nav-submenu { margin: 2px 0 8px 14px !important; padding: 0 0 0 8px !important; border-left: 1px solid rgba(190,215,232,.22) !important; background: transparent !important; }
-.schmitt-sidebar .schmitt-nav .schmitt-nav-subitem { margin: 1px 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+.schmitt-sidebar .schmitt-nav .schmitt-nav-subitem { margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
 .schmitt-sidebar .schmitt-nav .schmitt-nav-sublink {
-    display: flex !important; align-items: center !important; height: auto !important; min-height: 30px !important; margin: 0 !important; padding: 5px 9px !important;
+    display: flex !important; align-items: center !important; height: auto !important; min-height: 24px !important; margin: 0 !important; padding: 3px 9px !important;
     border: 0 !important; border-radius: 8px !important; outline: 0 !important; background: transparent !important; box-shadow: none !important;
     color: #d3e3ee !important; font-size: 11px !important; font-weight: 400 !important; line-height: 1.2 !important; text-decoration: none !important;
 }

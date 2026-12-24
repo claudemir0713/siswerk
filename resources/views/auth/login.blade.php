@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name', 'Werk') }} | Acesso</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('img/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,7 +15,7 @@
 <body>
 <div class="login-page">
     <aside class="login-visual">
-        <div class="login-brand"><span class="login-brand-mark">S</span><span>Werk<small>SISTEMA DE GESTÃO</small></span></div>
+        <div class="login-brand"><img src="{{ asset('img/logo-werk-branco.png') }}" alt="Werk Empreendimentos"><small>SISTEMA DE GESTÃO</small></div>
         <div class="login-copy">
             <span class="login-eyebrow">Ambiente corporativo</span>
             <h1>Gestão integrada para decisões mais seguras.</h1>
@@ -27,16 +29,12 @@
         <form id="formLogin" class="login-card" method="POST" action="{{ route('login') }}" novalidate>
             @csrf
             <input type="hidden" name="appurl" id="appurl" value="{{ url('/') }}">
-            <div class="login-brand login-brand-mobile"><span class="login-brand-mark">S</span><span>Werk<small>SISTEMA DE GESTÃO</small></span></div>
+            <div class="login-brand login-brand-mobile"><img src="{{ asset('img/logo-werk.png') }}" alt="Werk Empreendimentos"><small>SISTEMA DE GESTÃO</small></div>
             <h2>Bem-vindo</h2>
-            <p class="login-subtitle">Informe suas credenciais e selecione a empresa para acessar o sistema.</p>
+            <p class="login-subtitle">Informe suas credenciais para acessar o sistema. Você entra na sua primeira empresa liberada e pode trocar depois, pelo topo da tela.</p>
             <div class="login-field">
                 <label for="email">E-mail</label>
-                <div class="login-input"><span>✉</span><input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" placeholder="seu.email@dschmitt.com.br" autofocus required></div>
-            </div>
-            <div class="login-field">
-                <label for="base">Empresa</label>
-                <div class="login-input login-select"><span>▦</span><select id="base" name="base" required><option value="">Selecione a empresa</option>@foreach ($bases as $item)<option value="{{ $item->base }}" @if(old('base') === $item->base) selected @endif>{{ $item->nome }}</option>@endforeach</select></div>
+                <div class="login-input"><span>✉</span><input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" placeholder="seu@email.com" autofocus required></div>
             </div>
             <div class="login-field">
                 <label for="password">Senha</label>

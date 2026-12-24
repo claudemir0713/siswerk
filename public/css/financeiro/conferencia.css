@@ -1,0 +1,58 @@
+/* Financeiro > Conferência Financeira. Reaproveita as classes tz-* de aquisicao-terreno.css; só acrescenta o que a tela precisa. */
+.fcf .fcf-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.fcf .fcf-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #5b6b7d; }
+.fcf .fcf-filtros select, .fcf .fcf-filtros input { height: 34px; border: 1px solid #d3dbe5; border-radius: 6px; padding: 0 10px; font-size: 13px; min-width: 170px; background: #fff; }
+.fcf .fcf-filtros .fcf-busca { flex: 1; min-width: 240px; }
+.fcf .fcf-filtros .fcf-busca input { width: 100%; }
+.fcf .fcf-tabela { overflow-x: auto; }
+.fcf .fcf-vazio { padding: 28px; text-align: center; color: #7a8899; }
+.fcf .fcf-tbl td, .fcf .fcf-tbl th { white-space: nowrap; }
+.fcf .fcf-tbl td.tit { white-space: normal; min-width: 280px; max-width: 460px; }
+.fcf .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fcf .neg { color: #b7354a; font-weight: 700; }
+.fcf .pos { color: #147651; font-weight: 700; }
+.fcf .kp { cursor: pointer; }
+.fcf .kp.on { outline: 2px solid #1c63ae; }
+
+/* fluxo de decisão */
+.fcf .fcf-flow { display: flex; gap: 0; margin: 4px 0 14px; flex-wrap: wrap; }
+.fcf .fcf-flow .p { flex: 1; min-width: 150px; padding: 9px 12px; background: #edf2f7; color: #5b6b7d; font-size: 12px; font-weight: 700; position: relative; text-align: center; border-right: 2px solid #fff; }
+.fcf .fcf-flow .p.done { background: #d9f2e6; color: #147651; }
+.fcf .fcf-flow .p.now { background: #1c63ae; color: #fff; }
+.fcf .fcf-flow .p small { display: block; font-weight: 500; font-size: 10px; margin-top: 2px; opacity: .9; }
+
+/* pares rótulo/valor */
+.fcf .fcf-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; margin: 8px 0 4px; }
+.fcf .fcf-kv .k { font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: #7a8899; font-weight: 800; }
+.fcf .fcf-kv .v { font-size: 14px; color: #1f2d3d; font-weight: 600; word-break: break-word; }
+.fcf .fcf-par { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0; }
+.fcf .fcf-par .c { border: 1px solid #d3dbe5; border-radius: 8px; padding: 12px 14px; }
+.fcf .fcf-par .c h4 { margin: 0 0 6px; font-size: 12px; color: #5b6b7d; text-transform: uppercase; letter-spacing: .4px; }
+.fcf .fcf-par .c .g { font-size: 22px; font-weight: 800; color: #1f2d3d; }
+.fcf .fcf-par .c .s { font-size: 12px; color: #5b6b7d; margin-top: 2px; }
+@media (max-width: 760px) { .fcf .fcf-par { grid-template-columns: 1fr; } }
+
+.fcf .fcf-bloco { margin-top: 14px; }
+.fcf .fcf-bloco h3 { font-size: 14px; margin: 0 0 8px; color: #1f2d3d; }
+.fcf .fcf-aviso { background: #fff6e0; border: 1px solid #f1d28a; color: #7a5200; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 8px 0; }
+.fcf .fcf-nota { background: #eef5fc; border: 1px solid #c8def5; color: #1c4f86; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 8px 0; }
+.fcf .fcf-tl { list-style: none; margin: 0; padding: 0; }
+.fcf .fcf-tl li { border-left: 3px solid #d3dbe5; padding: 6px 0 10px 14px; margin-left: 6px; position: relative; }
+.fcf .fcf-tl li.FLUXO { border-color: #1c63ae; }
+.fcf .fcf-tl li.AJUSTE_MANUAL { border-color: #e0a100; }
+.fcf .fcf-tl li.DOCUMENTO { border-color: #147651; }
+.fcf .fcf-tl .q { font-size: 11px; color: #7a8899; }
+.fcf .fcf-tl .a { font-weight: 700; color: #1f2d3d; }
+.fcf .fcf-tl .d { font-size: 13px; color: #3d4b5c; word-break: break-word; }
+.fcf .fcf-tl .j { font-size: 13px; color: #1f2d3d; background: #f4f7fa; border-radius: 6px; padding: 6px 9px; margin-top: 4px; white-space: pre-wrap; }
+.fcf .fcf-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.fcf .fcf-scroll { max-height: 520px; overflow: auto; }
+.fcf .fcf-busca-parc { height: 32px; border: 1px solid #d3dbe5; border-radius: 6px; padding: 0 10px; min-width: 260px; margin-bottom: 8px; }
+
+/* formulários dentro do SweetAlert */
+.fcf-swal { text-align: left; font-size: 13px; }
+.fcf-swal label { display: block; font-weight: 700; margin: 10px 0 4px; color: #3d4b5c; }
+.fcf-swal select, .fcf-swal input, .fcf-swal textarea { width: 100%; border: 1px solid #d3dbe5; border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+.fcf-swal textarea { min-height: 96px; resize: vertical; }
+.fcf-swal .ajuda { font-size: 12px; color: #7a8899; margin-top: 3px; }
+.fcf-swal .resumo { background: #f4f7fa; border-radius: 6px; padding: 8px 10px; margin-top: 6px; }

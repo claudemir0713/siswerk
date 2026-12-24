@@ -28,6 +28,11 @@ class empresa extends Model
         , 'perc_lucro'
         , 'logo'
         , 'representante_legal'
+        , 'numero'
+        , 'complemento'
+        , 'cod_municipio_ibge'
+        , 'cbs_aliquota'
+        , 'cbs_credita'
     ];
     public function getConnectionName()
     {

@@ -160,6 +160,7 @@
             Status: $form.find('#Status').val(),
             indicador: $form.find('#indicador').val(),
             usuario: $form.find('#usuario').val(),
+            tipo_envio: $form.find('#tipo_envio').val(),
             cliente: $form.find('#filtroCliente').val(),
             centroCusto: $form.find('#filtroCentroCusto').val(),
             nr: $form.find('#filtroNr').val(),

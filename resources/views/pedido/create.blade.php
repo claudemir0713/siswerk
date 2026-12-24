@@ -205,11 +205,6 @@ $(document).ready(function () {
             return false;
         }
 
-        if (!$('#id_conta').val()) {
-            exibirAviso('Conta obrigatoria', 'Informe a Conta do pedido.');
-            return false;
-        }
-
         if (!$('#data_pedido').val() || !$('#data_entrega').val()) {
             exibirAviso('Datas obrigatorias', 'Informe a Data do Pedido e a Data de Entrega.');
             return false;

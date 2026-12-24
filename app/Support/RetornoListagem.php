@@ -9,7 +9,7 @@ namespace App\Support;
  */
 class RetornoListagem
 {
-    private const PERMITIDOS = ['/solicitacao-compra', '/solicitacao-compra/minhas'];
+    private const PERMITIDOS = ['/solicitacao-compra', '/solicitacao-compra/minhas', '/suprimentos'];
 
     public static function url($valor, string $padrao): string
     {

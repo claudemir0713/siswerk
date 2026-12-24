@@ -9,9 +9,10 @@
                 : ($v >= 100000 ? 'R$ ' . number_format($v / 1000, 0, ',', '.') . ' mil' : 'R$ ' . number_format($v, 2, ',', '.'));
         };
     @endphp
-    <div class="nfm">
+    <div class="nfm cmp">
         <div class="nfm-head">
-            <div>
+            <span class="cmp-ico"><i class="fas fa-shopping-cart"></i></span>
+            <div class="cmp-txt">
                 <h1>Notas de Compra</h1>
                 <p>Entrada manual, importação de XML e consulta de documentos fiscais.</p>
             </div>
@@ -36,7 +37,7 @@
 
         <div class="nfm-cards">
             <div class="nfm-card nfm-metric"><div><small>Notas {{ ($f('dtI') || $f('dtF') || $f('fornecedor') || $f('Nota') || $f('tipo')) ? 'filtradas' : 'registradas' }}</small><strong id="nfmNotas">{{ number_format($stats['notas'], 0, ',', '.') }}</strong></div><span class="nfm-icon"><i class="fas fa-file-invoice"></i></span></div>
-            <div class="nfm-card nfm-metric"><div><small>Valor total</small><strong title="R$ {{ number_format($stats['valor'], 2, ',', '.') }}">{{ $fmtValor($stats['valor']) }}</strong></div><span class="nfm-icon"><i class="fas fa-dollar-sign"></i></span></div>
+            <div class="nfm-card nfm-metric"><div><small>Valor líquido total</small><strong title="R$ {{ number_format($stats['valor'], 2, ',', '.') }}">{{ $fmtValor($stats['valor']) }}</strong></div><span class="nfm-icon"><i class="fas fa-dollar-sign"></i></span></div>
             <div class="nfm-card nfm-metric"><div><small>Importadas por XML</small><strong>{{ number_format($stats['xml'], 0, ',', '.') }}</strong></div><span class="nfm-icon"><i class="fa fa-file-code"></i></span></div>
             <div class="nfm-card nfm-metric"><div><small>Sem pedido vinculado</small><strong>{{ number_format($stats['sem_pedido'], 0, ',', '.') }}</strong></div><span class="nfm-icon"><i class="fas fa-unlink"></i></span></div>
         </div>
@@ -72,7 +73,7 @@
                 <table class="nfm-table">
                     <thead>
                         <tr>
-                            <th>Data</th><th>NF</th><th>Fornecedor</th><th>Tipo</th><th>Origem</th><th>Situação</th><th>Pedido</th><th class="r">Valor</th><th>Ações</th>
+                            <th>Data</th><th>NF</th><th>Fornecedor</th><th>Tipo</th><th>Origem</th><th>Situação</th><th>Pedido</th><th class="r">Bruto</th><th class="r">Desconto</th><th class="r">Líquido</th><th>Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -91,27 +92,27 @@
                                     @endif
                                 </td>
                                 <td>{{ $nfc->nr_pedido ?: '—' }}</td>
-                                <td class="r"><b>{{ number_format($nfc->vl_total, 2, ',', '.') }}</b></td>
+                                <td class="r">{{ number_format($nfc->vl_total, 2, ',', '.') }}</td>
+                                <td class="r" @if ((float) $nfc->vl_desconto > 0) style="color:#c0392b" @endif>{{ (float) $nfc->vl_desconto > 0 ? '- ' . number_format($nfc->vl_desconto, 2, ',', '.') : '—' }}</td>
+                                <td class="r" title="Bruto + despesas ({{ number_format($nfc->vl_despesas, 2, ',', '.') }}) - desconto"><b>{{ number_format($nfc->vl_total + $nfc->vl_despesas - $nfc->vl_desconto, 2, ',', '.') }}</b></td>
                                 <td>
                                     <div class="btn-group">
-                                        <button type="button" class="nfm-btn light sm dropdown-toggle" data-toggle="dropdown">
+                                        <button type="button" class="nfm-btn light sm dropdown-toggle" data-toggle="dropdown" data-boundary="viewport">
                                             <i class="fas fa-cogs"></i> Ação
                                         </button>
-                                        <div class="dropdown-menu">
+                                        <div class="dropdown-menu dropdown-menu-right cmp-menu">
                                             @if ($nfc->Baixa != 'S')
                                                 <a class="dropdown-item" href="{{ route('nfc.formEditNfc', $nfc->Id) }}">
-                                                    <i class="far fa-edit"></i>&nbsp;&nbsp;&nbsp;<span>Editar</span>
+                                                    <i class="far fa-edit"></i><span>Editar</span>
                                                 </a>
-                                                <a class="dropdown-item delete" href="#" id="{{ $nfc->Id }}" route="/nfc/destroy" origem="nfc">
-                                                    <i class="far fa-trash-alt"></i>&nbsp;&nbsp;&nbsp;<span>Eliminar</span>
+                                                <a class="dropdown-item delete perigo" href="#" id="{{ $nfc->Id }}" route="/nfc/destroy" origem="nfc">
+                                                    <i class="far fa-trash-alt"></i><span>Eliminar</span>
                                                 </a>
                                             @else
-                                                <a class="dropdown-item">
-                                                    <i class="fa fa-exclamation-triangle" style="font-size:17px;color:red;"></i>&nbsp;&nbsp;&nbsp;<span>Título com Baixa</span>
-                                                </a>
+                                                <div class="cmp-aviso"><i class="fas fa-lock"></i><div><b>Título com baixa</b><small>Não permite editar nem eliminar.</small></div></div>
                                             @endif
                                             <a class="dropdown-item" href="{{ route('nfc.autorizacaoPdf', ['nfc' => $nfc->nr_nota, 'codFor' => $nfc->id_fornecedor]) }}" target="_blank">
-                                                <i class="fa fa-print"></i>&nbsp;&nbsp;&nbsp;<span>Imprime Auto.</span>
+                                                <i class="fa fa-print"></i><span>Imprimir autorização</span>
                                             </a>
                                         </div>
                                     </div>
@@ -164,4 +165,5 @@
     @include('nfc.modalXmlImport')
     @include('nfc.modalSefaz')
     @include('nfc.nfcModernoAssets')
+    @include('compras._assets')
 @endsection

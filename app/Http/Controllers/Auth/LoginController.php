@@ -10,7 +10,6 @@ use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
-use App\Models\base as BaseModel;
 use App\Models\usuario_base;
 use Illuminate\Support\Facades\Auth;
 
@@ -52,10 +51,8 @@ class LoginController extends Controller
         // Antes esta tela carregava TODOS os funcionarios ativos num select.
         // Na rede interna era comodidade; publicada na internet, entregava a
         // lista de nomes do escritorio para qualquer visitante. Agora o e-mail
-        // e digitado, e o select traz so as empresas do grupo.
-        $bases = BaseModel::orderBy('nome')->get();
-
-        return view('auth.login', compact('bases'));
+        // e digitado, e a empresa e definida depois da autenticacao.
+        return view('auth.login');
     }
 
     public function login(Request $request)
@@ -90,16 +87,22 @@ class LoginController extends Controller
             // Na pratica, qualquer usuario autenticado alcancava qualquer uma
             // das tres empresas trocando o campo no formulario. Agora a
             // permissao e verificada antes de a sessao ser criada.
-            $permitida = usuario_base::where('usuario_id', $usuario->id)
+            $bases = usuario_base::where('usuario_id', $usuario->id)
                 ->join('bases', 'bases.id', '=', 'usuario_base.base_id')
-                ->where('bases.base', $request->base)
-                ->exists();
+                ->orderBy('bases.nome')
+                ->get(['bases.id', 'bases.nome', 'bases.base']);
 
-            if (! $permitida) {
+            // So entram as bases vinculadas ao usuario. Se ele informar uma
+            // (campo opcional), ela precisa estar na lista; senao, a primeira.
+            $escolhida = $request->filled('base')
+                ? $bases->firstWhere('base', $request->base)
+                : $bases->first();
+
+            if (! $escolhida) {
                 $this->incrementLoginAttempts($request);
 
                 return redirect()->route('login')->withErrors([
-                    $this->username() => 'Você não tem acesso a esta base.',
+                    $this->username() => 'Você não tem acesso a nenhuma empresa. Procure o administrador.',
                 ]);
             }
 
@@ -107,7 +110,11 @@ class LoginController extends Controller
             $request->session()->regenerate();
 
             $this->clearLoginAttempts($request);
-            $request->session()->put('base', $request->base);
+            $request->session()->put([
+                'base' => (string) $escolhida->base,
+                'base_id' => (int) $escolhida->id,
+                'empresa_nome' => (string) $escolhida->nome,
+            ]);
 
             return redirect('/home');
         }

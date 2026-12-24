@@ -16,6 +16,7 @@
         "laravel/ui": "^4.6",
         "maatwebsite/excel": "^3.1",
         "mpdf/mpdf": "^8.0",
+        "mpdf/qrcode": "^1.2",
         "phpoffice/phpspreadsheet": "^1.30"
     },
     "require-dev": {

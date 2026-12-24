@@ -1503,9 +1503,14 @@ function localizaNfDevolucao(dtI,dtF,fornecedor,Nota){
         url:route,
         beforeSend: function(){
             $(document).find('tbNfDevolucao >tbody').html('');
+            Swal({ title: 'Localizando a nota…', text: 'Aguarde.', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, onOpen: function () { Swal.showLoading(); } });
+        },
+        error: function(){
+            Swal({ title: 'Não foi possível localizar a nota', type: 'error' });
         },
         success: function(result)
         {
+            Swal.close();
             let linha = '';
             $.each(result, function(i,val){
                 if(val.itemDevolvido=="N"){
@@ -1535,6 +1540,7 @@ function localizaNfDevolucao(dtI,dtF,fornecedor,Nota){
 function devolverNfDevolucao(dados){
     let type = 'POST'
     let route= '/nfc/devolucaoStore'
+    Swal({ title: 'Gerando a devolução…', text: 'Aguarde.', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, onOpen: function () { Swal.showLoading(); } });
     $.ajax({
         data: dados,
         type: type,
@@ -1557,7 +1563,11 @@ function devolverNfDevolucao(dados){
 
             }
         },
-        complete:function(){
+        error:function(){
+            Swal({ title: 'Não foi possível gerar a devolução', type: 'error' });
+        },
+        complete:function(xhr, status){
+            if(status !== 'success'){ return; }
             window.location.reload();
             $(document).find('tbNfDevolucao >tbody').html('');
         }
@@ -1773,7 +1783,8 @@ function listaRecebimentoDados(ca,ano,mes){
                 $.each(result.fluxo, function (i, item) {
                     linhas += `
                         <tr>
-                            <td align="center">${item.DataVenc.split('-')[2]}</td>
+                            <td align="center">${item.DataVenc.split('-').reverse().join('/')}</td>
+                            <td align="center">${item.id_reserva ? `<a href="#" class="ru-abrir-planilha" data-ca="${ca}" data-reserva="${item.id_reserva}" title="Abrir planilha da unidade"><i class="fas fa-table"></i> ${item.no_apto ?? '-'}</a> <a href="${url}/projetos/editar/${item.id_reserva}" target="_blank" title="Abrir cadastro da unidade"><i class="fas fa-external-link-alt"></i></a>` : '-'}</td>
                             <td align="">${item.Razao}</td>
                             <td align="center">${(item.tipo_envio)??''}</td>
                             <td align="right">${(item.valor_em_cub ?? 0).toLocaleString('pt-BR', {minimumFractionDigits: 3})}</td>
@@ -1786,6 +1797,9 @@ function listaRecebimentoDados(ca,ano,mes){
 
                 // Insere as linhas no tbody
                 $("#tbodyParcelas").html(linhas);
+                let totQtd = 0, totVlr = 0;
+                $.each(result.fluxo, function (i, item) { totQtd += Number(item.valor_em_cub || 0); totVlr += Number(item.Valor || 0); });
+                $("#tfootParcelas").html(`<tr><th colspan="4" style="text-align:right">Total (${result.fluxo.length} parcelas)</th><th style="text-align:right">${totQtd.toLocaleString('pt-BR', {minimumFractionDigits: 3})}</th><th style="text-align:right">${totVlr.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</th><th colspan="2"></th></tr>`);
             }
         }
     })

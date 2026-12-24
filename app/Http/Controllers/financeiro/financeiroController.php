@@ -130,6 +130,25 @@ class financeiroController extends Controller
             }
         };
 
+        // NF-e ABI emitida e número da unidade: todos os títulos da unidade, em qualquer data
+        $unidadesBusca = null;
+        $con = (new fluxo)->getConnection();
+        if(!empty($dateForm['nfeabi']) && $con->getSchemaBuilder()->hasTable('nfeabi_notas')){
+            $unidadesBusca = $con->table('nfeabi_notas')->where('numero', Helper::inteiro($dateForm['nfeabi']))->pluck('id_reserva')->all();
+            session()->put('nfeabi', $dateForm['nfeabi']);
+        }
+        if(!empty($dateForm['unidade'])){
+            $q = $con->table('reservas')->where('no_apto', trim($dateForm['unidade']));
+            if(!empty($dateForm['Ca'])) $q->where('centro_custo', $dateForm['Ca']);
+            $ids = $q->pluck('Id')->all();
+            $unidadesBusca = $unidadesBusca === null ? $ids : array_values(array_intersect($unidadesBusca, $ids));
+            session()->put('unidade', $dateForm['unidade']);
+        }
+        if($unidadesBusca !== null){
+            $filtros = array_values(array_filter($filtros, fn ($f) => !in_array($f[0], ['DataCom', 'DataVenc', 'DataPagto'], true)));
+            $filtros[] = [fn ($q) => $q->whereIn('fluxo.id_reserva', $unidadesBusca ?: [0])];
+        }
+
         if(array_key_exists('serie',$dateForm)){
             if($dateForm['serie']){
                 $filtros[]=['CodSerie',$dateForm['serie']];
@@ -190,7 +209,7 @@ class financeiroController extends Controller
                 $mpdf->SetHTMLFooter('<hr>
                     <table width="100%">
                         <tr>
-                            <td width="33%">Sistema Schmitt</td>
+                            <td width="33%">Sistema Werk</td>
                             <td width="33%" style="text-align: center;">
                                 Relatório demonstrativo | {DATE d/m/Y H:i}
                             </td>
@@ -206,7 +225,9 @@ class financeiroController extends Controller
                 return;
             }
         };
-        return view('financeiro.listAll',compact('dateForm','fluxo','cli','conta','Ca','serie','moedas','banco','pessoaSelecionada','titulosOutrasNfs'));
+        $autDigital = \App\Services\Suprimentos\SupAutorizacao::statusDosTitulos((new fluxo)->getConnection(), collect($fluxo)->pluck('N')->all());
+        $autExigida = \App\Services\Suprimentos\SupAutorizacao::parametroLigado((new fluxo)->getConnection());
+        return view('financeiro.listAll',compact('dateForm','fluxo','cli','conta','Ca','serie','moedas','banco','pessoaSelecionada','titulosOutrasNfs','autDigital','autExigida'));
 
     }
 
@@ -286,7 +307,23 @@ class financeiroController extends Controller
 
             ])
             ->first();
+        if ($fluxo) {
+            $cn = (new fluxo)->getConnection();
+            $fluxo->setAttribute('autorizacao_digital', \App\Services\Suprimentos\SupAutorizacao::statusDosTitulos($cn, [(int) $request->N])[(int) $request->N] ?? null);
+            $fluxo->setAttribute('autorizacao_exigida', \App\Services\Suprimentos\SupAutorizacao::parametroLigado($cn));
+        }
         return response()->json($fluxo);
+    }
+
+    /** Com o parâmetro ligado, título de nota do Suprimentos só é pago com a aprovação digital do diretor. */
+    private function bloqueioAutorizacao(array $ns)
+    {
+        $msgs = \App\Services\Suprimentos\SupAutorizacao::bloqueios((new fluxo)->getConnection(), $ns);
+        if (!$msgs) { return null; }
+        return response()->json([
+            'message' => 'Error', 'title' => 'Pagamento bloqueado', 'type' => 'error', 'acao' => '',
+            'html' => 'Falta a autorização digital do diretor para pagar:<br>' . implode('<br>', array_map('e', $msgs)) . '<br><br>Peça a autorização na nota (Suprimentos > Recebimento e notas) ou desligue o bloqueio em Suprimentos > Autorizações.',
+        ], 422);
     }
 
     public function cotacaoCub(Request $request)
@@ -337,14 +374,51 @@ class financeiroController extends Controller
         }catch(\Exception $e){\Illuminate\Support\Facades\Log::error('Erro na baixa por CUB',['N'=>$request->N,'erro'=>$e->getMessage()]);return response()->json(['message'=>'Error','title'=>'Baixa não realizada','type'=>'error','html'=>$e->getMessage()],422);}
     }
 
+    public function estorna(Request $request)
+    {
+        $request->validate(['N'=>'required|integer']);
+        try{
+            $fluxo = fluxo::find($request->N);
+            if(!$fluxo){
+                return response()->json(['message'=>'Error','title'=>'Estorno não realizado','type'=>'error','html'=>'Título não encontrado.'],422);
+            }
+            if(!$fluxo->DataPagto && !$fluxo->CodBancoMov && !(float)$fluxo->ValorPagto){
+                return response()->json(['message'=>'Error','title'=>'Estorno não realizado','type'=>'error','html'=>'Este título não possui baixa para estornar.'],422);
+            }
+            $fechamento = \App\Models\num::value('DataFechamento');
+            if($fechamento && $fluxo->DataPagto && $fluxo->DataPagto <= $fechamento){
+                return response()->json(['message'=>'Error','title'=>'Período já encerrado!','type'=>'error','html'=>'Não é permitido estornar, reabra o período primeiro.'],422);
+            }
+            // Só limpa os dados da baixa; o campo Valor nunca é alterado.
+            $anterior = $fluxo->only(['DataPagto','ValorPagto','CodBancoMov','DataConc']);
+            $fluxo->DataPagto   = null;
+            $fluxo->ValorPagto  = null;
+            $fluxo->CodBancoMov = null;
+            $fluxo->DataConc    = null;
+            $fluxo->save();
+            \Illuminate\Support\Facades\Log::info('Estorno de baixa',['N'=>$fluxo->N,'anterior'=>$anterior,'usuario'=>auth()->id()]);
+        }catch(\Exception $e){
+            return response()->json(['message'=>'Error','title'=>'Estorno não realizado','type'=>'error','html'=>$e->getMessage()],422);
+        }
+        return response()->json(['message'=>'Success','title'=>'Success','type'=>'success','acao'=>'voltar','html'=>'Baixa estornada com sucesso!','timer'=>800],200);
+    }
+
     public function baixa(Request $request)
     {
+        if ($request->CodBancoMov && ($bloq = $this->bloqueioAutorizacao([$request->N]))) { return $bloq; }
         if($request->BaixaCub=='S'){return $this->baixaPorCub($request);}
         $N = $request->N;
         $NovaParcela = $request->NovaParcela;
         $ValorPagto  = $request->ValorPagto;
         $DataPagto   = $request->DataPagto;
         $return      = 'success';
+
+        // Só gera parcela de saldo se ainda restar valor a pagar. Trabalha em módulo (valores do request
+        // chegam positivos; o sinal do DÉBITO é aplicado depois), valendo igual para CRÉDITO e DÉBITO.
+        // Pagou igual ou a maior (juros/atualização) => não há saldo, evita parcela negativa.
+        if($NovaParcela=='S' && round(abs((float)$request->Valor) - abs((float)$request->ValorPagto), 2) <= 0){
+            $NovaParcela = 'N';
+        }
 
         if($NovaParcela=='S'){
             $Valor              = $request->ValorPagto;
@@ -379,7 +453,11 @@ class financeiroController extends Controller
             $fluxo->Fornecedor     	= $request->Fornecedor;
             $fluxo->CodCa          	= $request->CodCa;
             $fluxo->Desp           	= $request->Desp;
-            $fluxo->Valor          	= $Valor;
+            // Baixa sem divisão em parcelas nunca altera o Valor do título.
+            // Com nova parcela, o Valor passa a ser o valor pago e o saldo vai para a parcela nova.
+            if(!($request->CodBancoMov && $NovaParcela!='S')){
+                $fluxo->Valor          	= $Valor;
+            }
             $fluxo->DataCom        	= $request->DataCom;
             $fluxo->DataVenc       	= $request->DataVenc;
             $fluxo->ValorVenc      	= $ValorVenc;
@@ -435,6 +513,7 @@ class financeiroController extends Controller
             ], 200);
     }
     public function baixaComCheque(Request $request){
+        if ($bloq = $this->bloqueioAutorizacao([$request->N])) { return $bloq; }
         $return      = 'success';
         ($request->Tipo=='DÉBITO')? $mult = -1 : $mult = 1;
         foreach($request->Dpl as $key=>$Dpl)
@@ -778,7 +857,15 @@ class financeiroController extends Controller
 
 
         if($imprimir != 'S' && $imprimir != 'E'){
-            return view('financeiro.listAllSaldoBanco', compact('fluxo','saldoInicial','saldoInicialAc','movAcC','movAcD','saldoRel','banco','dateForm'));
+            // listas do formulário "Lançar" da importação de extrato (só quando há banco escolhido)
+            $conta = $Ca = $cli = $serie = collect();
+            if (!empty($dateForm['CodBancoMov'])) {
+                $conta = conta::orderBy('Conta')->get();
+                $Ca    = ca::orderBy('Ca')->get();
+                $cli   = clientes::orderBy('Razao')->get(['Cod', 'Razao']);
+                $serie = serie::orderBy('Serie')->get();
+            }
+            return view('financeiro.listAllSaldoBanco', compact('fluxo','saldoInicial','saldoInicialAc','movAcC','movAcD','saldoRel','banco','dateForm','conta','Ca','cli','serie'));
         }elseif($imprimir =='E'){
             $bco = $fluxo[0]->Banco;
             $nomeArquivo = 'Saldo '.$bco.'.xls';
@@ -899,6 +986,7 @@ class financeiroController extends Controller
 
     public function baixaVarios(Request $request)
     {
+        if ($bloq = $this->bloqueioAutorizacao((array) $request->N)) { return $bloq; }
         // dd($request);
         $DataPagto      = $request->mbvDatBaixa;
         $CodBancoMov    = $request->mbvCodBancoMov;
@@ -1262,6 +1350,7 @@ class financeiroController extends Controller
                         ,'id_reserva'
                         ,'Dpl'
                         ,'fluxo.N'
+                        ,'reservas.no_apto'
                         ,db::raw("(select max(Dpl) from fluxo as dpl where dpl.Fornecedor = fluxo.Fornecedor and dpl.NF = fluxo.NF and dpl.Desp = fluxo.Desp and dpl.CodCa = fluxo.CodCa )as maxDpl")
                     ]);
 
@@ -1279,6 +1368,205 @@ class financeiroController extends Controller
             'dataCub'   => $dataCub,
             'fluxo'     => $fluxo,
         ]);
+    }
+
+    /** Controle por unidade: unidades (reservas) de um empreendimento. */
+    public function listaRecebimentoUnidades(Request $request)
+    {
+        $unidades = \App\Models\reservas::leftJoin('cli', 'cli.Cod', 'reservas.cod_cli')
+            ->where('reservas.centro_custo', $request->ca)
+            ->orderBy('reservas.no_apto')
+            ->get(['reservas.Id', 'reservas.no_apto', 'cli.Razao']);
+
+        return response()->json($unidades);
+    }
+
+    /**
+     * Controle por unidade no formato da planilha: linhas = meses, colunas = anos,
+     * cada ano com Cotação | Qtd moeda | Valor real. Somente leitura.
+     */
+    public function listaRecebimentoUnidadeDados(Request $request)
+    {
+        $dados = $this->planilhaUnidade((int) $request->reserva);
+        return $dados ? response()->json($dados) : response()->json(['message' => 'Unidade não encontrada.'], 404);
+    }
+
+    /** Exporta a planilha da unidade para Excel. */
+    public function listaRecebimentoUnidadeExcel($reserva)
+    {
+        $dados = $this->planilhaUnidade((int) $reserva);
+        abort_if(!$dados, 404);
+        $nome = 'controle_recebimentos_apto_' . preg_replace('/[^A-Za-z0-9_-]/', '', $dados['unidade']['apto']) . '.xlsx';
+        return Excel::download(new \App\Exports\RecebimentoUnidadeExcel($dados), $nome);
+    }
+
+    /** PDF (mPDF, A4 paisagem) da planilha da unidade, aberto inline no navegador. */
+    public function listaRecebimentoUnidadePdf($reserva)
+    {
+        $d = $this->planilhaUnidade((int) $reserva);
+        abort_if(!$d, 404);
+        $mpdf = new \Mpdf\Mpdf([
+            'format' => 'A4-L',
+            'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 15,
+            'margin_header' => 0, 'margin_footer' => 5,
+        ]);
+        $mpdf->SetTitle('Controle de recebimentos - Apto ' . $d['unidade']['apto']);
+        $mpdf->SetHTMLFooter('<table width="100%"><tr><td width="50%">{DATE j/m/Y}</td><td width="50%" align="right">{PAGENO}/{nbpg}</td></tr></table>');
+        $mpdf->WriteHTML(view('financeiro.recebimentoUnidadePdf', compact('d'))->render());
+        return response($mpdf->Output('controle_recebimentos.pdf', 'S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="controle_recebimentos_apto_' . preg_replace('/[^A-Za-z0-9_-]/', '', $d['unidade']['apto']) . '.pdf"',
+        ]);
+    }
+
+    /** Cotações da moeda da unidade indexadas por AAAAMM (moeda_ptax; para CUB, completa com a tabela cub). */
+    private function cotacoesDaMoeda($moedaId): array
+    {
+        if (!$moedaId) {
+            return [];
+        }
+        $mapa = [];
+        $moeda = \App\Models\moeda::find($moedaId);
+        if ($moeda && strtolower(trim($moeda->moeda)) === 'cub') {
+            foreach (cub::get(['ano', 'mes', 'valor_cub']) as $c) {
+                if ((float) $c->valor_cub > 0) {
+                    $mapa[$c->ano * 100 + $c->mes] = (float) $c->valor_cub;
+                }
+            }
+        }
+        foreach (\App\Models\moeda_ptax::where('moeda_id', $moedaId)->orderBy('data')->get(['ano', 'mes', 'valor']) as $p) {
+            if ((float) $p->valor > 0) {
+                $mapa[$p->ano * 100 + $p->mes] = (float) $p->valor;   // moeda_ptax prevalece
+            }
+        }
+        ksort($mapa);
+        return $mapa;
+    }
+
+    /** [valor, estimada]: cotação exata do ano/mês; sem ela, a última anterior (estimada = true). */
+    private function cotacaoDoMes(array $mapa, $ano, $mes): array
+    {
+        $k = $ano * 100 + $mes;
+        if (isset($mapa[$k])) {
+            return [$mapa[$k], false];
+        }
+        $ant = null;
+        foreach ($mapa as $kk => $v) {
+            if ($kk > $k) {
+                break;
+            }
+            $ant = $v;
+        }
+        return $ant !== null ? [$ant, true] : [null, false];
+    }
+
+    /** Dados do contrato (tabela reservas) exibidos no topo da planilha. */
+    private function contratoDaUnidade($r, array $cotacoes): array
+    {
+        $moeda = $r->moeda_id ? \App\Models\moeda::find($r->moeda_id) : null;
+        $cotBase = (float) $r->valor_cotacao;
+        if ($cotBase <= 0 && $r->data_base) {
+            $db = Carbon::parse($r->data_base);
+            [$cotBase] = $this->cotacaoDoMes($cotacoes, $db->year, $db->month);
+        }
+        $cotBase = (float) $cotBase;
+        $vl = (float) $r->vl_negociado;
+        $qtd = $cotBase > 0 ? $vl / $cotBase : (float) $r->cubs;
+        return [
+            'status'      => $r->Status,
+            'data_venda'  => $r->dt_reserva ? Carbon::parse($r->dt_reserva)->format('d/m/Y') : null,
+            'data_base'   => $r->data_base ? Carbon::parse($r->data_base)->format('d/m/Y') : null,
+            'valor'       => $vl,
+            'permuta'     => (float) $r->vlrPermuta,
+            'moeda'       => $moeda ? $moeda->moeda : null,
+            'cotacao_base'=> $cotBase > 0 ? $cotBase : null,
+            'qtd_moeda'   => $qtd > 0 ? $qtd : null,
+            'comissao'    => (float) $r->Vlr_comissao,
+            'm2'          => (float) $r->m2,
+            'vagas'       => (int) $r->no_vagas_garagem,
+            'descricao'   => $r->Desc_apto,
+        ];
+    }
+
+    private function planilhaUnidade(int $idReserva): ?array
+    {
+        $reserva = \App\Models\reservas::leftJoin('cli', 'cli.Cod', 'reservas.cod_cli')
+            ->leftJoin('ca', 'ca.Cod', 'reservas.centro_custo')
+            ->where('reservas.Id', $idReserva)
+            ->first(['reservas.*', 'cli.Razao', 'ca.Ca']);
+        if (!$reserva) {
+            return null;
+        }
+
+        $titulos = fluxo::leftJoin('Conta', 'Conta.Cod', 'fluxo.Desp')
+            ->where('fluxo.id_reserva', $reserva->Id)
+            ->where('conta.Conta', 'like', '%receita%')
+            ->whereNotNull('fluxo.DataVenc')
+            ->orderBy('fluxo.DataVenc')
+            ->get(['fluxo.DataVenc', 'fluxo.Valor', 'fluxo.valor_em_cub', 'fluxo.valor_do_cub', 'fluxo.DataPagto', 'fluxo.ValorPagto']);
+
+        $cotacoes = $this->cotacoesDaMoeda($reserva->moeda_id);
+        $celulas = [];   // [ano][mes] => acumulado
+        foreach ($titulos as $t) {
+            $d   = Carbon::parse($t->DataVenc);
+            $pago = $t->DataPagto || (float) $t->ValorPagto != 0.0;
+            // valor real: pago = o que foi pago; em aberto = qtd de moeda x cotação do ano/mês
+            [$cotT] = $this->cotacaoDoMes($cotacoes, $d->year, $d->month);
+            if ($pago && (float) $t->ValorPagto != 0.0) {
+                $valorT = (float) $t->ValorPagto;
+            } elseif (!$pago && $cotT !== null && (float) $t->valor_em_cub > 0) {
+                $valorT = (float) $t->valor_em_cub * $cotT;
+            } else {
+                $valorT = (float) $t->Valor;
+            }
+            $c   = &$celulas[$d->year][$d->month];
+            $c   = $c ?? ['qtd' => 0.0, 'valor' => 0.0, 'n' => 0, 'pagos' => 0, 'cotacao' => null];
+            $c['qtd']   += (float) $t->valor_em_cub;
+            $c['valor'] += $valorT;
+            $c['n']++;
+            if ($pago) {
+                $c['pagos']++;
+            }
+            if ($t->valor_do_cub !== null) {
+                $c['cotacao'] = (float) $t->valor_do_cub;
+            }
+            unset($c);
+        }
+
+        $anos = array_keys($celulas);
+        sort($anos);
+        $totais = [];
+        foreach ($anos as $a) {
+            $totais[$a] = ['qtd' => 0.0, 'valor' => 0.0];
+            foreach ($celulas[$a] as $m => &$c) {
+                // cotação vem das tabelas por ano/mês (moeda_ptax; CUB também da tabela cub)
+                [$cot, $est] = $this->cotacaoDoMes($cotacoes, $a, $m);
+                if ($cot !== null) {
+                    $c['cotacao'] = $cot;
+                    $c['estimada'] = $est;
+                } elseif ($c['qtd'] > 0) {
+                    // unidade sem moeda/tabela: valor / quantidade
+                    $c['cotacao'] = $c['valor'] / $c['qtd'];
+                    $c['estimada'] = true;
+                }
+                $c['quitado'] = $c['pagos'] === $c['n'];
+                $totais[$a]['qtd']   += $c['qtd'];
+                $totais[$a]['valor'] += $c['valor'];
+            }
+            unset($c);
+        }
+
+        return [
+            'unidade'  => ['id' => $reserva->Id, 'cod_cli' => $reserva->cod_cli, 'ca' => $reserva->centro_custo, 'apto' => (string) $reserva->no_apto, 'cliente' => $reserva->Razao, 'empreendimento' => $reserva->Ca],
+            'contrato' => $this->contratoDaUnidade($reserva, $cotacoes),
+            'anos'     => $anos,
+            'celulas'  => $celulas,
+            'totais'   => $totais,
+            'geral'    => [
+                'qtd'   => array_sum(array_column($totais, 'qtd')),
+                'valor' => array_sum(array_column($totais, 'valor')),
+            ],
+        ];
     }
 
 }

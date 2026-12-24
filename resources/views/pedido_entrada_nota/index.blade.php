@@ -2,140 +2,71 @@
 
 @section('content')
 
-    <table class="table table-borderless table-advance table-condensed">
-        <tr>
-            <td width="80%">
-                <h3>
-                    <i class="fas fa-file-invoice"></i> Entrada de Nota por Pedido
-                </h3>
-            </td>
-        </tr>
-    </table>
-    <hr>
+<div class="nfm cmp">
+    <div class="nfm-head">
+        <span class="cmp-ico"><i class="fas fa-file-invoice"></i></span>
+        <div class="cmp-txt">
+            <h1>Entrada de Nota por Pedido</h1>
+            <p>Localize pedidos com saldo, selecione e gere a entrada da nota.</p>
+        </div>
+    </div>
 
     @if(session('success'))
-        <div class="alert alert-success fonte-10">
-            {{ session('success') }}
-        </div>
+        <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
     @if(session('error'))
-        <div class="alert alert-danger fonte-10">
-            {{ session('error') }}
-        </div>
+        <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
 
-    <div class="row">
-        <div class="form-group col-md-1">
-            <button class="btn btn-primary btn-sm"
-                    type="button"
-                    data-toggle="collapse"
-                    data-target="#collapseFiltros"
-                    aria-expanded="true"
-                    aria-controls="collapseFiltros">
-                <span class="fas fa-filter"></span> Filtros
-            </button>
-        </div>
+    <div class="nfm-cards">
+        <div class="nfm-card nfm-metric"><div><small>Pedidos com saldo</small><strong id="kpiPedidos">—</strong></div><span class="nfm-icon"><i class="fas fa-dolly"></i></span></div>
+        <div class="nfm-card nfm-metric"><div><small>Quantidade pedida</small><strong id="kpiQtd">—</strong></div><span class="nfm-icon roxo"><i class="fas fa-boxes"></i></span></div>
+        <div class="nfm-card nfm-metric"><div><small>Quantidade recebida</small><strong id="kpiRecebida">—</strong></div><span class="nfm-icon verde"><i class="fas fa-check"></i></span></div>
+        <div class="nfm-card nfm-metric"><div><small>Saldo a receber</small><strong id="kpiSaldo">—</strong></div><span class="nfm-icon ambar"><i class="fas fa-hourglass-half"></i></span></div>
     </div>
 
-    <div class="collapse show" id="collapseFiltros">
-        <div class="card card-body">
-
-
-                <div class="row fonte-10">
-
-                    <div class="form-group col-md-3">
-                        Fornecedor:
-                        <input class="form-control fonte-10"
-                               type="text"
-                               id="fornecedor_busca"
-                               name="fornecedor_busca"
-                               list="lista_fornecedores"
-                               autocomplete="off"
-                               placeholder="Digite código ou razão social">
-
-                        <datalist id="lista_fornecedores">
-                            @foreach($fornecedores as $fornecedor)
-                                <option value="{{ $fornecedor->Cod }} - {{ $fornecedor->Razao }}"></option>
-                            @endforeach
-                        </datalist>
-                    </div>
-
-                    <div class="form-group col-md-2">
-                        Nº Pedido:
-                        <input class="form-control fonte-10"
-                               type="text"
-                               id="nr_pedido"
-                               name="nr_pedido">
-                    </div>
-
-                    <div class="form-group col-md-2">
-                        Data Inicial:
-                        <input class="form-control fonte-10"
-                               type="date"
-                               id="data_inicial"
-                               name="data_inicial">
-                    </div>
-
-                    <div class="form-group col-md-2">
-                        Data Final:
-                        <input class="form-control fonte-10"
-                               type="date"
-                               id="data_final"
-                               name="data_final">
-                    </div>
-
-                    <div class="form-group col-md-2">
-                        &nbsp;<br>
-                        <button class="btn btn-primary btn-sm"
-                                type="button"
-                                onclick="buscarPedidos()">
-                            <span class="fas fa-play"></span> Pesquisar
-                        </button>
-                    </div>
-
-                </div>
-            </form>
-
+    <form class="nfm-card nfm-filters" onsubmit="buscarPedidos(); return false;">
+        <div class="cmp-grade">
+            <div class="nfm-field cmp-2">
+                <label for="fornecedor_busca">Fornecedor</label>
+                <input type="text" id="fornecedor_busca" name="fornecedor_busca" list="lista_fornecedores" autocomplete="off" placeholder="Digite código ou razão social">
+                <datalist id="lista_fornecedores">
+                    @foreach($fornecedores as $fornecedor)
+                        <option value="{{ $fornecedor->Cod }} - {{ $fornecedor->Razao }}"></option>
+                    @endforeach
+                </datalist>
+            </div>
+            <div class="nfm-field"><label for="nr_pedido">Nº Pedido</label><input type="text" id="nr_pedido" name="nr_pedido"></div>
+            <div class="nfm-field"><label for="data_inicial">Data inicial</label><input type="date" id="data_inicial" name="data_inicial"></div>
+            <div class="nfm-field"><label for="data_final">Data final</label><input type="date" id="data_final" name="data_final"></div>
+            <button class="nfm-btn primary" type="submit"><i class="fas fa-search"></i> Pesquisar</button>
         </div>
-        <br>
-    </div>
+    </form>
 
-    <form method="POST" action="{{ route('pedidoEntradaNota.montarEntrada') }}" id="formPedidos">
+    <form method="POST" action="{{ route('pedidoEntradaNota.montarEntrada') }}" id="formPedidos" class="nfm-card">
         @csrf
-
-        <table class="table table-bordered table-condensed table-striped fonte-10">
+        <div class="nfm-table-title"><h3>Pedidos com saldo</h3></div>
+        <div class="nfm-table-wrap">
+        <table class="nfm-table compacta">
             <thead>
                 <tr>
-                    <th width="4%" align="center">Sel.</th>
-                    <th width="8%">Pedido</th>
-                    <th width="18%">Fornecedor</th>
-                    <th width="15%">Obra</th>
-                    <th width="12%">Etapa</th>
-                    <th width="8%">Data Pedido</th>
-                    <th width="8%">Entrega</th>
-                    <th width="7%">Status</th>
-                    <th width="7%" class="text-right">Qtd Pedido</th>
-                    <th width="7%" class="text-right">Recebida</th>
-                    <th width="6%" class="text-right">Saldo</th>
+                    <th class="c">Sel.</th><th>Pedido</th><th>Fornecedor</th><th>Obra</th><th>Etapa</th><th>Data Pedido</th><th>Entrega</th><th>Status</th><th class="r">Qtd Pedido</th><th class="r">Recebida</th><th class="r">Saldo</th>
                 </tr>
             </thead>
 
             <tbody id="tbodyPedidos">
                 <tr>
-                    <td colspan="11" align="center">
-                        Informe os filtros e clique em pesquisar.
-                    </td>
+                    <td colspan="11" class="nfm-vazio"><i class="fas fa-search"></i>Informe os filtros e clique em pesquisar.</td>
                 </tr>
             </tbody>
         </table>
-
-        <button type="submit" class="btn btn-success btn-sm">
-            <i class="fas fa-file-invoice-dollar"></i>&nbsp;&nbsp;
-            Gerar Entrada da Nota
-        </button>
-
+        </div>
+        <div class="cmp-barra">
+            <button type="submit" class="nfm-btn cmp-bt-escuro"><i class="fas fa-file-invoice-dollar"></i> Gerar Entrada da Nota</button>
+        </div>
     </form>
+</div>
 
     <script>
         function buscarPedidos() {
@@ -145,7 +76,7 @@
             let dataFinal = document.getElementById('data_final').value;
 
             if (!fornecedorBusca && !nrPedido) {
-                alert('Informe o fornecedor ou o número do pedido.');
+                Swal.fire({ type: 'warning', title: 'Informe o fornecedor ou o número do pedido.' });
                 return;
             }
 
@@ -154,6 +85,9 @@
             url += "&nr_pedido=" + encodeURIComponent(nrPedido);
             url += "&data_inicial=" + encodeURIComponent(dataInicial);
             url += "&data_final=" + encodeURIComponent(dataFinal);
+
+            indicadores(null);
+            Swal.fire({ title: 'Buscando pedidos…', text: 'Aguarde.', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, onOpen: function () { Swal.showLoading(); } });
 
             fetch(url, {
                 headers: {
@@ -166,13 +100,14 @@
                 if (!response.ok) {
                     console.log('Erro HTTP:', response.status);
                     console.log(text);
-                    alert('Erro ao buscar pedidos. Veja o console do navegador.');
                     throw new Error(text);
                 }
 
                 return JSON.parse(text);
             })
             .then(data => {
+                Swal.close();
+                indicadores(data.success ? (data.pedidos || []) : null);
                 let tbody = document.getElementById('tbodyPedidos');
                 tbody.innerHTML = '';
 
@@ -233,7 +168,16 @@
             })
             .catch(error => {
                 console.log('Erro final:', error);
+                Swal.fire({ type: 'error', title: 'Erro ao buscar pedidos', text: 'Tente novamente. Detalhes no console do navegador.' });
             });
+        }
+
+        function indicadores(pedidos) {
+            const soma = campo => formatarNumero(pedidos.reduce((s, p) => s + parseFloat(p[campo] || 0), 0), 3);
+            document.getElementById('kpiPedidos').textContent = pedidos ? pedidos.length : '—';
+            document.getElementById('kpiQtd').textContent = pedidos ? soma('quantidade_total') : '—';
+            document.getElementById('kpiRecebida').textContent = pedidos ? soma('quantidade_recebida') : '—';
+            document.getElementById('kpiSaldo').textContent = pedidos ? soma('quantidade_saldo') : '—';
         }
 
         function formatarNumero(valor, casas) {
@@ -272,5 +216,6 @@
                 .replace(/>/g, '&gt;');
         }
     </script>
+    @include('compras._assets')
 
 @endsection

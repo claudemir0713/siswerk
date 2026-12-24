@@ -28,26 +28,6 @@ class UserSeeder extends Seeder
                 'email' => 'feliple@plannersolucoes.com.br',
                 'password' => bcrypt('123')
             ],
-            [
-                'name' => 'Vitoria',
-                'email' => 'contato@dschmitt.com.br',
-                'password' => bcrypt('123')
-            ],
-            [
-                'name' => 'Eduarda',
-                'email' => 'eduarda@dschmitt.com.br',
-                'password' => bcrypt('123')
-            ],
-            [
-                'name' => 'Dagoberto',
-                'email' => 'dagoberto@dschmitt.com.br',
-                'password' => bcrypt('123')
-            ],
-            [
-                'name' => 'Viviane',
-                'email' => 'contratos@dschmitt.com.br',
-                'password' => bcrypt('123')
-            ],
         ];
         User::insert($User);
     }

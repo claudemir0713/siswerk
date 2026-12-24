@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia: Aquisição de Terreno, modo "Terreno já adquirido" (Lugano)</title>
+<style>
+:root{--nav:#16263a;--bg:#f4f7fb;--text:#25344a;--muted:#718096;--line:#dfe6ef;--blue:#2477d4;--blue-soft:#eaf3ff;--green:#20976b;--green-soft:#e7f7f0;--orange:#e79b20;--orange-soft:#fff4df;--red:#d94c61;--red-soft:#ffe9ed;--shadow:0 8px 25px rgba(19,38,61,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
+h1{margin:0;font-size:26px;color:var(--nav)} h2{margin:0 0 10px;font-size:16px;color:var(--nav)} h3{margin:14px 0 6px;font-size:14px}
+.sub{color:var(--muted);margin:2px 0 0}
+.banner{background:var(--orange-soft);border:1px solid #f1d29a;border-radius:10px;padding:10px 14px;margin:14px 0;color:#6b4a0c}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.mode{background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit;box-shadow:var(--shadow)}
+.mode.on{border-color:var(--blue);background:var(--blue-soft)}
+.mode b{display:block;font-size:15px;color:var(--nav);margin-bottom:2px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.g{background:var(--green-soft);border-color:#bfe6d6;color:#16694b}
+.chip.x{background:var(--red-soft);border-color:#f3c1ca;color:#a3283c;text-decoration:line-through}
+.arrow{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.aside{position:sticky;top:12px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 3px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--text)}
+input[readonly]{background:#f1f5fa;color:#4a5a73}
+input:focus,select:focus{outline:2px solid #b9d6fb;border-color:var(--blue)}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.row2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:6px 0 14px;flex-wrap:wrap}
+.tab{border:0;background:none;padding:9px 14px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.pane{display:none}.pane.on{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #eef2f7;vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+.badge{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700}
+.b-g{background:var(--green-soft);color:#16694b}.b-o{background:var(--orange-soft);color:#8a5a06}.b-r{background:var(--red-soft);color:#a3283c}.b-b{background:var(--blue-soft);color:#1b5aa6}.b-m{background:#edf1f6;color:#4a5a73}
+.src{font-size:11px;color:var(--muted);margin-top:3px}
+.ro{background:#f7f9fc;border:1px dashed #c6d2e2;border-radius:10px;padding:12px 14px;margin-top:10px}
+.ro h3{margin:0 0 6px}
+.btn{border:0;border-radius:9px;padding:9px 15px;font:inherit;font-weight:700;cursor:pointer;background:var(--blue);color:#fff}
+.btn.sec{background:#fff;color:var(--blue);border:1px solid var(--blue)}.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{background:#c5cfdc;cursor:not-allowed}
+ul.pend{list-style:none;padding:0;margin:0}
+ul.pend li{padding:5px 0 5px 24px;position:relative;font-size:13px;border-bottom:1px solid #f0f3f8}
+ul.pend li:before{content:"✕";position:absolute;left:2px;color:var(--red);font-weight:700}
+ul.pend li.ok:before{content:"✓";color:var(--green)}
+ul.pend li.ok{color:#4a5a73}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px}
+.two ul{margin:4px 0 0;padding-left:16px}
+.two code{background:#eef2f7;border-radius:4px;padding:0 4px}
+.hist li{padding:6px 0;border-bottom:1px solid #eef2f7;list-style:none}
+.hist{padding:0;margin:0}
+.modal-bg{position:fixed;inset:0;background:rgba(18,32,50,.55);display:none;align-items:center;justify-content:center;z-index:50}
+.modal-bg.on{display:flex}
+.modal{background:#fff;border-radius:14px;max-width:560px;width:92%;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.hide{display:none!important}
+.done{background:var(--green-soft);border:1px solid #bfe6d6;border-radius:12px;padding:14px 16px;margin-bottom:14px;color:#14583f}
+details{margin-top:6px}summary{cursor:pointer;font-weight:700;color:var(--nav)}
+.warn{background:var(--orange-soft);border:1px solid #f1d29a;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px;color:#6b4a0c}
+@media(max-width:980px){.grid{grid-template-columns:1fr}.aside{position:static}.row,.row3{grid-template-columns:1fr 1fr}.modes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Aquisição de Terrenos <span class="badge b-o">PRÉVIA</span></h1>
+  <p class="sub">Nova oportunidade: escolha entre comprar um terreno novo ou regularizar um terreno que a empresa já possui.</p>
+  <div class="banner"><b>Prévia navegável, nada é gravado.</b> Ela não acessa banco, <code>fluxo</code> nem o sistema. Os dados do Lugano (centro de custo 2014) foram lidos do banco local <code>werk_prod_20261219</code> em 19/12/2026. Recarregar a página zera tudo.</div>
+
+  <div class="modes" role="radiogroup" aria-label="Tipo de oportunidade">
+    <button type="button" class="mode" id="mNova" data-modo="nova" role="radio">
+      <b>Nova aquisição</b>
+      O fluxo atual, sem nenhuma alteração.
+      <div class="flow"><span class="chip">1 Oportunidade</span><span class="arrow">→</span><span class="chip">2 Triagem</span><span class="arrow">→</span><span class="chip">3 Due diligence</span><span class="arrow">→</span><span class="chip">4 Viabilidade</span><span class="arrow">→</span><span class="chip">5 Aprovação</span><span class="arrow">→</span><span class="chip">6 Negociação</span><span class="arrow">→</span><span class="chip">7 Contrato</span><span class="arrow">→</span><span class="chip">8 Compra</span></div>
+    </button>
+    <button type="button" class="mode on" id="mExist" data-modo="existente" role="radio">
+      <b>Terreno já adquirido</b>
+      Vincula um centro de custo existente e regulariza o cadastro. Sem negociação, contrato nem compra, e sem lançar nada no financeiro.
+      <div class="flow"><span class="chip g">1 Vínculo</span><span class="arrow">→</span><span class="chip g">2 Regularização</span><span class="arrow">→</span><span class="chip g">Concluída</span> <span class="chip x">Aprovação</span><span class="chip x">Negociação</span><span class="chip x">Contrato</span><span class="chip x">Compra</span></div>
+    </button>
+  </div>
+
+  <!-- ===================== NOVA AQUISIÇÃO ===================== -->
+  <div id="viewNova" class="hide">
+    <div class="card">
+      <h2>Nova aquisição: nada muda</h2>
+      <p>Continuam valendo as 8 etapas, o dossiê, a aprovação por alçada, o contrato, o cronograma de pagamentos e o botão "Concluir aquisição", que lança os pagamentos no financeiro. O formulário atual de "Nova oportunidade" abre normalmente depois desta escolha.</p>
+    </div>
+  </div>
+
+  <!-- ===================== TERRENO JÁ ADQUIRIDO ===================== -->
+  <div id="viewExist">
+    <div id="doneBox" class="done hide"></div>
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>1. Centro de custo existente</h2>
+          <label for="ca">Centro de custo (somente empreendimentos, tipo D)</label>
+          <select id="ca">
+            <option value="">Selecione…</option>
+            <option value="2014">2014 · LUGANO · Rio do Sul/SC</option>
+            <option value="2010">2010 · JARDINS DE MONET (a prévia só tem dados do Lugano)</option>
+          </select>
+          <div class="src">O sistema recusa um centro de custo que já esteja vinculado a outro terreno ou a um empreendimento, e que não exista em <code>ca</code> (mesma regra do <code>CentroCustoGuarda</code>).</div>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--text)"><input type="checkbox" id="simDup" style="width:auto"> Simular: este centro de custo já está vinculado a outro terreno</label>
+          <div id="caMsg"></div>
+        </div>
+
+        <div id="legado" class="hide"></div>
+
+        <div id="regul" class="card hide">
+          <h2>2. Regularização cadastral</h2>
+          <div class="tabs" id="tabs">
+            <button class="tab on" data-t="dados">Dados</button>
+            <button class="tab" data-t="props">Proprietários</button>
+            <button class="tab" data-t="docs">Documentos</button>
+            <button class="tab" data-t="valores">Valores</button>
+            <button class="tab" data-t="hist">Histórico</button>
+          </div>
+
+          <div class="pane on" id="p-dados">
+            <div class="row2">
+              <div><label>Nome do terreno</label><input id="nome" value="Lugano"><div class="src">Fonte: <code>ca.Ca</code></div></div>
+              <div><label>Matrícula</label><input id="matricula" value="63752"><div class="src">Fonte: descrição de uma despesa de certidão no financeiro. <b>CONFIRMAR</b> na certidão.</div></div>
+            </div>
+            <div class="row3">
+              <div><label>Endereço</label><input id="endereco" value="Esquina Dom Bosco com Abrahan Lincoln"><div class="src">Fonte: <code>ca.endereco</code></div></div>
+              <div><label>Bairro</label><input id="bairro" value="Jardim América"><div class="src">Fonte: <code>ca.bairro</code></div></div>
+              <div><label>Município / UF</label><input id="mun" value="Rio do Sul / SC"><div class="src">Fonte: <code>ca.cidade</code> e <code>ca.uf</code></div></div>
+            </div>
+            <div class="row2">
+              <div><label>Cartório de registro</label><input id="cartorio" placeholder="CONFIRMAR"><div class="src">Não existe no banco. Preencher na matrícula.</div></div>
+              <div><label>Área total do terreno (m²)</label>
+                <select id="areaSel">
+                  <option value="">Escolha a área…</option>
+                  <option value="1769,25">1.769,25 m² · escritura (planilha de viabilidade)</option>
+                  <option value="1769,50">1.769,50 m² · descrição dos lançamentos do financeiro</option>
+                </select>
+                <div class="src">As duas fontes divergem em 0,25 m². Só a matrícula resolve.</div></div>
+            </div>
+            <label>Observações</label><textarea id="obs" rows="2" placeholder="Opcional"></textarea>
+          </div>
+
+          <div class="pane" id="p-props">
+            <p class="src" style="margin-top:0">Quem é o proprietário original, comprovado no financeiro: o cadastro <b>1828</b>. O percentual <b>não está provado</b> em nenhuma tabela, então começa vazio. Os percentuais precisam somar 100%.</p>
+            <table><thead><tr><th>Principal</th><th>Cód. cli</th><th>Nome / razão social</th><th>CPF/CNPJ</th><th class="n">%</th><th></th></tr></thead><tbody id="propsBody"></tbody></table>
+            <p><button class="btn sec sm" id="addProp" type="button">+ Adicionar proprietário</button> <span id="somaPct" class="badge b-m"></span></p>
+          </div>
+
+          <div class="pane" id="p-docs">
+            <p class="src" style="margin-top:0">Neste modo só os 3 documentos jurídicos bloqueiam a conclusão (proposta). Os demais continuam no dossiê, mas não travam. Um documento dispensado exige justificativa de pelo menos 10 caracteres.</p>
+            <table><thead><tr><th>Documento</th><th>Exigência</th><th>Situação</th><th>Justificativa / arquivo</th></tr></thead><tbody id="docsBody"></tbody></table>
+          </div>
+
+          <div class="pane" id="p-valores">
+            <div class="row2">
+              <div>
+                <label>Valor de aquisição (declarado, não gera lançamento)</label>
+                <select id="valSel">
+                  <option value="">Escolha a fonte…</option>
+                  <option value="8150000">R$ 8.150.000,00 · soma dos 9 lançamentos do financeiro</option>
+                  <option value="8000000">R$ 8.000.000,00 · planilha de viabilidade</option>
+                </select>
+                <div class="src" id="valDif"></div>
+              </div>
+              <div>
+                <label>Data da aquisição</label>
+                <input type="date" id="dataAq">
+                <div class="src"><a href="#" id="usaData">Usar 27/03/2025</a> (data de competência dos lançamentos; a data da escritura <b>CONFIRMAR</b>).</div>
+              </div>
+            </div>
+            <div class="row3">
+              <div><label>Despesas acessórias</label><input id="desp" value="0,00"><div class="src">Opcional. Só declaração.</div></div>
+              <div><label>Valor total</label><input id="vtot" readonly></div>
+              <div><label>Modalidade</label><input readonly value="Permuta (conta 221 do financeiro)"><div class="src">Parte paga em dinheiro e parte em unidades.</div></div>
+            </div>
+            <div class="warn">Os pagamentos do terreno <b>não são copiados</b> para <code>terreno_pagamentos</code> e nada é lançado no <code>fluxo</code>. A tabela de leitura do legado, acima, é a única referência e continua sendo a fonte oficial.</div>
+          </div>
+
+          <div class="pane" id="p-hist">
+            <ul class="hist" id="histList"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="aside">
+        <div class="card">
+          <h2>Pendências para concluir</h2>
+          <ul class="pend" id="pend"></ul>
+          <p style="margin:12px 0 0"><button class="btn" id="concluir" type="button" disabled>Concluir regularização</button></p>
+        </div>
+        <div class="card">
+          <h2>O que a conclusão faz</h2>
+          <div class="two">
+            <div><b style="color:#16694b">Grava (só tabelas do módulo)</b><ul><li><code>terreno_oportunidades</code></li><li><code>terreno_proprietarios</code></li><li><code>terreno_documentos</code></li><li><code>terreno_ativos</code></li><li><code>terreno_historicos</code></li></ul></div>
+            <div><b style="color:#a3283c">Não toca</b><ul><li><code>fluxo</code></li><li><code>ca</code>, <code>cli</code></li><li><code>reservas</code>, <code>rec_*</code></li><li><code>terreno_pagamentos</code></li><li>aprovação, proposta, contrato</li></ul></div>
+          </div>
+          <p class="src">Depois de concluído, o terreno aparece como "Concluída" e o empreendimento pode ser constituído pelo caminho que já existe (<code>EmpreendimentoService::constituir</code>), sem mudar nada nele.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Plano técnico (para aprovar antes de implementar)</summary>
+        <ul>
+          <li><b>Migration aditiva</b>: <code>terreno_oportunidades.modalidade</code> (<code>NOVA</code> padrão, <code>EXISTENTE</code>), índice único em <code>terreno_ativos.ca_cod</code> para impedir dois terrenos no mesmo centro de custo, e a etapa <code>REGULARIZACAO</code> em <code>config/terreno.php</code>.</li>
+          <li><b>Serviço novo</b> <code>TerrenoRegularizacaoService</code>: <code>vincular</code> e <code>concluirRegularizacao</code>, em transação InnoDB, com <code>CentroCustoGuarda</code>, idempotente e auditado em <code>terreno_historicos</code>. Sem <code>FluxoPonte</code>, portanto sem escrita no <code>fluxo</code> e sem compensação MyISAM.</li>
+          <li><b>Reaproveita</b> proprietários, documentos, histórico e o ativo (<code>terreno_ativos</code>) que o módulo já tem. <code>concluir</code>, <code>converter</code> e o fluxo de 8 etapas ficam só para a modalidade <code>NOVA</code> e não mudam.</li>
+          <li><b>Interface</b>: a escolha dos dois modos no "Nova oportunidade", a aba "Regularização" no detalhe e a leitura do legado (somente <code>SELECT</code> em <code>fluxo</code>, nunca gravação). SweetAlert e indicador de processamento nas ações.</li>
+          <li><b>Permissões</b>: reaproveitar <code>criar</code> (vincular e editar) e <code>fechar</code> (concluir). Alternativa: uma ação nova <code>regularizar</code>.</li>
+          <li><b>Testes</b>: isolados (SQLite) para validações, duplicidade e "nenhuma escrita em fluxo", e um smoke em cópia descartável antes de usar na base local.</li>
+        </ul>
+        <p><b>Decisões que dependem de você</b>: valor oficial (R$ 8.150.000 do financeiro ou R$ 8.000.000 da planilha), o percentual de cada proprietário, a data da aquisição, quais documentos bloqueiam neste modo, e a permissão (reaproveitar ou criar).</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+(function(){
+var LANC=[
+ {n:87944,d:'0/01',v:'2025-04-04',p:'2025-04-04',val:1800000,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87945,d:'0/02',v:'2025-04-26',p:'2025-04-28',val:116666.70,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87946,d:'0/03',v:'2025-05-26',p:'2025-05-26',val:116666.66,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87947,d:'0/04',v:'2025-06-25',p:'2025-06-25',val:116666.66,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87948,d:'0/05',v:'2025-07-25',p:'2025-07-25',val:116666.66,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87949,d:'0/06',v:'2025-08-24',p:'2025-08-25',val:116666.66,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87950,d:'0/07',v:'2025-09-23',p:'2025-09-23',val:116666.66,o:'Aquisição terreno Rua Dom Bosco 1.769,50m2'},
+ {n:87951,d:'0/08',v:'2031-12-31',p:null,val:2150000,o:'... / 5 salas com + 5 vagas garagem'},
+ {n:87952,d:'0/09',v:'2031-12-31',p:null,val:3500000,o:'... / 02 aptos + 5 vagas de garagem'}
+];
+var DOCS=[
+ ['Matrícula atualizada','Obrigatório (bloqueia)',true],['Certidão de ônus reais','Obrigatório (bloqueia)',true],['Certidões dos proprietários','Obrigatório (bloqueia)',true],
+ ['Consulta de zoneamento','Opcional',false],['Certidão ambiental','Opcional',false],['Levantamento topográfico','Opcional',false],['Sondagem preliminar','Opcional',false],['Mapa, croqui ou levantamento','Opcional',false],['Fotos do terreno','Opcional',false]
+];
+var S={modo:'existente',ca:'',props:[],docs:DOCS.map(function(d){return {sit:'Pendente',just:''};}),hist:[],done:false};
+var $=function(id){return document.getElementById(id);};
+function brl(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function dt(s){return s?s.split('-').reverse().join('/'):'—';}
+function num(s){s=String(s||'').trim();if(!s)return 0;if(s.indexOf(',')>-1)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isNaN(n)?0:n;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function log(acao,det){var d=new Date();S.hist.unshift({t:d.toLocaleTimeString('pt-BR'),a:acao,d:det||''});if($('histList'))renderHist();}
+
+function setModo(m){S.modo=m;$('mNova').classList.toggle('on',m==='nova');$('mExist').classList.toggle('on',m==='existente');
+ $('mNova').setAttribute('aria-checked',m==='nova');$('mExist').setAttribute('aria-checked',m==='existente');
+ $('viewNova').classList.toggle('hide',m!=='nova');$('viewExist').classList.toggle('hide',m!=='existente');}
+$('mNova').onclick=function(){setModo('nova');};$('mExist').onclick=function(){setModo('existente');};
+
+function renderLegado(){
+ var tot=0,pago=0;LANC.forEach(function(l){tot+=l.val;if(l.p)pago+=l.val;});
+ var h='<div class="card"><h2>Leitura do legado <span class="badge b-m">somente leitura</span></h2>'+
+ '<p class="src" style="margin-top:0">Lançamentos de DÉBITO do centro de custo 2014 na conta 221 "AQUISICAO IMOVEL PERMUTA", fornecedor cód. 1828. O sistema só lê estes dados: não os copia, não os altera e não cria novos.</p>'+
+ '<table><thead><tr><th>Nº fluxo</th><th>Doc</th><th>Vencimento</th><th>Pago em</th><th class="n">Valor</th><th>Descrição</th></tr></thead><tbody>';
+ LANC.forEach(function(l){h+='<tr><td>'+l.n+'</td><td>'+l.d+'</td><td>'+dt(l.v)+'</td><td>'+(l.p?dt(l.p):'<span class="badge b-o">em aberto</span>')+'</td><td class="n">'+brl(l.val)+'</td><td>'+esc(l.o)+'</td></tr>';});
+ h+='</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="n"><b>'+brl(tot)+'</b></td><td>pago '+brl(pago)+' · em aberto '+brl(tot-pago)+'</td></tr></tfoot></table>'+
+ '<div class="ro"><h3>Candidato a proprietário (comprovado por chave)</h3>Cód. <b>1828</b> · ANDREON ADMINISTRADORA DE BENS LTDA. · CNPJ 35.521.051/0001-43. O mesmo cadastro também é comprador das unidades 1701 e 1702 do Lugano; isso é outro papel e não entra aqui.</div></div>';
+ $('legado').innerHTML=h;
+}
+
+function renderProps(){
+ var b=$('propsBody'),h='';
+ S.props.forEach(function(p,i){h+='<tr data-i="'+i+'"><td><input type="radio" name="princ" '+(p.principal?'checked':'')+' style="width:auto" data-a="princ"></td>'+
+ '<td>'+(p.cli?'<b>'+p.cli+'</b>':'<span class="badge b-o">não vinculado</span>')+'</td>'+
+ '<td><input data-a="nome" value="'+esc(p.nome)+'"></td><td><input data-a="doc" value="'+esc(p.doc)+'"></td>'+
+ '<td class="n"><input data-a="pct" value="'+esc(p.pct)+'" placeholder="0,00" style="width:84px;text-align:right"></td>'+
+ '<td>'+(S.props.length>1?'<button class="btn sec sm" data-a="del" type="button">remover</button>':'')+'</td></tr>';});
+ b.innerHTML=h;somaPct();
+}
+function somaPct(){var s=0;S.props.forEach(function(p){s+=num(p.pct);});var el=$('somaPct');el.textContent='Soma: '+s.toLocaleString('pt-BR',{minimumFractionDigits:2})+'%';el.className='badge '+(Math.abs(s-100)<=0.01?'b-g':'b-o');return s;}
+$('propsBody').addEventListener('input',function(e){var tr=e.target.closest('tr');if(!tr)return;var p=S.props[+tr.dataset.i],a=e.target.dataset.a;if(a==='nome')p.nome=e.target.value;if(a==='doc')p.doc=e.target.value;if(a==='pct'){p.pct=e.target.value;somaPct();}renderPend();});
+$('propsBody').addEventListener('click',function(e){var tr=e.target.closest('tr');if(!tr)return;var i=+tr.dataset.i,a=e.target.dataset.a;
+ if(a==='princ'){S.props.forEach(function(p,k){p.principal=(k===i);});renderPend();}
+ if(a==='del'){var rem=S.props.splice(i,1)[0];if(rem.principal&&S.props.length)S.props[0].principal=true;log('PROPRIETÁRIO REMOVIDO',rem.nome);renderProps();renderPend();}});
+$('addProp').onclick=function(){S.props.push({cli:null,nome:'',doc:'',pct:'',principal:!S.props.length});log('PROPRIETÁRIO ADICIONADO','novo, ainda não vinculado ao cadastro');renderProps();renderPend();};
+
+function renderDocs(){
+ var h='';DOCS.forEach(function(d,i){var s=S.docs[i];
+  h+='<tr data-i="'+i+'"><td>'+d[0]+'</td><td><span class="badge '+(d[2]?'b-r':'b-m')+'">'+d[1]+'</span></td><td><select data-a="sit">'+
+  ['Pendente','Recebido','Válido','Dispensado'].map(function(o){return '<option'+(s.sit===o?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td>'+
+  '<td>'+(s.sit==='Dispensado'?'<input data-a="just" placeholder="Justificativa (mín. 10 caracteres)" value="'+esc(s.just)+'">':(s.sit==='Recebido'||s.sit==='Válido'?'<span class="src">anexo: na tela real, botão "Anexar" (pdf, jpg, docx…)</span>':'—'))+'</td></tr>';});
+ $('docsBody').innerHTML=h;
+}
+$('docsBody').addEventListener('change',function(e){var tr=e.target.closest('tr');if(!tr||e.target.dataset.a!=='sit')return;var i=+tr.dataset.i;S.docs[i].sit=e.target.value;log('DOCUMENTO',DOCS[i][0]+' → '+e.target.value);renderDocs();renderPend();});
+$('docsBody').addEventListener('input',function(e){var tr=e.target.closest('tr');if(!tr||e.target.dataset.a!=='just')return;S.docs[+tr.dataset.i].just=e.target.value;renderPend();});
+
+function renderHist(){$('histList').innerHTML=S.hist.length?S.hist.map(function(h){return '<li><b>'+esc(h.a)+'</b> <span class="src">'+h.t+'</span><br><span class="src">'+esc(h.d)+'</span></li>';}).join(''):'<li class="src">Nenhum evento ainda. Cada ação desta tela vira uma linha de auditoria em <code>terreno_historicos</code>, com usuário e data.</li>';}
+
+function valorTotal(){var v=num($('valSel').value),d=num($('desp').value);$('vtot').value=v?brl(v+d):'';
+ var el=$('valDif');if(v===8150000)el.innerHTML='Confere com o financeiro (9 lançamentos).';else if(v===8000000)el.innerHTML='<b>Diferença de R$ 150.000,00</b> para o financeiro (R$ 8.150.000,00). Registre o motivo no histórico.';else el.innerHTML='';}
+
+function pend(){
+ var P=[],ok=function(c,t){P.push({ok:!!c,t:t});};
+ ok(S.ca,'Centro de custo escolhido');
+ ok(S.ca&&!$('simDup').checked,'Centro de custo livre (sem outro terreno ou empreendimento)');
+ ok($('nome').value.trim().length>=3,'Nome do terreno (mínimo de 3 caracteres)');
+ ok($('mun').value.trim(),'Município e UF');
+ ok($('matricula').value.trim(),'Matrícula informada');
+ ok($('areaSel').value,'Área total escolhida (as fontes divergem)');
+ var s=0;S.props.forEach(function(p){s+=num(p.pct);});
+ ok(S.props.length&&Math.abs(s-100)<=0.01,'Proprietários somando 100% (atual: '+s.toLocaleString('pt-BR',{minimumFractionDigits:2})+'%)');
+ var pr=S.props.filter(function(p){return p.principal;})[0];
+ ok(pr&&pr.cli,'Proprietário principal vinculado ao cadastro de clientes/fornecedores');
+ ok($('valSel').value,'Valor de aquisição declarado');
+ ok($('dataAq').value,'Data da aquisição');
+ DOCS.forEach(function(d,i){if(!d[2])return;var s=S.docs[i];var okd=s.sit==='Recebido'||s.sit==='Válido'||(s.sit==='Dispensado'&&s.just.trim().length>=10);ok(okd,'Documento obrigatório: '+d[0]+(s.sit==='Dispensado'&&!okd?' (justificativa curta)':''));});
+ return P;
+}
+function renderPend(){
+ if(S.done)return;var P=pend(),pend_=P.filter(function(p){return !p.ok;}).length;
+ $('pend').innerHTML=P.map(function(p){return '<li class="'+(p.ok?'ok':'')+'">'+esc(p.t)+'</li>';}).join('');
+ $('concluir').disabled=pend_>0;$('concluir').textContent=pend_>0?'Concluir regularização ('+pend_+' pendência'+(pend_>1?'s':'')+')':'Concluir regularização';
+}
+
+function aplicarCa(){
+ var v=$('ca').value;S.ca=v;$('caMsg').innerHTML='';
+ $('legado').classList.toggle('hide',v!=='2014');$('regul').classList.toggle('hide',v!=='2014');
+ if(v==='2014'){renderLegado();
+  S.props=[{cli:1828,nome:'ANDREON ADMINISTRADORA DE BENS LTDA.',doc:'35.521.051/0001-43',pct:'',principal:true}];
+  S.docs=DOCS.map(function(){return {sit:'Pendente',just:''};});S.hist=[];
+  log('VÍNCULO COM CENTRO DE CUSTO','ca 2014 LUGANO (somente leitura: 9 lançamentos do financeiro consultados, nenhum copiado)');
+  renderProps();renderDocs();renderHist();valorTotal();
+ }else if(v==='2010'){$('caMsg').innerHTML='<div class="warn">Esta prévia só tem dados reais do Lugano (2014). Na tela real o mesmo painel aparece para qualquer centro de custo.</div>';}
+ renderPend();
+}
+$('ca').onchange=aplicarCa;$('simDup').onchange=renderPend;
+
+document.getElementById('tabs').addEventListener('click',function(e){var t=e.target.dataset.t;if(!t)return;
+ Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('on',b===e.target);});
+ Array.prototype.forEach.call(document.querySelectorAll('.pane'),function(p){p.classList.toggle('on',p.id==='p-'+t);});});
+['nome','matricula','mun','cartorio','endereco','bairro','obs'].forEach(function(id){$(id).addEventListener('input',renderPend);});
+$('areaSel').onchange=function(){log('ÁREA TOTAL','definida em '+$('areaSel').value+' m²');renderPend();};
+$('valSel').onchange=function(){valorTotal();log('VALOR DE AQUISIÇÃO','declarado em '+brl(num($('valSel').value))+' (não gera lançamento)');renderPend();};
+$('desp').addEventListener('input',valorTotal);
+$('dataAq').onchange=function(){log('DATA DA AQUISIÇÃO',dt($('dataAq').value));renderPend();};
+$('usaData').onclick=function(e){e.preventDefault();$('dataAq').value='2025-03-27';$('dataAq').onchange();};
+
+function modal(h){$('modal').innerHTML=h;$('modalBg').classList.add('on');}
+function fechar(){$('modalBg').classList.remove('on');}
+$('modalBg').addEventListener('click',function(e){if(e.target.id==='modalBg')fechar();});
+$('concluir').onclick=function(){
+ var nP=S.props.length,nD=S.docs.filter(function(d){return d.sit!=='Pendente';}).length;
+ modal('<h2>Concluir a regularização do Lugano?</h2><p>Ao confirmar, o terreno passa para <b>Concluída</b> e fica vinculado ao centro de custo <b>2014</b>.</p>'+
+ '<div class="two"><div><b style="color:#16694b">Será gravado</b><ul><li>1 oportunidade (modalidade EXISTENTE)</li><li>'+nP+' proprietário(s)</li><li>'+nD+' documento(s) com situação</li><li>1 ativo de terreno</li><li>'+(S.hist.length+1)+' linha(s) de auditoria</li></ul></div>'+
+ '<div><b style="color:#a3283c">Não será gravado</b><ul><li>nenhum lançamento no <code>fluxo</code></li><li>nada em <code>ca</code>, <code>cli</code>, <code>reservas</code>, <code>rec_*</code></li><li>nenhum pagamento, contrato ou proposta</li></ul></div></div>'+
+ '<p class="src">Só pode ser feito uma vez. Depois disso a edição dos dados fica protegida e as correções entram como linhas novas no histórico.</p>'+
+ '<p style="text-align:right;margin:14px 0 0"><button class="btn sec" id="mNao" type="button">Cancelar</button> <button class="btn" id="mSim" type="button">Confirmar</button></p>');
+ $('mNao').onclick=fechar;
+ $('mSim').onclick=function(){$('mSim').disabled=true;$('mSim').textContent='Processando…';
+  setTimeout(function(){fechar();S.done=true;log('REGULARIZAÇÃO CONCLUÍDA','terreno vinculado ao ca 2014; ativo criado; 0 lançamentos no fluxo');
+   var b=$('doneBox');b.classList.remove('hide');b.innerHTML='<b>Regularização concluída (simulação).</b> Terreno do Lugano <b>Concluída</b>, vinculado ao centro de custo 2014. Nenhuma linha foi gravada em lugar nenhum. Na tela real, o botão "Constituir empreendimento" aparece a partir daqui.';
+   Array.prototype.forEach.call(document.querySelectorAll('#regul input,#regul select,#regul textarea,#regul button.btn,#ca,#simDup'),function(x){x.disabled=true;});
+   $('pend').innerHTML='<li class="ok">Concluída</li>';$('concluir').disabled=true;$('concluir').textContent='Concluída';window.scrollTo({top:0,behavior:'smooth'});},700);};
+};
+
+setModo('existente');renderHist();renderPend();
+window.__previa={S:S,pend:pend};
+})();
+</script>
+</body>
+</html>

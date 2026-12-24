@@ -41,6 +41,15 @@ return [
             'retry_after' => 90,
         ],
 
+        // Fila exclusiva da automacao SINAPI: retry_after MAIOR que o timeout da importacao (1.800 s) para nao reentregar um job em execucao.
+        // Worker: php artisan queue:work sinapi --queue=sinapi --timeout=1850 --tries=3
+        'sinapi' => [
+            'driver' => env('SINAPI_QUEUE_DRIVER', 'database'),
+            'table' => 'jobs',
+            'queue' => 'sinapi',
+            'retry_after' => 2000,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => 'localhost',

@@ -1,41 +1,29 @@
 @extends('layouts.model')
 @section('content')
-    <table class="table table-borderless table-advance table-condensed">
-        <tr>
-            <td width="60%">
-                <h3>
-                    <i class="fa fa-shopping-cart"></i> Notas Contabilidade
-                </h3>
-            </td>
-        </tr>
-    </table><hr>
-    <div class="collapse1" id="collapseExample">
-        <div class="card card-body">
-            <form method="get" action="{{ route('nfc.gerarNfContabilidade') }}" target="blanck">
-                @csrf
-                <div class="row">
-                    <div class="form-group col-md-2">
-                        Data Chegada de:
-                        <input class="form-control fonte-12" type="date" name="dtI" value="">
-                    </div>
-                    <div class="form-group col-md-2">
-                        Data Chegada até:
-                        <input class="form-control fonte-12" type="date" name="dtF" value="">
-                    </div>
-                    <div class="form-group col-md-2">
-                        Tipo:
-                        <select id="Lanc" name="Lanc" class=" fonte-12">
-                            <option value="CONTA">Conta</option>
-                            <option value="CAIXA">Caixa</option>
-                        </select>
-                    </div>
-                </div>
-                <button class="btn btn-primary btn-sm  fonte-12" type="submit" >
-                    <span class="fas fa-play"></span> Gerar
-                </button>
-            </form >
+<div class="nfm cmp">
+    <div class="nfm-head">
+        <span class="cmp-ico"><i class="fas fa-calculator"></i></span>
+        <div class="cmp-txt">
+            <h1>Notas para a Contabilidade</h1>
+            <p>Escolha o período de chegada e o tipo de lançamento para gerar a lista em uma nova aba.</p>
         </div>
     </div>
+
+    <form method="get" action="{{ route('nfc.gerarNfContabilidade') }}" target="blanck" class="nfm-card nfm-filters">
+        @csrf
+        <div class="cmp-grade">
+            <div class="nfm-field"><label>Chegada de</label><input type="date" name="dtI" value=""></div>
+            <div class="nfm-field"><label>Chegada até</label><input type="date" name="dtF" value=""></div>
+            <div class="nfm-field">
+                <label>Tipo</label>
+                <select id="Lanc" name="Lanc" class="sem-chosen">
+                    <option value="CONTA">Conta</option>
+                    <option value="CAIXA">Caixa</option>
+                </select>
+            </div>
+            <button class="nfm-btn primary" type="submit"><i class="fas fa-play"></i> Gerar</button>
+        </div>
+    </form>
+</div>
+@include('compras._assets')
 @endsection
-
-

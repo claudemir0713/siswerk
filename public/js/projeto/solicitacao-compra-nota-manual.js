@@ -5,7 +5,7 @@
     'use strict';
     if (!$) return;
 
-    var modo = 'existente', grupos = [], posicao = 0, dados = null, mostrou = false, ctx = null, assinatura = '', $modal = null;
+    var filtro = null, modo = 'existente', grupos = [], posicao = 0, dados = null, mostrou = false, ctx = null, assinatura = '', $modal = null;
 
     function base() { return $('#appurl').val() || ''; }
     function token() { return $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').first().val(); }
@@ -136,10 +136,11 @@
         var linhas = '', pendentes = 0;
         $.each(itens, function (_, i) {
             if (i.saldo <= 0) return;
+            if (filtro && modo === 'existente') { if (!filtro[i.pedido_item_id]) return; i = $.extend({}, i, { qtdInicial: Math.min(filtro[i.pedido_item_id], i.saldo) }); }
             pendentes++;
             linhas += '<tr data-saldo="' + i.saldo + '" data-id="' + i.pedido_item_id + '"><td><strong>' + esc(i.descricao) + '</strong> <small class="text-muted">' + esc(i.und) + '</small></td>' +
                 '<td class="text-right">' + br(i.qtd_pedido, 3) + '</td><td class="text-right">' + br(i.qtd_recebida, 3) + '</td>' +
-                '<td><input type="number" class="form-control fonte-10 text-right nm-qtd" min="0" max="' + i.saldo + '" step="0.001" value="' + i.saldo + '"></td>' +
+                '<td><input type="number" class="form-control fonte-10 text-right nm-qtd" min="0" max="' + i.saldo + '" step="0.001" value="' + (i.qtdInicial || i.saldo) + '"></td>' +
                 '<td class="text-right nm-saldo">' + br(0, 3) + '</td>' +
                 '<td><input type="number" class="form-control fonte-10 text-right nm-unit" min="0" step="0.0001" value="' + i.valor_unitario + '"></td>' +
                 '<td class="text-right nm-total">0,00</td></tr>';
@@ -149,7 +150,7 @@
         $('#nm-nota,#nm-obs').val('');
         $('#nm-serie').val('1');
         $('#nm-emissao,#nm-entrada').val(hoje());
-        $('#nm-cond').val(p.cond_pgto || '');
+        $('#nm-cond').val(p.cond_pgto || $.trim($('input[name="cond_pgto"]').val() || '') || '');
         $('#nm-parcelas').prop('checked', true);
         $('.nm-aviso').html(avisoHtml(pendentes));
         assinatura = '';
@@ -170,7 +171,7 @@
         $.getJSON(base() + '/pedido/entrada-nota/dados-manual', { pedido_id: pedidoId }).done(function (r) {
             dados = r;
             var pendentes = 0;
-            $.each(r.itens, function (_, i) { if (i.saldo > 0) pendentes++; });
+            $.each(r.itens, function (_, i) { if (i.saldo > 0 && (!filtro || filtro[i.pedido_item_id])) pendentes++; });
             if (!pendentes) { proximo(); return; }
             prepararTela(r.pedido, r.itens, function (n) { return '<b>Pedido ' + esc(r.pedido.nr_pedido) + ':</b> ' + n + ' item(ns) com saldo. O registro da nota pode ser parcial e não utiliza XML.'; });
             $('#nm-salvar').html('<i class="fas fa-check"></i> Salvar nota');
@@ -194,14 +195,13 @@
         });
         if (!itens.length) erro = 'Selecione ao menos um item.';
         else if (Object.keys(fornecedores).length > 1) erro = 'Para gerar o pedido e a nota juntos, todos os itens devem ser do mesmo fornecedor. Use <b>Gerar Pedidos</b> e depois <b>Receber Nota</b> em cada pedido.';
-        else if (!$('#conta_padrao_id').val()) erro = 'Informe a conta padrão.';
         return { itens: itens, fornecedor: fornecedores[Object.keys(fornecedores)[0]] || '', erro: erro };
     }
 
     function abrirNovo(opcoes) {
         var l = lerFormulario(opcoes.form);
         if (l.erro) { Swal.fire({ type: 'warning', title: 'Verifique os dados', html: l.erro }); return; }
-        modo = 'novo'; ctx = opcoes; mostrou = false;
+        modo = 'novo'; filtro = null; ctx = opcoes; mostrou = false;
         montar();
         var liquido = 0;
         $.each(l.itens, function (_, i) { liquido += i.liquido; });
@@ -258,7 +258,7 @@
         $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Salvando...');
 
         var comum = { nr_nota: $.trim($('#nm-nota').val()), nr_serie: $.trim($('#nm-serie').val()), dt_emissao: $('#nm-emissao').val(), dt_chegada: $('#nm-entrada').val(),
-            obs: $.trim($('#nm-obs').val()), gerar_parcelas: $('#nm-parcelas').is(':checked') ? 1 : 0 };
+            obs: $.trim($('#nm-obs').val()), gerar_parcelas: $('#nm-parcelas').is(':checked') ? 1 : 0, id_conta: $('#conta_padrao_id').val() || '' };
         var req;
         if (modo === 'novo') {
             var fd = ctx.data;
@@ -302,7 +302,7 @@
 
     window.SchmittNotaManual = {
         abrir: function (resposta) {
-            modo = 'existente';
+            modo = 'existente'; filtro = resposta.filtro || null;
             grupos = (resposta.grupos_entrada && resposta.grupos_entrada.length) ? resposta.grupos_entrada : [{ pedido_ids: resposta.pedido_ids || [] }];
             posicao = 0; mostrou = false;
             montar();

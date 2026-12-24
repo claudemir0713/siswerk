@@ -9,7 +9,7 @@
  */
 return [
     // Bases que podem servir de modelo (conexoes de config/database.php).
-    'modelos' => ['schmitt', 'dma', 'dsz'],
+    'modelos' => ['financeiro'],
 
     // Banco central de acesso (conexao padrao): recebe bases, usuario_base e auditoria.
     'conexao_central' => env('DB_CONNECTION', 'mysql'),

@@ -496,14 +496,20 @@ class PedidoEntradaNotaController extends Controller
             $pedido = $db->table('pedido')->where('id', (int) $request->pedido_id)->lockForUpdate()->first();
             if (!$pedido) { throw new \Exception('Pedido não encontrado.'); }
             if ($pedido->status === 'ENCERRADO') { throw new \Exception('O pedido está encerrado.'); }
-            if (empty($pedido->fornecedor_id) || empty($pedido->id_centro_custo) || empty($pedido->id_conta)) {
-                throw new \Exception('O pedido precisa de fornecedor, centro de custo e conta para gerar a nota.');
+            if (empty($pedido->fornecedor_id) || empty($pedido->id_centro_custo)) {
+                throw new \Exception('O pedido precisa de fornecedor e centro de custo para gerar a nota.');
+            }
+            // Pedido sem conta (ex.: gerado pela cotacao): usa a conta informada na tela e grava no pedido
+            $contaNota = (int) $pedido->id_conta ?: (int) $request->input('id_conta');
+            if ($contaNota && !(int) $pedido->id_conta) {
+                if (!$db->table('conta')->where('Cod', $contaNota)->exists()) { throw new \Exception('Conta informada não encontrada.'); }
+                $db->table('pedido')->where('id', $pedido->id)->update(['id_conta' => $contaNota, 'updated_at' => now()]);
             }
             $nrNota = trim((string) $request->nr_nota);
             $nrSerie = trim((string) $request->nr_serie);
             if ($db->table('nfc')->where('id_fornecedor', $pedido->fornecedor_id)->where('nr_nota', $nrNota)->where('nr_serie', $nrSerie)
                 ->where(function ($w) { $w->whereNull('tipo_nota')->orWhere('tipo_nota', '<>', 'Devolução'); })->exists()) {
-                throw new \Exception('Já existe uma nota ' . $nrNota . ' série ' . $nrSerie . ' deste fornecedor.');
+                throw new \Exception('Já existe uma nota ' . $nrNota . ' série ' . $nrSerie . ' deste fornecedor. Corrija os campos "Número da nota" e "Série".');
             }
 
             $linhas = [];
@@ -517,16 +523,16 @@ class PedidoEntradaNotaController extends Controller
                 $recebida = $servico->recebidoDoItem((int) $pi->id);
                 $saldo = (float) $pi->quantidade - $recebida;
                 if ($qtd > $saldo + \App\Services\Pedido\PedidoRecebimentoService::EPS) {
-                    throw new \Exception('Quantidade maior que o saldo (' . round(max($saldo, 0), 3) . ') do item: ' . $pi->descricao);
+                    throw new \Exception('Item "' . $pi->descricao . '": a quantidade desta nota é maior que o saldo (' . round(max($saldo, 0), 3) . '). Corrija a coluna "Qtd. desta nota".');
                 }
                 $unitPedido = (float) $pi->quantidade > 0 ? (float) $pi->valor_total / (float) $pi->quantidade : (float) $pi->valor_unitario;
                 $unit = isset($r['valor_unitario']) && $r['valor_unitario'] !== '' ? $this->normalizarNumero($r['valor_unitario']) : $unitPedido;
-                if ($unit <= 0) { throw new \Exception('Informe o valor unitário do item: ' . $pi->descricao); }
+                if ($unit <= 0) { throw new \Exception('Item "' . $pi->descricao . '": informe um valor maior que zero na coluna "Valor unit.".'); }
                 $total = round($qtd * $unit, 2);
                 $totalItens += $total;
                 $linhas[] = compact('pi', 'qtd', 'unit', 'unitPedido', 'total', 'saldo');
             }
-            if (!$linhas) { throw new \Exception('Informe quantidade maior que zero em pelo menos um item.'); }
+            if (!$linhas) { throw new \Exception('Informe a "Qtd. desta nota" maior que zero em pelo menos um item.'); }
 
             // Frete do pedido: proporcional ao valor da nota; a nota que zera o saldo leva o que sobrou.
             $zeraSaldo = true;
@@ -551,7 +557,7 @@ class PedidoEntradaNotaController extends Controller
                     foreach (array_values($editadas) as $k => $pa) {
                         $dt = $this->normalizarDataBanco($pa['data_vencimento'] ?? null);
                         $vl = $this->normalizarNumero($pa['valor'] ?? 0);
-                        if (!$dt || $vl <= 0) { throw new Exception('Parcela ' . ($k + 1) . ' inválida: informe vencimento e valor.'); }
+                        if (!$dt || $vl <= 0) { throw new \Exception('Parcela ' . ($k + 1) . ' inválida. Corrija na tabela "Parcelas financeiras desta nota": preencha o Vencimento e um Valor maior que zero.'); }
                         $parcelas[] = ['parcela' => $k + 1, 'dias' => max(0, (int) round((strtotime($dt) - strtotime($request->dt_chegada)) / 86400)), 'data_vencimento' => $dt, 'valor' => $vl];
                     }
                 } else {
@@ -562,7 +568,7 @@ class PedidoEntradaNotaController extends Controller
             $nfcId = $db->table('nfc')->insertGetId([
                 'id_fornecedor' => $pedido->fornecedor_id, 'dt_emissao' => $request->dt_emissao, 'dt_chegada' => $request->dt_chegada,
                 'nr_nota' => $nrNota, 'nr_serie' => $nrSerie, 'vl_despesas' => $frete, 'vl_desconto' => 0, 'vl_total' => $totalNota,
-                'id_centro_custo' => $pedido->id_centro_custo, 'id_conta' => $pedido->id_conta, 'cond_pagamento' => $request->cond_pagamento ?: null,
+                'id_centro_custo' => $pedido->id_centro_custo, 'id_conta' => $contaNota ?: null, 'cond_pagamento' => $request->cond_pagamento ?: null,
                 'nf_id_origem' => 0, 'tipo_nota' => 'Compra', 'dev_compensada' => null, 'created_at' => now(), 'updated_at' => now(),
             ]);
             foreach ($linhas as $l) {
@@ -585,7 +591,7 @@ class PedidoEntradaNotaController extends Controller
             if ($parcelas) {
                 $this->gerarFinanceiroDaNota($nfcId, Request::create('/', 'POST', [
                     'nr_nota' => $nrNota, 'dt_emissao' => $request->dt_emissao, 'dt_chegada' => $request->dt_chegada, 'fornecedor_id' => $pedido->fornecedor_id,
-                    'id_conta' => $pedido->id_conta, 'id_centro_custo' => $pedido->id_centro_custo, 'parcelas_json' => json_encode($parcelas),
+                    'id_conta' => $contaNota ?: null, 'id_centro_custo' => $pedido->id_centro_custo, 'parcelas_json' => json_encode($parcelas),
                 ]), $totalNota);
             }
 
@@ -597,8 +603,8 @@ class PedidoEntradaNotaController extends Controller
 
             $statusSolicitacao = $this->atualizarStatusSolicitacao($db, $pedido->solicitacao_compra_id);
             $db->commit();
-        } catch (\Exception $e) {
-            $db->rollBack();
+        } catch (\Throwable $e) {
+            try { $db->rollBack(); } catch (\Throwable $e2) { /* sem transacao ativa */ }
             if ($nfcId) {
                 $db->table('fluxo')->where('id_nfc', $nfcId)->delete();
                 $db->table('pedido_recebimentos')->where('nfc_id', $nfcId)->delete();
@@ -857,10 +863,9 @@ class PedidoEntradaNotaController extends Controller
 
         if (round($somaParcelas, 2) != round($valorTotalNota, 2)) {
             throw new \Exception(
-                'A soma das parcelas não confere com o valor total da nota. Total da nota: ' .
-                number_format($valorTotalNota, 2, ',', '.') .
-                ' Soma das parcelas: ' .
-                number_format($somaParcelas, 2, ',', '.')
+                'A soma das parcelas (R$ ' . number_format($somaParcelas, 2, ',', '.') .
+                ') é diferente do total da nota (R$ ' . number_format($valorTotalNota, 2, ',', '.') .
+                '). Corrija a coluna "Valor" na tabela "Parcelas financeiras desta nota" ou clique em "Recalcular".'
             );
         }
 

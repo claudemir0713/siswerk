@@ -1,0 +1,155 @@
+<?php
+// Execucao etapa 1: linha de base, atividades (local, responsavel, projeto), liberacao, plano mensal, permissoes, consulta.
+$raiz = dirname(__DIR__, 2); chdir($raiz);
+require $raiz . '/vendor/autoload.php';
+$app = require $raiz . '/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use Illuminate\Support\Facades\DB; use Illuminate\Support\Facades\Auth;
+use App\Services\Execucao\ExeLinhaBaseService; use App\Services\Execucao\ExeAtividadeService; use App\Services\Execucao\ExeConsultaService; use App\Services\Execucao\ExePermissao;
+use App\Services\Terreno\TerrenoException;
+
+config(['execucao.administradores' => [1]]);
+session(['base' => 'financeiro']); Auth::loginUsingId(1);
+$db = DB::connection('financeiro'); $central = DB::connection(config('database.default')); $ok = 0; $f = 0;
+function t($n, $c, $x = '') { global $ok, $f; if ($c) { $ok++; echo "  OK   $n " . ($x !== '' ? "($x)" : '') . "\n"; } else { $f++; echo "  FALHA $n " . ($x !== '' ? "($x)" : '') . "\n"; } }
+function erro(callable $fn) { try { $fn(); return null; } catch (TerrenoException $e) { return implode(' | ', $e->erros()); } }
+$lb = new ExeLinhaBaseService(); $at = new ExeAtividadeService(); $co = new ExeConsultaService();
+$central->beginTransaction(); $db->beginTransaction();
+$id = (int) $db->table('emp_empreendimentos')->insertGetId(['codigo' => 'EMP-TESTE-EXE', 'nome' => 'Empreendimento de teste de Execucao', 'ca_cod' => 2903, 'status' => 'ATIVO', 'created_at' => now(), 'updated_at' => now()]);
+$id2 = (int) $db->table('emp_empreendimentos')->insertGetId(['codigo' => 'EMP-TESTE-EXE2', 'nome' => 'Outro empreendimento', 'ca_cod' => 99990001, 'status' => 'ATIVO', 'created_at' => now(), 'updated_at' => now()]);
+try {
+    $nomes = $central->table('users')->join('usuario_base', 'usuario_base.usuario_id', '=', 'users.id')->join('bases', 'bases.id', '=', 'usuario_base.base_id')->where('bases.base', 'financeiro')->where('users.id', '<>', 1)->orderBy('users.id')->pluck('users.name', 'users.id')->all();
+    $ids = array_keys($nomes); $u2 = (int) $ids[0]; $u3 = (int) ($ids[1] ?? $ids[0]);
+    $menu = $central->table('menu')->where('rota', 'exe.index')->value('id'); foreach (array_unique([$u2, $u3]) as $u) { $central->table('menu_usuario')->insert(['usuarioId' => $u, 'menuId' => $menu, 'created_at' => now(), 'updated_at' => now()]); }
+    $perm = function ($u, $acoes) use ($db) { $db->table('exe_permissoes')->where('usuario_id', $u)->delete(); foreach ($acoes as $a) { $db->table('exe_permissoes')->insert(['usuario_id' => $u, 'acao' => $a, 'valor_limite' => null, 'created_at' => now(), 'updated_at' => now()]); } ExePermissao::limpar(); };
+    $como = function ($u) { Auth::loginUsingId($u); ExePermissao::limpar(); };
+    $estB = (int) $db->table('emp_estrutura')->insertGetId(['emp_id' => $id, 'tipo' => 'BLOCO', 'nome' => 'Bloco A', 'ordem' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    $unA = (int) $db->table('emp_unidades')->insertGetId(['emp_id' => $id, 'estrutura_id' => $estB, 'numero' => '101', 'situacao' => 'DISPONIVEL', 'created_at' => now(), 'updated_at' => now()]);
+    $pj = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id, 'disciplina' => 'Estrutural', 'situacao' => 'Aprovado', 'created_at' => now(), 'updated_at' => now()]);
+    $pj2 = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id, 'disciplina' => 'Hidrossanitario', 'situacao' => 'Em análise', 'created_at' => now(), 'updated_at' => now()]);
+    $pjOutro = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id2, 'disciplina' => 'Estrutural', 'situacao' => 'Aprovado', 'created_at' => now(), 'updated_at' => now()]);
+    $pac = (int) $db->table('prj_pacotes')->insertGetId(['emp_id' => $id, 'versao' => 1, 'data_base' => date('Y-m-d'), 'situacao' => 'LIBERADO', 'created_at' => now(), 'updated_at' => now()]);
+    $orc = function ($versao, $situacao = 'APROVADO', $fimEsc = '2027-02-10') use ($db, $id, $pac, $estB) {
+        $oid = (int) $db->table('orc_orcamentos')->insertGetId(['emp_id' => $id, 'versao' => $versao, 'pacote_id' => $pac, 'situacao' => $situacao, 'total' => 110000, 'linha_base' => json_encode(['versao' => $versao]), 'created_at' => now(), 'updated_at' => now()]);
+        $e = function ($pai, $tipo, $cod, $nome, $extra = []) use ($db, $oid) { return (int) $db->table('orc_eap')->insertGetId(['orc_id' => $oid, 'pai_id' => $pai, 'tipo' => $tipo, 'codigo' => $cod, 'nome' => $nome, 'ordem' => 1, 'created_at' => now(), 'updated_at' => now()] + $extra); };
+        $r = $e(null, 'EMPREENDIMENTO', '1', 'Empreendimento'); $b = $e($r, 'BLOCO', '1.1', 'Bloco A', ['estrutura_id' => $estB]); $fu = $e($b, 'ETAPA', '1.1.1', 'Fundação'); $s1 = $e($fu, 'SERVICO', '1.1.1.1', 'Escavação', ['und' => 'M3']); $s2 = $e($fu, 'SERVICO', '1.1.1.2', 'Concretagem', ['und' => 'M3']); $sx = $e($fu, 'SERVICO', '1.1.1.3', 'Sem cronograma', ['und' => 'M3']);
+        $it = function ($eap, $q, $tot) use ($db, $oid) { $db->table('orc_itens')->insert(['orc_id' => $oid, 'eap_id' => $eap, 'quantidade' => $q, 'total' => $tot, 'created_at' => now(), 'updated_at' => now()]); };
+        $it($s1, 300, 30000); $it($s2, 200, 80000);
+        $c = function ($eap, $i, $f) use ($db, $oid) { $db->table('orc_cron_fisico')->insert(['orc_id' => $oid, 'eap_id' => $eap, 'inicio' => $i, 'fim' => $f, 'created_at' => now(), 'updated_at' => now()]); };
+        $c($b, '2027-01-10', '2027-03-20'); $c($fu, '2027-01-10', '2027-03-20'); $c($s1, '2027-01-10', $fimEsc); $c($s2, '2027-02-01', '2027-03-20');
+        return $oid;
+    };
+    $perm($u2, ['visualizar']); $perm($u3, ['visualizar', 'planejar', 'liberar_atividade', 'cancelar_atividade', 'auditar']);
+
+    echo "[pendencias e permissoes]\n";
+    $como($u2);
+    t('sem permissao planejar nao gera a linha de base', erro(function () use ($lb, $id) { $lb->gerar($id); }) !== null);
+    $como($u3);
+    t('sem orcamento aprovado: pendencia', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'orçamento aprovado') !== false);
+    $oid1 = $orc(1);
+    $db->table('prj_pacotes')->where('id', $pac)->update(['situacao' => 'GERADO']);
+    t('pacote de projetos nao liberado impede', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'pacote de projetos') !== false);
+    $db->table('prj_pacotes')->where('id', $pac)->update(['situacao' => 'LIBERADO']);
+    $db->table('orc_orcamentos')->where('id', $oid1)->update(['hash_conteudo' => str_repeat('b', 64)]);
+    t('orcamento com hash divergente impede', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'hash divergente') !== false);
+    $db->table('orc_orcamentos')->where('id', $oid1)->update(['hash_conteudo' => null]);
+    $db->table('orc_cron_fisico')->where('orc_id', $oid1)->delete();
+    t('sem cronograma fisico impede', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'cronograma') !== false);
+    $db->table('orc_itens')->where('orc_id', $oid1)->delete(); $db->table('orc_eap')->where('orc_id', $oid1)->delete(); $db->table('orc_orcamentos')->where('id', $oid1)->delete();
+    $oid1 = $orc(1);
+    $como($u2); t('so visualizar: detalhe permitido', erro(function () use ($co, $id) { $co->detalhe($id); }) === null);
+    $como($u3);
+
+    echo "\n[geracao da linha de base]\n";
+    $lid = $lb->gerar($id, 'Primeira linha de base');
+    $L = $db->table('exe_linhas_base')->where('id', $lid)->first(); $A = $db->table('exe_atividades')->where('linha_base_id', $lid)->get()->keyBy('codigo');
+    t('V1 vigente, hash e 4 atividades (so as com cronograma)', $L->versao == 1 && $L->situacao === 'VIGENTE' && strlen($L->hash_conteudo) === 64 && (int) $L->atividades_qtd === 4 && $A->count() === 4 && !isset($A['1.1.1.3']));
+    t('inicio e fim da linha de base', $L->inicio === '2027-01-10' && $L->fim === '2027-03-20');
+    t('folha: servicos sim; etapa e bloco (com descendente programado) nao', $A['1.1.1.1']->folha == 1 && $A['1.1.1.2']->folha == 1 && $A['1.1.1']->folha == 0 && $A['1.1']->folha == 0);
+    t('quantidade e unidade vem do orcamento (M3); grupo em percentual', abs((float) $A['1.1.1.1']->qtd_prevista - 300) < 0.0001 && $A['1.1.1.1']->und === 'M3' && $A['1.1.1']->und === '%' && abs((float) $A['1.1.1']->qtd_prevista - 100) < 0.0001);
+    t('valor previsto acumulado da arvore (etapa = 110.000)', abs((float) $A['1.1.1']->valor_previsto - 110000) < 0.01 && abs((float) $L->valor_programado - 110000) < 0.01);
+    t('local herdado do bloco da EAP (estrutura) e situacao PLANEJADA', $A['1.1.1.1']->local_tipo === 'BLOCO' && (int) $A['1.1.1.1']->estrutura_id === $estB && $A['1.1.1.1']->local_descricao === 'Bloco A' && $A['1.1.1.1']->situacao === 'PLANEJADA');
+    $pm = $db->table('exe_plano_mensal')->where('atividade_id', $A['1.1.1.1']->id)->orderBy('competencia')->get();
+    t('plano mensal da escavacao: jan 22/32 e fev 10/32 (206,25 e 93,75)', $pm->count() === 2 && abs((float) $pm[0]->qtd_prevista - 206.25) < 0.0001 && abs((float) $pm[1]->qtd_prevista - 93.75) < 0.0001);
+    t('plano mensal fecha 100% e a quantidade total', abs($pm->sum('perc_previsto') - 100) < 0.0001 && abs($pm->sum('qtd_prevista') - 300) < 0.0001);
+    $pc = $db->table('exe_plano_mensal')->where('atividade_id', $A['1.1.1.2']->id)->orderBy('competencia')->get();
+    t('concretagem: fev, mar (2 meses) fechando 100%', $pc->count() === 2 && abs($pc->sum('perc_previsto') - 100) < 0.0001);
+    t('gerar de novo sem mudanca recusado', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'já reflete') !== false);
+    t('trilha da geracao', $db->table('exe_historicos')->where('emp_id', $id)->where('acao', 'LINHA DE BASE GERADA')->whereNotNull('usuario')->count() === 1);
+    $a1 = (int) $A['1.1.1.1']->id; $a2 = (int) $A['1.1.1.2']->id;
+
+    echo "\n[edicao e liberacao de atividade]\n";
+    $ed = function ($aid, $x) use ($at, $id, $db) { $v = (int) $db->table('exe_atividades')->where('id', $aid)->value('versao'); return $at->salvar($id, $aid, $x + ['versao' => $v]); };
+    t('versao desatualizada recusada (bloqueio otimista)', strpos((string) erro(function () use ($at, $id, $a1) { $at->salvar($id, $a1, ['local_tipo' => 'BLOCO', 'estrutura_id' => '', 'versao' => 99]); }), 'outra pessoa') !== false);
+    t('tipo de local invalido recusado', erro(function () use ($ed, $a1) { $ed($a1, ['local_tipo' => 'XX']); }) !== null);
+    t('local UNIDADE sem unidade recusado', erro(function () use ($ed, $a1) { $ed($a1, ['local_tipo' => 'UNIDADE']); }) !== null);
+    t('bloco de outro empreendimento recusado', erro(function () use ($ed, $a1, $db, $id2) { $e2 = (int) $db->table('emp_estrutura')->insertGetId(['emp_id' => $id2, 'tipo' => 'BLOCO', 'nome' => 'X', 'ordem' => 1, 'created_at' => now(), 'updated_at' => now()]); $ed($a1, ['local_tipo' => 'BLOCO', 'estrutura_id' => $e2]); }) !== null);
+    t('projeto de outro empreendimento recusado', erro(function () use ($ed, $a1, $pjOutro) { $ed($a1, ['local_tipo' => 'GERAL', 'projeto_id' => $pjOutro]); }) !== null);
+    t('responsavel invalido recusado', erro(function () use ($ed, $a1) { $ed($a1, ['local_tipo' => 'GERAL', 'responsavel_id' => 99999999]); }) !== null);
+    t('liberar sem responsavel e sem projeto recusado (lista os dois)', (function () use ($at, $id, $a1, $db) { $m = (string) erro(function () use ($at, $id, $a1, $db) { $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]); }); return strpos($m, 'responsável') !== false && strpos($m, 'projeto') !== false; })());
+    $ed($a1, ['local_tipo' => 'UNIDADE', 'unidade_id' => $unA, 'responsavel_id' => $u2, 'projeto_id' => $pj2, 'observacao' => 'Frente 1']);
+    $x1 = $db->table('exe_atividades')->where('id', $a1)->first();
+    t('edicao grava local, unidade (e a estrutura da unidade), responsavel e projeto; versao incrementa', $x1->local_tipo === 'UNIDADE' && (int) $x1->unidade_id === $unA && (int) $x1->estrutura_id === $estB && (int) $x1->responsavel_id === $u2 && $x1->responsavel === $nomes[$u2] && (int) $x1->projeto_id === $pj2 && (int) $x1->versao === 2);
+    t('projeto sem versao aprovada nao libera', strpos((string) erro(function () use ($at, $id, $a1, $db) { $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]); }), 'não tem versão aprovada') !== false);
+    $db->table('emp_projeto_versoes')->insert(['emp_id' => $id, 'projeto_id' => $pj, 'versao' => 1, 'status' => 'Aprovada', 'usuario' => 'x', 'created_at' => now()]); $vAp = (int) $db->table('emp_projeto_versoes')->where('projeto_id', $pj)->value('id');
+    $ed($a1, ['local_tipo' => 'UNIDADE', 'unidade_id' => $unA, 'responsavel_id' => $u2, 'projeto_id' => $pj]);
+    $como($u2);
+    t('sem a permissao liberar_atividade nao libera', erro(function () use ($at, $id, $a1, $db) { $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]); }) !== null);
+    t('sem a permissao planejar nao edita', erro(function () use ($ed, $a1) { $ed($a1, ['local_tipo' => 'GERAL']); }) !== null);
+    $como($u3);
+    t('liberacao com versao antiga recusada', strpos((string) erro(function () use ($at, $id, $a1) { $at->acao($id, $a1, 'liberar', ['versao' => 1]); }), 'outra pessoa') !== false);
+    $r = $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]);
+    $x1 = $db->table('exe_atividades')->where('id', $a1)->first();
+    t('atividade LIBERADA com versao de projeto, quem e quando', $x1->situacao === 'LIBERADA' && (int) $x1->projeto_versao_id === $vAp && (int) $x1->liberada_por_id === $u3 && $x1->liberada_em && $x1->liberada_por, $r['message']);
+    t('liberar de novo recusado', strpos((string) erro(function () use ($at, $id, $a1, $db) { $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]); }), 'planejada') !== false);
+    $ed($a1, ['local_tipo' => 'UNIDADE', 'unidade_id' => $unA, 'responsavel_id' => $u3, 'projeto_id' => $pj]);
+    $x1 = $db->table('exe_atividades')->where('id', $a1)->first();
+    t('trocar o responsavel de atividade liberada revoga a liberacao', $x1->situacao === 'PLANEJADA' && !$x1->projeto_versao_id && !$x1->liberada_em && $db->table('exe_historicos')->where('acao', 'ATIVIDADE ALTERADA — LIBERAÇÃO REVOGADA')->exists());
+    $at->acao($id, $a1, 'liberar', ['versao' => $x1->versao]);
+    t('revogar sem justificativa curta recusado', erro(function () use ($at, $id, $a1, $db) { $at->acao($id, $a1, 'revogar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao'), 'justificativa' => 'curta']); }) !== null);
+    $at->acao($id, $a1, 'revogar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao'), 'justificativa' => 'Projeto em revisao pela engenharia']);
+    t('revogacao volta a planejada e registra justificativa', $db->table('exe_atividades')->where('id', $a1)->value('situacao') === 'PLANEJADA' && $db->table('exe_historicos')->where('acao', 'ATIVIDADE: LIBERAÇÃO REVOGADA')->whereNotNull('justificativa')->exists());
+    t('revogar atividade nao liberada recusado', erro(function () use ($at, $id, $a2, $db) { $at->acao($id, $a2, 'revogar', ['versao' => $db->table('exe_atividades')->where('id', $a2)->value('versao'), 'justificativa' => 'Justificativa longa o bastante']); }) !== null);
+    t('cancelar sem justificativa valida recusado', erro(function () use ($at, $id, $a2, $db) { $at->acao($id, $a2, 'cancelar', ['versao' => $db->table('exe_atividades')->where('id', $a2)->value('versao'), 'justificativa' => 'x']); }) !== null);
+    $at->acao($id, $a2, 'cancelar', ['versao' => $db->table('exe_atividades')->where('id', $a2)->value('versao'), 'justificativa' => 'Escopo transferido para a empreiteira']);
+    t('atividade cancelada nao aceita edicao nem liberacao', erro(function () use ($ed, $a2) { $ed($a2, ['local_tipo' => 'GERAL']); }) !== null && erro(function () use ($at, $id, $a2, $db) { $at->acao($id, $a2, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a2)->value('versao')]); }) !== null);
+    t('acao invalida recusada', erro(function () use ($at, $id, $a1) { $at->acao($id, $a1, 'apagar', []); }) !== null);
+
+    echo "\n[consulta e painel]\n";
+    $at->acao($id, $a1, 'liberar', ['versao' => $db->table('exe_atividades')->where('id', $a1)->value('versao')]);
+    $d = $co->detalhe($id); $d['permissoes'] = array_fill_keys(array_keys(config('execucao.acoes')), true); @file_put_contents(__DIR__ . '/exe1_det.json', json_encode($d, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+    t('detalhe: KPIs de atividades (1 liberada, 2 planejadas, 1 cancelada)', $d['kpis']['atividades'] === 4 && $d['kpis']['liberadas'] === 1 && $d['kpis']['canceladas'] === 1 && $d['kpis']['planejadas'] === 2);
+    t('previsto hoje: 0 (cronograma no futuro)', $d['kpis']['previsto_hoje'] === 0.0 || $d['kpis']['previsto_hoje'] === 0);
+    t('cobertura do cronograma sobre o valor do orcamento', $d['kpis']['cobertura'] !== null && $d['kpis']['cobertura'] > 0);
+    t('plano mensal ponderado fecha em 100% acumulado e inclui jan a mar', count($d['plano_mensal']) === 3 && abs(end($d['plano_mensal'])['perc_acum'] - 100) < 0.05);
+    t('projetos trazem a versao aprovada e usuarios/estruturas/unidades para a tela', collect($d['projetos'])->firstWhere('id', $pj)['versao_aprovada'] === 1 && count($d['usuarios']) > 0 && count($d['estruturas']) === 1 && count($d['unidades']) === 1);
+    t('historico visivel com permissao auditar', count($d['historico']) > 5);
+    $como($u2); $d2 = $co->detalhe($id); t('sem auditar, historico vem vazio', $d2['historico'] === []);
+    $como($u3);
+    $db->table('emp_projeto_versoes')->where('projeto_id', $pj)->update(['status' => 'Superada']);
+    $d = $co->detalhe($id); $ax = collect($d['atividades'])->firstWhere('id', $a1);
+    t('versao de projeto superada apos a liberacao e sinalizada', $ax->projeto_desatualizado === true && $d['kpis']['projeto_desatualizado'] === 1);
+    $p = $co->painel(); $meu = collect($p)->firstWhere('id', $id); $ind = $co->indicadores($p);
+    t('painel: linha de base V1, 4 atividades, 1 liberada e indicadores', $meu->linha_base['versao'] === 1 && $meu->linha_base['atividades'] === 4 && $meu->liberadas === 1 && $ind['com_base'] >= 1 && $ind['liberadas'] >= 1);
+    $db->table('exe_acessos')->insert(['usuario_id' => $u2, 'emp_id' => $id2, 'created_at' => now(), 'updated_at' => now()]); $como($u2);
+    t('acesso restrito a outro empreendimento: sem acesso a este', erro(function () use ($co, $id) { $co->detalhe($id); }) !== null && !collect($co->painel())->contains('id', $id));
+    $como($u3);
+
+    echo "\n[nova linha de base (orcamento V2) e preservacao da V1]\n";
+    $db->table('orc_orcamentos')->where('id', $oid1)->update(['situacao' => 'SUPERADO']);
+    $oid2 = $orc(2, 'APROVADO', '2027-02-20');
+    $lid2 = $lb->gerar($id, 'Orcamento V2: escavacao mais longa');
+    $B = $db->table('exe_atividades')->where('linha_base_id', $lid2)->get()->keyBy('codigo');
+    t('V2 vigente e V1 superada, intacta (4 atividades, mesmo hash)', $db->table('exe_linhas_base')->where('id', $lid)->value('situacao') === 'SUPERADA' && $db->table('exe_linhas_base')->where('id', $lid)->value('hash_conteudo') === $L->hash_conteudo && $db->table('exe_atividades')->where('linha_base_id', $lid)->count() === 4);
+    t('V2 herda responsavel/projeto/local por codigo, mas volta a planejada', (int) $B['1.1.1.1']->responsavel_id === $u3 && (int) $B['1.1.1.1']->projeto_id === $pj && $B['1.1.1.1']->local_tipo === 'UNIDADE' && $B['1.1.1.1']->situacao === 'PLANEJADA' && !$B['1.1.1.1']->liberada_em);
+    t('V2 tem plano mensal proprio', $db->table('exe_plano_mensal')->where('linha_base_id', $lid2)->count() > 0 && $db->table('exe_plano_mensal')->where('linha_base_id', $lid)->count() === $db->table('exe_plano_mensal')->where('linha_base_id', $lid)->count());
+    t('atividade da V1 superada nao pode ser alterada', strpos((string) erro(function () use ($at, $id, $a1) { $at->salvar($id, $a1, ['local_tipo' => 'GERAL', 'versao' => 9]); }), 'superada') !== false);
+    $db->table('exe_atividades')->where('id', $B['1.1.1.1']->id)->update(['situacao' => 'EM_EXECUCAO']);
+    $oid3 = $orc(3, 'APROVADO', '2027-02-25'); $db->table('orc_orcamentos')->where('id', $oid2)->update(['situacao' => 'SUPERADO']);
+    t('com atividade em execucao nova geracao e recusada (so por reprogramacao)', strpos((string) erro(function () use ($lb, $id) { $lb->gerar($id); }), 'reprogramação') !== false);
+    t('distribuicao: um unico mes fecha 100%', (function () { $r = ExeLinhaBaseService::distribuir('2027-05-03', '2027-05-20', 50.0); return count($r) === 1 && abs($r[0]['perc_previsto'] - 100) < 0.0001 && abs($r[0]['qtd_prevista'] - 50) < 0.0001; })());
+    t('distribuicao: virada de ano', (function () { $r = ExeLinhaBaseService::distribuir('2026-12-20', '2027-01-10', 100.0); return count($r) === 2 && $r[0]['competencia'] === '2026-12' && abs(array_sum(array_column($r, 'perc_previsto')) - 100) < 0.0001; })());
+} catch (\Throwable $e) { $f++; echo 'EXCECAO: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n"; if ($e instanceof TerrenoException) echo implode(' | ', $e->erros()) . "\n"; }
+Auth::loginUsingId(1);
+$central->rollBack(); $db->rollBack();
+echo "\nresultado: $ok ok, $f falha(s); exe_linhas_base=" . $db->table('exe_linhas_base')->count() . " exe_atividades=" . $db->table('exe_atividades')->count() . " exe_plano_mensal=" . $db->table('exe_plano_mensal')->count() . "\n";

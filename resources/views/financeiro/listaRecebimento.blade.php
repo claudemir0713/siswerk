@@ -6,6 +6,8 @@
     @endphp
     @push('scripts')
         <script src="{{ asset('js/projeto/financeiro.js?v='.$version_js.'-financeiro-jquery-fix-1') }}"></script>
+        <script src="{{ asset('js/projeto/recebimento-unidade.js?v='.$version_js.'-v9') }}"></script>
+        <link rel="stylesheet" href="{{ asset('css/recebimento-unidade.css?v='.$version_css.'-v9') }}">
     @endpush
     <table class="">
         <tr>
@@ -51,6 +53,7 @@
                         <thead>
                             <tr>
                                 <th>Vencimento</th>
+                                <th>Unidade</th>
                                 <th>Cliente</th>
                                 <th>Envio</th>
                                 <th>Qtd Moeda</th>
@@ -62,6 +65,26 @@
                         <tbody id="tbodyParcelas"></tbody>
                         <tfoot id="tfootParcelas"></tfoot>
                     </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ru-modal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title"><i class="fas fa-table"></i> Controle de recebimentos da unidade</h6>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Fechar"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div id="ru-planilha"><p class="text-muted">Carregando...</p></div>
+                </div>
+                <div class="modal-footer">
+                    <a href="#" target="_blank" class="btn btn-outline-primary btn-sm" id="ru-cadastro" style="display:none"><i class="fas fa-external-link-alt"></i> Abrir cadastro da unidade</a>
+                    <a href="#" class="btn btn-success btn-sm" id="ru-excel" style="display:none"><i class="fas fa-file-excel"></i> Exportar Excel</a>
+                    <a href="#" target="_blank" class="btn btn-outline-danger btn-sm" id="ru-imprimir" style="display:none"><i class="fas fa-file-pdf"></i> PDF / Imprimir</a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Fechar</button>
                 </div>
             </div>
         </div>

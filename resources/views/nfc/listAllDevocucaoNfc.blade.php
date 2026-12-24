@@ -1,68 +1,43 @@
 @extends('layouts.model')
 @section('content')
-    <table class="table table-borderless table-advance table-condensed">
-        <tr>
-            <td width="60%">
-                <h3>
-                    <i class="fa fa-shopping-cart"></i> Devoluções Notas
-                </h3>
-            </td>
-        </tr>
-    </table><hr>
-    <div class="card">
-        <div class="card card-header">Dados da nota de compra</div>
-        <div class="card card-body">
-            <div class="row">
-                <div class="form-group col-md-4">
-                    Fornecedor:
-                    <input class="form-control" type="text" name="forne" id="forne" value="">
-                </div>
-                <div class="form-group col-md-2">
-                    Nota:
-                    <input class="form-control" type="text" name="Nota" id="Nota" value="">
-                </div>
-                <div class="form-group col-md-2">
-                    <br>
-                    <button class="btn btn-outline-info btn-sm localizaNfDevolucao" type="button" >
-                        <span class="fas fa-search"></span> Localizar
-                    </button>
-                </div>
-            </div>
+<div class="nfm cmp">
+    <div class="nfm-head">
+        <span class="cmp-ico"><i class="fas fa-undo"></i></span>
+        <div class="cmp-txt">
+            <h1>Devoluções de Notas</h1>
+            <p>Localize a nota de compra, informe as quantidades devolvidas e gere a nota de devolução.</p>
         </div>
     </div>
-    <div class="card">
-        <div class="card card-header">Dados da nota de devolução</div>
-        <div class="card card-body">
-            <div class="row">
-                <div class="form-group col-md-2">
-                    Nr. da nota :
-                    <input class="form-control" type="text" name="Nota_devolucao" id="Nota_devolucao" value="">
-                </div>
-                <div class="form-group col-md-2">
-                    Data da nota:
-                    <input class="form-control" type="date" name="Data_devolucao" id="Data_devolucao" value="{{date('Y-m-d')}}">
-                </div>
-                <div class="form-group col-md-2">
-                    <br>
-                    <button class="btn btn-outline-warning btn-sm devolverNfDevolucao" type="button" >
-                        <span class="fas fa-search"></span> Devolver
-                    </button>
-                </div>
-            </div>
+
+    <div class="nfm-card nfm-filters">
+        <div class="nfm-field"><label>Dados da nota de compra</label></div>
+        <div class="cmp-grade">
+            <div class="nfm-field cmp-2"><label for="forne">Fornecedor</label><input type="text" name="forne" id="forne" value=""></div>
+            <div class="nfm-field"><label for="Nota">Nota</label><input type="text" name="Nota" id="Nota" value=""></div>
+            <button class="nfm-btn primary localizaNfDevolucao" type="button"><i class="fas fa-search"></i> Localizar</button>
         </div>
-    </div>    <p>
-    <table class="table table-bordered table-condensed table-striped fonte-10" id="tbNfDevolucao">
-        <thead>
-            <tr>
-                <th width="20%">Produto</th>
-                <th width="10%">Qtd</th>
-                <th width="10%">R$ Unt</th>
-                <th width="10%">Qtd Dev.</th>
-                <th width="10%">R$ Dev.</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
+    </div>
+
+    <div class="nfm-card nfm-filters">
+        <div class="nfm-field"><label>Dados da nota de devolução</label></div>
+        <div class="cmp-grade">
+            <div class="nfm-field"><label for="Nota_devolucao">Nr. da nota</label><input type="text" name="Nota_devolucao" id="Nota_devolucao" value=""></div>
+            <div class="nfm-field"><label for="Data_devolucao">Data da nota</label><input type="date" name="Data_devolucao" id="Data_devolucao" value="{{ date('Y-m-d') }}"></div>
+            <button class="nfm-btn teal devolverNfDevolucao" type="button"><i class="fas fa-undo"></i> Devolver</button>
+        </div>
+    </div>
+
+    <div class="nfm-card">
+        <div class="nfm-table-title"><h3>Itens da nota</h3></div>
+        <div class="nfm-table-wrap">
+            <table class="nfm-table curta" id="tbNfDevolucao">
+                <thead>
+                    <tr><th width="40%">Produto</th><th class="r">Qtd</th><th class="r">R$ Unt</th><th class="r">Qtd Dev.</th><th class="r">R$ Dev.</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@include('compras._assets')
 @endsection
-
-

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name') }}</title>
-    <link rel="shortcut icon" href="{{ asset('img/LOGO_02.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('img/favicon.png') }}">
     @php
         $version_js = env('VERSAO_JS', time());
         $version_cs = env('VERSAO_CS', time());
@@ -78,6 +79,7 @@
 <script src="{{ asset('js/popper.min.js') }}"></script>
 <script src="{{ asset('js/bootstrap4_5_0.min.js') }}"></script>
 <script src="{{ asset('js/chosen.jquery.min.js') }}"></script>
+<script src="{{ asset('js/chosen-busca-multipla.js') }}?v=1"></script>
 <script src="{{ asset('js/jquery.scrollTo.min.js') }}"></script>
 <script src="{{ asset('js/jquery.nicescroll.js') }}"></script>
 <script src="{{ asset('js/bootstrap-select.min.js') }}"></script>
@@ -86,6 +88,8 @@
 <script src="{{ asset('js/schmitt-swal.js?v='.$version_js) }}"></script>
 <script src="{{ asset('js/functions.js?v='.$version_js) }}"></script>
 <script src="{{ asset('js/custom.js?v='.$version_js) }}"></script>
+<script src="{{ asset('js/schmitt-enter-tab.js?v='.$version_js) }}"></script>
+<script src="{{ asset('js/schmitt-salvando.js?v='.$version_js) }}"></script>
 <script src="{{ asset('ckeditor/ckeditor.js') }}"></script>
 <script src="{{ asset('ckeditor/sample.js') }}"></script>
 <script src="{{ asset('js/native-scroll.js') }}"></script>
@@ -97,8 +101,8 @@
 <script src="{{ asset('js/projeto/solicitacao-compra-fluxo-individual.js?v='.$version_js.'-v9') }}"></script>
     <!-- SCHMITT_MENU_V4_JS -->
     <script src="{{ asset('js/schmitt-menu-v4.js?v='.$version_js) }}"></script>    <!-- SCHMITT_TOPBAR_MODAL_FINANCEIRO_V46_JS -->
-    <script src="{{ asset('js/schmitt-topbar-modal-financeiro-v46.js?v='.$version_js) }}"></script>
+    <script src="{{ asset('js/schmitt-topbar-modal-financeiro-v46.js?v='.$version_js.'-'.@filemtime(public_path('js/schmitt-topbar-modal-financeiro-v46.js'))) }}"></script>
     <!-- SCHMITT_MODAIS_EMPILHAMENTO_V47_JS -->
-    <script src="{{ asset('js/schmitt-modais-empilhamento-v47.js?v='.$version_js) }}"></script>
+    <script src="{{ asset('js/schmitt-modais-empilhamento-v47.js?v='.$version_js.'-'.@filemtime(public_path('js/schmitt-modais-empilhamento-v47.js'))) }}"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
     function markFinanceModal(scope) {
         $(scope).find('.modal').addBack('.modal').each(function () {
             var $modal = $(this);
+            if ($modal.hasClass('schmitt-sem-financeiro')) { return; }
             var text = $.trim($modal.text()).toLowerCase();
             if (/financeiro|baixa\/edi[cç][aã]o|d[eé]bito\/cr[eé]dito|valor baixa|n[ºo] dpl|vencimento/.test(text)) {
                 $modal.addClass('schmitt-finance-modal');

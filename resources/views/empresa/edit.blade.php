@@ -57,6 +57,18 @@
                         <label for="endereco">Endereço</label>
                         <input class="form-control" type="text" name="endereco" id="endereco" maxlength="255" value="{{ str_replace(["\r", "\n"], ' ', (string) $empresa->endereco) }}">
                     </div>
+                    <div class="emp-field emp-col-2">
+                        <label for="numero">Número</label>
+                        <input class="form-control" type="text" name="numero" id="numero" maxlength="20" value="{{ $empresa->numero }}">
+                    </div>
+                    <div class="emp-field emp-col-4">
+                        <label for="complemento">Complemento</label>
+                        <input class="form-control" type="text" name="complemento" id="complemento" maxlength="60" value="{{ $empresa->complemento }}">
+                    </div>
+                    <div class="emp-field emp-col-3">
+                        <label for="cod_municipio_ibge">Código IBGE do município</label>
+                        <input class="form-control" type="text" name="cod_municipio_ibge" id="cod_municipio_ibge" maxlength="7" value="{{ $empresa->cod_municipio_ibge }}">
+                    </div>
                     <div class="emp-field emp-col-3">
                         <label for="bairro">Bairro</label>
                         <input class="form-control" type="text" name="bairro" id="bairro" maxlength="50" value="{{ $empresa->bairro }}">
@@ -91,6 +103,21 @@
                         <input class="form-control" type="text" name="representante_legal" id="representante_legal" maxlength="255" value="{{ $empresa->representante_legal }}">
                         <small class="emp-help">Aparece nas tags #empresa_representante_legal# e #vendedora_assinatura#.</small>
                     </div>
+                    @if(\Illuminate\Support\Facades\Schema::connection($empresa->getConnectionName())->hasColumn('empresa', 'cbs_aliquota'))
+                    <div class="emp-field emp-col-3">
+                        <label for="cbs_aliquota">Alíquota da CBS (%)</label>
+                        <input class="form-control" type="text" inputmode="decimal" name="cbs_aliquota" id="cbs_aliquota" maxlength="7" value="{{ rtrim(rtrim(number_format((float) ($empresa->cbs_aliquota ?? 8.8), 3, ',', ''), '0'), ',') }}">
+                        <small class="emp-help">Usada na tela de cotação de compras.</small>
+                    </div>
+                    <div class="emp-field emp-col-3">
+                        <label for="cbs_credita">A empresa se credita da CBS?</label>
+                        <select class="form-control" name="cbs_credita" id="cbs_credita">
+                            <option value="1" {{ ($empresa->cbs_credita ?? 1) ? 'selected' : '' }}>Sim, aproveita o crédito</option>
+                            <option value="0" {{ ($empresa->cbs_credita ?? 1) ? '' : 'selected' }}>Não, a CBS é custo</option>
+                        </select>
+                        <small class="emp-help">Sim: o custo na cotação sai sem a CBS.</small>
+                    </div>
+                    @endif
                     <div class="emp-field emp-col-6">
                         <label for="logo">Logo (PNG ou JPG, até 2 MB)</label>
                         <input class="form-control emp-file" type="file" name="logo" id="logo" accept=".png,.jpg,.jpeg">

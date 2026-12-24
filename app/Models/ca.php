@@ -24,10 +24,12 @@ class ca extends Model
         , 'endereco'
         , 'bairro'
         , 'cnpj'
+        , 'cnpj_ca'
         , 'nome_obra'
         , 'nome_'
         , 'incorporacao'
         , 'prev_conclusao'
+        , 'nfeabi_regime'
     ];
     public function getConnectionName()
     {

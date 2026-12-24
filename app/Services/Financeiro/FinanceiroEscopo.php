@@ -46,7 +46,7 @@ class FinanceiroEscopo
             ->all();
 
         if (!$lista) {
-            $atual = session('base') ?: 'schmitt';
+            $atual = session('base') ?: 'financeiro';
             $nome = $central->table('bases')->where('base', $atual)->value('nome') ?: $atual;
             $lista = [['base' => $atual, 'nome' => $nome]];
         }

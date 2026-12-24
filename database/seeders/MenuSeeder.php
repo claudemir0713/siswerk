@@ -230,7 +230,7 @@ class MenuSeeder extends Seeder
                 'icone' => 'fa fa-undo',
             ],
             [
-                'ordem' => '03.009',
+                'ordem' => '09.012',
                 'descricao' => 'Auditoria',
                 'tipo' => 'Link',
                 'rota' => 'auditoriaSincronizacao.index',
@@ -299,6 +299,20 @@ class MenuSeeder extends Seeder
                 'tipo' => 'Link',
                 'rota' => 'fluxoPrevisto.index',
                 'icone' => 'fas fa-chart-line',
+            ],
+            [
+                'ordem' => '04.009',
+                'descricao' => 'Conferência Financeira',
+                'tipo' => 'Link',
+                'rota' => 'conferenciaFinanceira.index',
+                'icone' => 'fas fa-clipboard-check',
+            ],
+            [
+                'ordem' => '04.010',
+                'descricao' => 'Contas a Pagar',
+                'tipo' => 'Link',
+                'rota' => 'pagarFinanceiro.index',
+                'icone' => 'fas fa-file-invoice-dollar',
             ],
         ];
 

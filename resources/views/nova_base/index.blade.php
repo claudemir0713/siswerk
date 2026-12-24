@@ -27,7 +27,7 @@
     <section class="nb-panel active" data-step="1">
         <div class="nb-box">
             <div class="nb-grid">
-                <div class="nb-field nb-w6"><label for="nb-nome">Nome de exibição</label><input type="text" id="nb-nome" maxlength="120" autocomplete="off" placeholder="Ex.: Schmitt Incorporações"></div>
+                <div class="nb-field nb-w6"><label for="nb-nome">Nome de exibição</label><input type="text" id="nb-nome" maxlength="120" autocomplete="off" placeholder="Ex.: Werk Incorporações"></div>
                 <div class="nb-field nb-w2"><label for="nb-codigo">Código curto</label><input type="text" id="nb-codigo" maxlength="20" autocomplete="off" placeholder="ex.: sinc"></div>
                 <div class="nb-field nb-w4"><label for="nb-banco">Nome técnico do banco</label><input type="text" id="nb-banco" maxlength="48" autocomplete="off" placeholder="ex.: schmitt_sinc"><small>Somente minúsculas, números e sublinhado.</small></div>
                 <div class="nb-field nb-w6">

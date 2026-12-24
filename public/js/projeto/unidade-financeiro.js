@@ -126,7 +126,7 @@
                 $rot.css('color', '#258a64').text('Cotação histórica de ' + r.competencia);
                 if (opts.soRotulo) return;
                 $('#valor_cotacao').val(fmt(r.valor, 4));
-                if (negociado > 0) $('#valor_convertido').val(fmt(negociado / parseFloat(r.valor), 2));
+                recalcularConvertido();
             } else {
                 $rot.css('color', '#c94444').text('Sem cotação histórica' + (r.competencia ? ' de ' + r.competencia : ''));
                 if (!opts.soRotulo) Swal.fire({type: 'warning', title: 'Cotação não encontrada', html: 'Não existe cotação de <b>' + esc(r.moeda || '') + '</b> para a competência <b>' + esc(r.competencia || '') + '</b>. Ajuste a data-base ou cadastre a cotação.'});
@@ -137,9 +137,31 @@
     }
     window.calculo_pela_moeda = calculo_pela_moeda;
 
-    $(document).on('change', '#moeda_id', function () { calculo_pela_moeda($(this).val()); });
-    $(document).on('change', '#data_base', function () { var m = $('#moeda_id').val(); if (m) calculo_pela_moeda(m); });
+    // Valor em <moeda> = R$ negociado / cotacao (recalcula ao editar negociado ou cotacao)
+    function recalcularConvertido() {
+        var neg = numBr($('#vl_negociado').val()), cot = numBr($('#valor_cotacao').val());
+        var conv = neg > 0 && cot > 0 ? neg / cot : 0;
+        $('#valor_convertido').val(conv ? fmt(conv, 2) : '');
+        // Indice CUB: o quadro "Cubs" fecha com a cotacao historica da data-base (nao com o CUB do mes atual)
+        if (conv && /cub/i.test($('#moeda_id option:selected').text())) $('#cubs').val(fmt(conv, 4));
+    }
+    function rotuloMoeda() {
+        var t = $.trim($('#moeda_id option:selected').text());
+        $('#reservaNomeMoeda').text('Valor em ' + ($('#moeda_id').val() && t ? t : '...') + ':');
+    }
+    $(document).on('input keyup change blur', '#vl_negociado, #valor_cotacao', recalcularConvertido);
+
+    $(document).on('change', '#moeda_id', function () { rotuloMoeda(); calculo_pela_moeda($(this).val()); });
+    // Ao digitar a data o navegador dispara change com valor vazio/incompleto: so busca quando a data estiver completa (ano com 4 digitos)
+    var tData;
+    $(document).on('change input', '#data_base', function () {
+        clearTimeout(tData);
+        var v = $(this).val(), m = $('#moeda_id').val();
+        if (!m || !/^\d{4}-\d{2}-\d{2}$/.test(v) || parseInt(v.substr(0, 4), 10) < 1990) return;
+        tData = setTimeout(function () { calculo_pela_moeda(m); }, 400);
+    });
     $(function () {
+        rotuloMoeda();
         var db = document.getElementById('data_base'), moeda = document.getElementById('moeda_id');
         if (!db || !moeda || !moeda.value) return;
         // data-base corrigida (a salva era vazia/data atual): recalcula; senao so exibe a competencia da cotacao

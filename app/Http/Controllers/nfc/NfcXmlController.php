@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Schema;
 class NfcXmlController extends Controller
 {
     private const NS = 'http://www.portalfiscal.inf.br/nfe';
-    private const TOKEN_REGEX = '/^\d{44}-[a-f0-9]{12}$/';
+    // 44 posicoes = NF-e; 50 = NFS-e recebida (payload montado por NfseEntradaService)
+    private const TOKEN_REGEX = '/^(\d{44}|\d{50})-[a-f0-9]{12}$/';
     private const TOLERANCIA_CENTAVOS = 0;
 
     /********************************* utilidades *********************************/
@@ -793,9 +794,12 @@ class NfcXmlController extends Controller
         if (!preg_match(self::TOKEN_REGEX, (string) $request->token)) {
             return response()->json(['ok' => false]);
         }
-        $chave = substr($request->token, 0, 44);
+        $chave = explode('-', (string) $request->token)[0];
         $nota = $this->con()->table('nfc')->where('id_fornecedor', (int) $request->fornecedor)->where('nr_nota', $request->nrNota)->orderByDesc('Id')->first(['Id']);
-        if ($nota) {
+        if ($nota && strlen($chave) === 50) {
+            (new \App\Services\Nfse\NfseEntradaService((string) session('base')))->vincular($chave, (int) $nota->Id);
+            session()->forget('nfc_xml_payload_' . $request->token);
+        } elseif ($nota) {
             $this->con()->table('nfc_xml')->where('chave', $chave)->whereNull('id_nfc')
                 ->update(['id_nfc' => $nota->Id, 'status' => 'gravada', 'updated_at' => now()]);
             session()->forget('nfc_xml_payload_' . $request->token);

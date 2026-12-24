@@ -93,6 +93,8 @@ class ConsultaFluxo{
     }
 
     public static function consultaFluxo($filtros){
+        // unidade do título e NF-e ABI autorizada da unidade (a tabela só existe nas bases que já têm a nota)
+        $temNfeabi = (new fluxo)->getConnection()->getSchemaBuilder()->hasTable('nfeabi_notas');
         $fluxo = fluxo::where($filtros)
         ->Join('cli','cli.Cod','fluxo.Fornecedor')
         ->Join('conta','conta.Cod','fluxo.Desp')
@@ -135,6 +137,11 @@ class ConsultaFluxo{
             ,'Conta.Cod as CodConta'
             ,'Ca.Cod as CodCa'
             ,'Cli.Cnpj'
+            ,'fluxo.id_reserva'
+            ,DB::raw('(select unid.no_apto from reservas unid where unid.Id = fluxo.id_reserva) as unidade')
+            ,$temNfeabi
+                ? DB::raw("(select group_concat(distinct concat(nn.serie, '/', nn.numero) order by nn.numero separator ', ') from nfeabi_notas nn where nn.id_reserva = fluxo.id_reserva and nn.situacao = 'AUTORIZADA') as nfeabi")
+                : DB::raw('null as nfeabi')
         ])
         ->orderBy('DataCom')
         ->orderBy('cli.Razao')

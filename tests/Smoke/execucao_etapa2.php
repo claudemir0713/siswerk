@@ -1,0 +1,140 @@
+<?php
+// Execucao etapa 2: restricoes, plano semanal, lookahead.
+$raiz = dirname(__DIR__, 2); chdir($raiz);
+require $raiz . '/vendor/autoload.php';
+$app = require $raiz . '/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use Illuminate\Support\Facades\DB; use Illuminate\Support\Facades\Auth;
+use App\Services\Execucao\ExeLinhaBaseService; use App\Services\Execucao\ExeAtividadeService; use App\Services\Execucao\ExeConsultaService; use App\Services\Execucao\ExePermissao;
+use App\Services\Terreno\TerrenoException;
+
+config(['execucao.administradores' => [1]]);
+session(['base' => 'financeiro']); Auth::loginUsingId(1);
+$db = DB::connection('financeiro'); $central = DB::connection(config('database.default')); $ok = 0; $f = 0;
+function t($n, $c, $x = '') { global $ok, $f; if ($c) { $ok++; echo "  OK   $n " . ($x !== '' ? "($x)" : '') . "\n"; } else { $f++; echo "  FALHA $n " . ($x !== '' ? "($x)" : '') . "\n"; } }
+function erro(callable $fn) { try { $fn(); return null; } catch (TerrenoException $e) { return implode(' | ', $e->erros()); } }
+$lb = new ExeLinhaBaseService(); $at = new ExeAtividadeService(); $co = new ExeConsultaService();
+$central->beginTransaction(); $db->beginTransaction();
+$id = (int) $db->table('emp_empreendimentos')->insertGetId(['codigo' => 'EMP-TESTE-EXE', 'nome' => 'Empreendimento de teste de Execucao', 'ca_cod' => 2903, 'status' => 'ATIVO', 'created_at' => now(), 'updated_at' => now()]);
+$id2 = (int) $db->table('emp_empreendimentos')->insertGetId(['codigo' => 'EMP-TESTE-EXE2', 'nome' => 'Outro empreendimento', 'ca_cod' => 99990001, 'status' => 'ATIVO', 'created_at' => now(), 'updated_at' => now()]);
+try {
+    $nomes = $central->table('users')->join('usuario_base', 'usuario_base.usuario_id', '=', 'users.id')->join('bases', 'bases.id', '=', 'usuario_base.base_id')->where('bases.base', 'financeiro')->where('users.id', '<>', 1)->orderBy('users.id')->pluck('users.name', 'users.id')->all();
+    $ids = array_keys($nomes); $u2 = (int) $ids[0]; $u3 = (int) ($ids[1] ?? $ids[0]);
+    $menu = $central->table('menu')->where('rota', 'exe.index')->value('id'); foreach (array_unique([$u2, $u3]) as $u) { $central->table('menu_usuario')->insert(['usuarioId' => $u, 'menuId' => $menu, 'created_at' => now(), 'updated_at' => now()]); }
+    $perm = function ($u, $acoes) use ($db) { $db->table('exe_permissoes')->where('usuario_id', $u)->delete(); foreach ($acoes as $a) { $db->table('exe_permissoes')->insert(['usuario_id' => $u, 'acao' => $a, 'valor_limite' => null, 'created_at' => now(), 'updated_at' => now()]); } ExePermissao::limpar(); };
+    $como = function ($u) { Auth::loginUsingId($u); ExePermissao::limpar(); };
+    $estB = (int) $db->table('emp_estrutura')->insertGetId(['emp_id' => $id, 'tipo' => 'BLOCO', 'nome' => 'Bloco A', 'ordem' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    $unA = (int) $db->table('emp_unidades')->insertGetId(['emp_id' => $id, 'estrutura_id' => $estB, 'numero' => '101', 'situacao' => 'DISPONIVEL', 'created_at' => now(), 'updated_at' => now()]);
+    $pj = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id, 'disciplina' => 'Estrutural', 'situacao' => 'Aprovado', 'created_at' => now(), 'updated_at' => now()]);
+    $pj2 = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id, 'disciplina' => 'Hidrossanitario', 'situacao' => 'Em análise', 'created_at' => now(), 'updated_at' => now()]);
+    $pjOutro = (int) $db->table('emp_projetos')->insertGetId(['emp_id' => $id2, 'disciplina' => 'Estrutural', 'situacao' => 'Aprovado', 'created_at' => now(), 'updated_at' => now()]);
+    $pac = (int) $db->table('prj_pacotes')->insertGetId(['emp_id' => $id, 'versao' => 1, 'data_base' => date('Y-m-d'), 'situacao' => 'LIBERADO', 'created_at' => now(), 'updated_at' => now()]);
+    $orc = function ($versao, $situacao = 'APROVADO', $fimEsc = '2027-02-10') use ($db, $id, $pac, $estB) {
+        $oid = (int) $db->table('orc_orcamentos')->insertGetId(['emp_id' => $id, 'versao' => $versao, 'pacote_id' => $pac, 'situacao' => $situacao, 'total' => 110000, 'linha_base' => json_encode(['versao' => $versao]), 'created_at' => now(), 'updated_at' => now()]);
+        $e = function ($pai, $tipo, $cod, $nome, $extra = []) use ($db, $oid) { return (int) $db->table('orc_eap')->insertGetId(['orc_id' => $oid, 'pai_id' => $pai, 'tipo' => $tipo, 'codigo' => $cod, 'nome' => $nome, 'ordem' => 1, 'created_at' => now(), 'updated_at' => now()] + $extra); };
+        $r = $e(null, 'EMPREENDIMENTO', '1', 'Empreendimento'); $b = $e($r, 'BLOCO', '1.1', 'Bloco A', ['estrutura_id' => $estB]); $fu = $e($b, 'ETAPA', '1.1.1', 'Fundação'); $s1 = $e($fu, 'SERVICO', '1.1.1.1', 'Escavação', ['und' => 'M3']); $s2 = $e($fu, 'SERVICO', '1.1.1.2', 'Concretagem', ['und' => 'M3']); $sx = $e($fu, 'SERVICO', '1.1.1.3', 'Sem cronograma', ['und' => 'M3']);
+        $it = function ($eap, $q, $tot) use ($db, $oid) { $db->table('orc_itens')->insert(['orc_id' => $oid, 'eap_id' => $eap, 'quantidade' => $q, 'total' => $tot, 'created_at' => now(), 'updated_at' => now()]); };
+        $it($s1, 300, 30000); $it($s2, 200, 80000);
+        $c = function ($eap, $i, $f) use ($db, $oid) { $db->table('orc_cron_fisico')->insert(['orc_id' => $oid, 'eap_id' => $eap, 'inicio' => $i, 'fim' => $f, 'created_at' => now(), 'updated_at' => now()]); };
+        $c($b, '2027-01-10', '2027-03-20'); $c($fu, '2027-01-10', '2027-03-20'); $c($s1, '2027-01-10', $fimEsc); $c($s2, '2027-02-01', '2027-03-20');
+        return $oid;
+    };
+    $rs = new \App\Services\Execucao\ExeRestricaoService(); $sm = new \App\Services\Execucao\ExeSemanaService();
+    $perm($u2, ['visualizar']); $perm($u3, ['visualizar', 'planejar', 'liberar_atividade', 'cancelar_atividade', 'auditar', 'planejar_semana', 'comprometer_semana', 'gerir_restricoes']);
+    $como($u3); config(['execucao.lookahead_semanas' => 40]);
+    $oid1 = $orc(1); $lid = $lb->gerar($id);
+    $A = $db->table('exe_atividades')->where('linha_base_id', $lid)->get()->keyBy('codigo'); $a1 = (int) $A['1.1.1.1']->id; $a2 = (int) $A['1.1.1.2']->id;
+    $v = function ($aid) use ($db) { return (int) $db->table('exe_atividades')->where('id', $aid)->value('versao'); };
+    $at->salvar($id, $a1, ['local_tipo' => 'BLOCO', 'estrutura_id' => $estB, 'responsavel_id' => $u3, 'projeto_id' => $pj, 'versao' => $v($a1)]);
+    $db->table('emp_projeto_versoes')->insert(['emp_id' => $id, 'projeto_id' => $pj, 'versao' => 1, 'status' => 'Aprovada', 'usuario' => 'x', 'created_at' => now()]);
+    $at->acao($id, $a1, 'liberar', ['versao' => $v($a1)]);
+
+    echo "[restricoes]\n";
+    $como($u2);
+    t('sem gerir_restricoes nao registra', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50']); }) !== null);
+    $como($u3);
+    t('tipo invalido recusado', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'XX', 'descricao' => 'Falta de aço CA-50']); }) !== null);
+    t('descricao curta recusada', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'x']); }) !== null);
+    t('prazo invalido recusado', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50', 'prazo' => '31/12/2026']); }) !== null);
+    t('responsavel invalido recusado', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50', 'responsavel_id' => 99999999]); }) !== null);
+    t('atividade inexistente recusada', erro(function () use ($rs, $id) { $rs->criar($id, ['atividade_id' => 99999999, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50']); }) !== null);
+    $r1 = $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50 no canteiro', 'prazo' => '2027-01-05', 'responsavel_id' => $u3, 'bloqueadora' => 1]);
+    $R1 = $db->table('exe_restricoes')->where('id', $r1)->first();
+    t('restricao ABERTA bloqueadora com responsavel, prazo e autor', $R1->situacao === 'ABERTA' && $R1->bloqueadora == 1 && $R1->responsavel === $nomes[$u3] && $R1->prazo === '2027-01-05' && (int) $R1->criada_por_id === $u3 && $db->table('exe_historicos')->where('acao', 'RESTRIÇÃO REGISTRADA')->exists());
+
+    echo "\n[plano semanal]\n";
+    $como($u2);
+    t('sem planejar_semana nao cria semana', erro(function () use ($sm, $id) { $sm->criar($id, '2027-01-13'); }) !== null);
+    $como($u3);
+    t('data invalida recusada', erro(function () use ($sm, $id) { $sm->criar($id, 'amanha'); }) !== null);
+    $s1 = $sm->criar($id, '2027-01-13'); $S1 = $db->table('exe_semanas')->where('id', $s1)->first();
+    t('semana normalizada para segunda-feira (11/01) a domingo (17/01), em elaboracao', $S1->inicio === '2027-01-11' && $S1->fim === '2027-01-17' && $S1->situacao === 'RASCUNHO' && (int) $S1->linha_base_id === $lid);
+    t('semana duplicada recusada', strpos((string) erro(function () use ($sm, $id) { $sm->criar($id, '2027-01-15'); }), 'Já existe') !== false);
+    $sv = function ($sid) use ($db) { return (int) $db->table('exe_semanas')->where('id', $sid)->value('versao'); };
+    t('atividade com restricao bloqueadora aberta nao entra no plano', strpos((string) erro(function () use ($sm, $id, $s1, $a1, $sv) { $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd0' => '50', 'versao' => $sv($s1)]); }), 'restrição bloqueadora') !== false);
+    t('atividade nao liberada (planejada) nao entra no plano', strpos((string) erro(function () use ($sm, $id, $s1, $a2, $sv) { $sm->salvarItem($id, $s1, ['atividade_id' => $a2, 'd0' => '50', 'versao' => $sv($s1)]); }), 'liberada') !== false);
+    t('eliminar com tratativa curta recusado', erro(function () use ($rs, $id, $r1) { $rs->acao($id, $r1, 'eliminar', ['versao' => 1, 'tratativa' => 'ok']); }) !== null);
+    t('eliminar com versao antiga recusado', strpos((string) erro(function () use ($rs, $id, $r1) { $rs->acao($id, $r1, 'eliminar', ['versao' => 9, 'tratativa' => 'Aço entregue pelo fornecedor em 04/01']); }), 'outra pessoa') !== false);
+    $como($u2); t('sem gerir_restricoes nao elimina', erro(function () use ($rs, $id, $r1) { $rs->acao($id, $r1, 'eliminar', ['versao' => 1, 'tratativa' => 'Aço entregue pelo fornecedor em 04/01']); }) !== null); $como($u3);
+    $rs->acao($id, $r1, 'eliminar', ['versao' => 1, 'tratativa' => 'Aço entregue pelo fornecedor em 04/01']);
+    $R1 = $db->table('exe_restricoes')->where('id', $r1)->first();
+    t('restricao ELIMINADA com tratativa, quem e quando', $R1->situacao === 'ELIMINADA' && $R1->tratativa && (int) $R1->encerrada_por_id === $u3 && $R1->encerrada_em);
+    t('eliminar de novo recusado', erro(function () use ($rs, $id, $r1) { $rs->acao($id, $r1, 'eliminar', ['versao' => 2, 'tratativa' => 'Aço entregue pelo fornecedor em 04/01']); }) !== null);
+    $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd0' => '100', 'd1' => '100', 'versao' => $sv($s1)]);
+    $it = $db->table('exe_semana_itens')->where('semana_id', $s1)->where('atividade_id', $a1)->orderBy('dia')->get();
+    t('compromisso por dia gravado (seg 11 e ter 12) e contagem de atividades', $it->count() === 2 && $it[0]->dia === '2027-01-11' && $it[1]->dia === '2027-01-12' && abs((float) $it[0]->qtd_planejada - 100) < 0.0001 && (int) $db->table('exe_semanas')->where('id', $s1)->value('itens_qtd') === 1);
+    t('total acima do previsto da atividade recusado (350 > 300)', strpos((string) erro(function () use ($sm, $id, $s1, $a1, $sv) { $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd0' => '100', 'd1' => '100', 'd2' => '150', 'versao' => $sv($s1)]); }), 'passam da quantidade prevista') !== false);
+    t('quantidade negativa recusada', erro(function () use ($sm, $id, $s1, $a1, $sv) { $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd0' => '-5', 'versao' => $sv($s1)]); }) !== null);
+    t('versao desatualizada da semana recusada', strpos((string) erro(function () use ($sm, $id, $s1, $a1) { $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd0' => '10', 'versao' => 1]); }), 'outra pessoa') !== false);
+    t('recusa nao altera compromissos anteriores (rollback)', (float) $db->table('exe_semana_itens')->where('semana_id', $s1)->sum('qtd_planejada') === 200.0);
+    $s2 = $sm->criar($id, '2027-01-18');
+    t('teto vale entre semanas: 200 + 150 > 300 recusado', strpos((string) erro(function () use ($sm, $id, $s2, $a1, $sv) { $sm->salvarItem($id, $s2, ['atividade_id' => $a1, 'd0' => '150', 'versao' => $sv($s2)]); }), 'passam da quantidade prevista') !== false);
+    $sm->salvarItem($id, $s2, ['atividade_id' => $a1, 'd0' => '100', 'versao' => $sv($s2)]);
+    t('semana 2 aceita o saldo (100 de 300)', (float) $db->table('exe_semana_itens')->where('semana_id', $s2)->sum('qtd_planejada') === 100.0);
+    $r = $sm->salvarItem($id, $s2, ['atividade_id' => $a1, 'versao' => $sv($s2)]);
+    t('todos os dias vazios retira a atividade da semana', $r['removido'] === true && !$db->table('exe_semana_itens')->where('semana_id', $s2)->exists() && (int) $db->table('exe_semanas')->where('id', $s2)->value('itens_qtd') === 0);
+
+    echo "\n[comprometer, encerrar e excluir]\n";
+    t('comprometer semana vazia recusado', strpos((string) erro(function () use ($sm, $id, $s2, $sv) { $sm->acao($id, $s2, 'comprometer', ['versao' => $sv($s2)]); }), 'nenhum compromisso') !== false);
+    $como($u2); t('sem comprometer_semana nao compromete', erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'comprometer', ['versao' => $sv($s1)]); }) !== null); $como($u3);
+    $r2 = $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'SEGURANCA', 'descricao' => 'Guarda-corpo pendente na periferia', 'bloqueadora' => 1]);
+    $m = (string) erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'comprometer', ['versao' => $sv($s1)]); });
+    t('restricao bloqueadora surgida depois impede comprometer e lista o motivo', strpos($m, 'Não é possível comprometer') !== false && strpos($m, 'Guarda-corpo') !== false);
+    $rs->acao($id, $r2, 'cancelar', ['versao' => 1, 'justificativa' => 'Guarda-corpo instalado e vistoriado']);
+    $r3 = $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'EQUIPE', 'descricao' => 'Reforçar equipe de armação', 'bloqueadora' => 0]);
+    $rs3 = $db->table('exe_restricoes')->where('id', $r3)->first();
+    t('restricao nao bloqueadora nao impede o plano', $rs3->bloqueadora == 0 && erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'comprometer', ['versao' => $sv($s1)]); }) === null);
+    $S1 = $db->table('exe_semanas')->where('id', $s1)->first();
+    t('semana COMPROMETIDA com hash, quem e quando', $S1->situacao === 'COMPROMETIDA' && strlen($S1->hash_conteudo) === 64 && (int) $S1->comprometida_por_id === $u3 && $S1->comprometida_em && $db->table('exe_historicos')->where('acao', 'SEMANA COMPROMETIDA')->exists());
+    t('semana comprometida nao aceita compromissos nem comprometer de novo', erro(function () use ($sm, $id, $s1, $a1, $sv) { $sm->salvarItem($id, $s1, ['atividade_id' => $a1, 'd3' => '10', 'versao' => $sv($s1)]); }) !== null && erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'comprometer', ['versao' => $sv($s1)]); }) !== null);
+    t('semana comprometida nao pode ser excluida', erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'excluir', ['versao' => $sv($s1)]); }) !== null);
+    t('encerrar antes do fim da semana recusado', strpos((string) erro(function () use ($sm, $id, $s1, $sv) { $sm->acao($id, $s1, 'encerrar', ['versao' => $sv($s1)]); }), 'depois de') !== false);
+    $sm->acao($id, $s2, 'excluir', ['versao' => $sv($s2), 'justificativa' => 'Semana criada por engano']);
+    t('semana em elaboracao excluida (com itens)', !$db->table('exe_semanas')->where('id', $s2)->exists() && $db->table('exe_historicos')->where('acao', 'SEMANA EXCLUÍDA')->exists());
+    $sp = $sm->criar($id, '2026-10-05'); $sm->salvarItem($id, $sp, ['atividade_id' => $a1, 'd0' => '10', 'versao' => $sv($sp)]); $sm->acao($id, $sp, 'comprometer', ['versao' => $sv($sp)]); $sm->acao($id, $sp, 'encerrar', ['versao' => $sv($sp)]);
+    t('semana passada comprometida pode ser encerrada', $db->table('exe_semanas')->where('id', $sp)->value('situacao') === 'ENCERRADA');
+    $s3 = $sm->criar($id, '2027-02-01');
+    t('compromissos de semana encerrada contam no teto (10+200+100 > 300)', strpos((string) erro(function () use ($sm, $id, $s3, $a1, $sv) { $sm->salvarItem($id, $s3, ['atividade_id' => $a1, 'd0' => '100', 'versao' => $sv($s3)]); }), 'passam') !== false);
+    t('acao invalida recusada', erro(function () use ($sm, $id, $s3, $sv) { $sm->acao($id, $s3, 'apagar', ['versao' => $sv($s3)]); }) !== null && erro(function () use ($rs, $id, $r3) { $rs->acao($id, $r3, 'apagar', ['versao' => 1]); }) !== null);
+    $at->acao($id, $a1, 'cancelar', ['versao' => $v($a1), 'justificativa' => 'Escopo transferido para a empreiteira']);
+    t('atividade cancelada nao recebe restricao', erro(function () use ($rs, $id, $a1) { $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'MATERIAL', 'descricao' => 'Falta de aço CA-50 no canteiro']); }) !== null);
+
+    echo "\n[consulta e lookahead]\n";
+    $d = $co->detalhe($id);
+    t('detalhe traz restricoes (3), semanas (2) e KPIs', count($d['restricoes']) === 3 && count($d['semanas']) === 3 && $d['kpis']['restricoes_abertas'] === 1 && $d['kpis']['bloqueadoras'] === 0 && $d['kpis']['semanas_comprometidas'] === 2);
+    t('itens da semana vem agrupados por atividade, com dias e total', (function () use ($d, $s1, $a1) { $s = collect($d['semanas'])->firstWhere('id', $s1); return count($s->itens) === 1 && $s->itens[0]['atividade_id'] === $a1 && abs($s->itens[0]['total'] - 200) < 0.0001 && count($s->itens[0]['dias']) === 2; })());
+    $db->table('exe_atividades')->where('id', $a1)->update(['situacao' => 'LIBERADA']);
+    $la = collect($co->detalhe($id)['lookahead']);
+    $x1 = $la->firstWhere('codigo', '1.1.1.1'); $x2 = $la->firstWhere('codigo', '1.1.1.2');
+    t('lookahead: escavacao pronta (liberada, so restricao nao bloqueadora) e concretagem aguardando liberacao', $x1 && $x1['pronta'] === true && $x1['restricoes_abertas'] === 1 && $x2 && $x2['pronta'] === false && $x2['situacao'] === 'PLANEJADA');
+    t('lookahead agrupado pela segunda-feira de inicio', $x1['semana'] === '2027-01-04');
+    $rs->criar($id, ['atividade_id' => $a1, 'tipo' => 'PROJETO', 'descricao' => 'Revisão da forma P6 em andamento', 'bloqueadora' => 1]);
+    $x1 = collect($co->detalhe($id)['lookahead'])->firstWhere('codigo', '1.1.1.1');
+    t('restricao bloqueadora tira a atividade da prontidao', $x1['pronta'] === false && $x1['bloqueios'] === 1);
+    config(['execucao.lookahead_semanas' => 2]); t('horizonte do lookahead respeita o parametro (2 semanas: vazio)', count($co->detalhe($id)['lookahead']) === 0);
+    t('trilha da etapa 2 com usuario', $db->table('exe_historicos')->where('emp_id', $id)->whereIn('acao', ['RESTRIÇÃO ELIMINADA', 'RESTRIÇÃO CANCELADA', 'SEMANA CRIADA', 'SEMANA: COMPROMISSO DA ATIVIDADE'])->whereNotNull('usuario')->count() >= 6);
+    @file_put_contents(__DIR__ . '/exe2_det.json', json_encode($d + ['permissoes' => array_fill_keys(array_keys(config('execucao.acoes')), true)], JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+} catch (\Throwable $e) { $f++; echo 'EXCECAO: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n"; if ($e instanceof TerrenoException) echo implode(' | ', $e->erros()) . "\n"; }
+Auth::loginUsingId(1);
+$central->rollBack(); $db->rollBack();
+echo "\nresultado: $ok ok, $f falha(s); exe_semanas=" . $db->table('exe_semanas')->count() . " exe_restricoes=" . $db->table('exe_restricoes')->count() . " exe_semana_itens=" . $db->table('exe_semana_itens')->count() . "\n";
