@@ -39,21 +39,97 @@ class SupAutorizacaoController extends Controller
 
     // ------------------------------------------------------------------------------------------ com login
 
-    /** Tela de autorizações do sistema (diretor): pendentes com tudo para decidir e o histórico. */
+    private function exigirAcesso(): void
+    {
+        abort_unless(SupPermissao::pode('solicitar_autorizacao') || SupPermissao::pode('autorizar_pagamento') || SupPermissao::pode('configurar_autorizacao'), 403, 'Você não tem permissão para esta tela. Peça ao administrador para liberar em Permissões (seção Recebimento e notas).');
+    }
+
+    /** Tela de autorizações do sistema: só a moldura; a lista vem por AJAX (autorizacoesDados), já filtrada. */
     public function index()
     {
         $db = $this->db();
-        abort_unless(SupPermissao::pode('solicitar_autorizacao') || SupPermissao::pode('autorizar_pagamento') || SupPermissao::pode('configurar_autorizacao'), 403, 'Você não tem permissão para esta tela. Peça ao administrador para liberar em Permissões (seção Recebimento e notas).');
-        $itens = SupAutorizacao::disponivel($db) ? SupAutorizacao::lista($db) : [];
-        foreach ($itens as &$i) {
-            $i['detalhe'] = $i['situacao'] === 'PENDENTE' && $i['nota'] ? SupAutorizacao::detalhe($db, $i['nota']) : null;
-        }
-        unset($i);
-        return view('suprimentos.autorizacao', [
-            'modo' => 'sistema', 'itens' => $itens, 'token' => null, 'disponivel' => SupAutorizacao::disponivel($db),
-            'param' => SupAutorizacao::parametroLigado($db), 'podeDecidir' => SupPermissao::pode('autorizar_pagamento'), 'podeConfigurar' => SupPermissao::pode('configurar_autorizacao'),
-            'empresa' => (string) (session('empresa_nome') ?? ''),
+        $this->exigirAcesso();
+        $disp = SupAutorizacao::disponivel($db);
+        return view('suprimentos.autorizacoes', [
+            'disponivel' => $disp, 'param' => $disp ? SupAutorizacao::parametroLigado($db) : false,
+            'podeDecidir' => SupPermissao::pode('autorizar_pagamento'), 'podeSolicitar' => SupPermissao::pode('solicitar_autorizacao'), 'podeConfigurar' => SupPermissao::pode('configurar_autorizacao'),
+            'emps' => $disp ? $db->table('emp_empreendimentos')->whereIn('id', $db->table('sup_autorizacoes')->select('emp_id')->distinct())->orderBy('codigo')->get(['id', 'codigo', 'nome']) : collect(),
         ]);
+    }
+
+    /** Lista filtrada (JSON): sit=PENDENTE,VENCIDA..., q, de, ate, emp. Devolve também a contagem por situação. */
+    public function dados(Request $r)
+    {
+        return $this->json(function () use ($r) {
+            $db = $this->db();
+            $this->exigirAcesso();
+            if (!SupAutorizacao::disponivel($db)) { return ['linhas' => [], 'contagem' => [], 'total' => 0]; }
+            $agora = now()->format('Y-m-d H:i:s');
+            $sitExpr = "CASE WHEN situacao = 'PENDENTE' AND expira_em < '" . $agora . "' THEN 'VENCIDA' ELSE situacao END";
+            $contagem = ['PENDENTE' => 0, 'APROVADA' => 0, 'RECUSADA' => 0, 'VENCIDA' => 0, 'CANCELADA' => 0];
+            foreach ($db->table('sup_autorizacoes')->selectRaw($sitExpr . ' as s, count(*) as c')->groupByRaw($sitExpr)->get() as $c) { $contagem[$c->s] = (int) $c->c; }
+            $q = $db->table('sup_autorizacoes')->selectRaw('sup_autorizacoes.*, ' . $sitExpr . ' as sit_calc');
+            $sits = array_values(array_intersect(array_map('trim', explode(',', (string) $r->input('sit', 'PENDENTE'))), array_keys($contagem)));
+            if ($sits) { $q->whereRaw($sitExpr . ' in (' . implode(',', array_fill(0, count($sits), '?')) . ')', $sits); }
+            if ($r->filled('emp')) { $q->where('emp_id', (int) $r->input('emp')); }
+            if ($r->filled('de')) { $q->where('solicitada_em', '>=', substr((string) $r->input('de'), 0, 10) . ' 00:00:00'); }
+            if ($r->filled('ate')) { $q->where('solicitada_em', '<=', substr((string) $r->input('ate'), 0, 10) . ' 23:59:59'); }
+            $q->orderByRaw("FIELD(situacao,'PENDENTE','APROVADA','RECUSADA','CANCELADA')")->orderByDesc('id');
+            $busca = mb_strtolower(trim((string) $r->input('q')));
+            $emps = $db->table('emp_empreendimentos')->get(['id', 'codigo', 'nome'])->keyBy('id');
+            $linhas = [];
+            $regs = $q->limit(400)->get();
+            // Notas em lote (sem montar o DANFE de cada uma): sup_notas de uma vez e, do cadastro antigo, só nfc + fornecedor.
+            $ids = $regs->pluck('nota_id')->map(fn ($v) => (int) $v)->unique();
+            $novas = $ids->filter(fn ($v) => !SupAutorizacao::ehLegado($v) && !SupAutorizacao::ehContrato($v))->values()->all();
+            $notas = $novas ? $db->table('sup_notas')->whereIn('id', $novas)->get()->keyBy('id')->all() : [];
+            foreach ($ids->filter(fn ($v) => SupAutorizacao::ehContrato($v)) as $v) {   // medições/parcelas de contrato
+                $nc = SupAutorizacao::nota($db, 0, $v);
+                if ($nc) { $notas[$v] = $nc; }
+            }
+            $velhas = $ids->filter(fn ($v) => SupAutorizacao::ehLegado($v))->map(fn ($v) => $v - SupAutorizacao::LEGADO)->values()->all();
+            if ($velhas) {
+                $nfc = $db->table('nfc')->whereIn('Id', $velhas)->get(['Id', 'nr_nota', 'nr_serie', 'id_fornecedor', 'dt_emissao', 'vl_total'])->keyBy('Id');
+                $forn = $db->table('cli')->whereIn('Cod', $nfc->pluck('id_fornecedor')->filter()->unique()->all() ?: [0])->pluck('Razao', 'Cod')->all();
+                foreach ($nfc as $f) {
+                    $notas[SupAutorizacao::LEGADO + (int) $f->Id] = (object) ['numero' => (string) $f->nr_nota, 'serie' => $f->nr_serie, 'fornecedor_nome' => trim((string) ($forn[$f->id_fornecedor] ?? '')), 'emissao' => $f->dt_emissao, 'valor_total' => (float) $f->vl_total];
+                }
+            }
+            foreach ($regs as $a) {
+                $n = $notas[(int) $a->nota_id] ?? null;
+                if (!$n) { continue; }
+                $e = $emps[$a->emp_id] ?? null;
+                $l = [
+                    'id' => (int) $a->id, 'sit' => $a->sit_calc, 'nota_id' => (int) $a->nota_id, 'numero' => $n->numero . ($n->serie ? '/' . $n->serie : ''), 'rotulo' => SupAutorizacao::rotuloNota($n), 'fornecedor' => (string) $n->fornecedor_nome,
+                    'valor' => (float) $n->valor_total, 'emissao' => $n->emissao, 'emp' => $e ? trim($e->codigo . ' ' . $e->nome) : '', 'emp_id' => (int) $a->emp_id,
+                    'sol_por' => $a->solicitada_por, 'sol_em' => $a->solicitada_em, 'dest' => $a->destinatario_nome, 'expira' => $a->expira_em,
+                    'dec_por' => $a->decidida_por, 'dec_em' => $a->decidida_em, 'via' => $a->decidida_via, 'codigo' => $a->codigo, 'motivo' => $a->motivo,
+                ];
+                if ($busca !== '' && mb_strpos(mb_strtolower(implode(' ', [$l['numero'], $l['fornecedor'], $l['emp'], $l['sol_por'], $l['dest'], $l['codigo']])), $busca) === false) { continue; }
+                $linhas[] = $l;
+            }
+            return ['linhas' => $linhas, 'contagem' => $contagem, 'total' => count($linhas), 'param' => SupAutorizacao::parametroLigado($db)];
+        });
+    }
+
+    /** Conteúdo do detalhe de uma autorização (HTML das seções), carregado só quando a pessoa abre. */
+    public function detalhe($aid)
+    {
+        return $this->json(function () use ($aid) {
+            $db = $this->db();
+            $this->exigirAcesso();
+            $a = $db->table('sup_autorizacoes')->where('id', (int) $aid)->first();
+            if (!$a || !SupPermissao::podeEmp((int) $a->emp_id)) { throw new TerrenoException('Autorização não encontrada.', 404); }
+            $n = SupAutorizacao::nota($db, (int) $a->emp_id, (int) $a->nota_id);
+            if (!$n) { throw new TerrenoException('Nota não encontrada.', 404); }
+            $detalhe = SupAutorizacao::detalhe($db, $n);
+            $temXml = (bool) $n->xml_caminho;
+            $semXml = !$temXml && (!empty($n->legado) || ($n->origem ?? '') === 'MANUAL');
+            $ehContrato = ($n->origem ?? '') === 'CONTRATO';
+            $urlDanfe = route('sup.nota.danfe.lancada', [$a->emp_id, $a->nota_id]);
+            $html = view('suprimentos._autorizacao_resumo_secoes', compact('n', 'detalhe', 'temXml', 'semXml', 'urlDanfe', 'ehContrato'))->render();
+            return ['html' => $html];
+        });
     }
 
     /** Diretores que podem receber o pedido: usuários com a permissão "autorizar_pagamento" nesta empresa. */
@@ -102,6 +178,54 @@ class SupAutorizacaoController extends Controller
             $texto = 'Olá, ' . $u->name . '. Há ' . count($res['notas']) . ' nota(s) de compra aguardando a sua autorização de pagamento. Veja o DANFE, o pedido, o orçamento e a solicitação e aprove: ' . $link;
             return ['link' => $link, 'texto' => $texto, 'notas' => $res['notas'], 'email' => $email, 'diretor' => $u->name];
         });
+    }
+
+    /** Autorização por impressão: registra as notas como autorizadas em papel e devolve o endereço do PDF com as folhas para o diretor assinar. */
+    public function imprimirAssinar(Request $r, $id)
+    {
+        return $this->json(function () use ($r, $id) {
+            SupPermissao::exigir('solicitar_autorizacao');
+            abort_unless(SupPermissao::podeEmp((int) $id), 403);
+            $db = $this->db();
+            $dir = (int) $r->input('diretor_id');
+            $temPerm = $db->table('sup_permissoes')->where('acao', 'autorizar_pagamento')->where('usuario_id', $dir)->exists();
+            $u = $temPerm ? DB::connection(config('database.default'))->table('users')->where('id', $dir)->first(['id', 'name', 'email']) : null;
+            if (!$u) { throw new TerrenoException('Escolha o diretor que vai assinar (precisa ter a permissão "autorizar pagamento" nesta empresa).'); }
+            $ids = SupAutorizacao::registrarImpressa($db, (int) $id, (array) $r->input('nota_ids', []), ['id' => (int) $u->id, 'nome' => $u->name, 'email' => $u->email], ['id' => Auth::id(), 'nome' => (string) Auth::user()->name]);
+            $notas = [];
+            foreach ($db->table('sup_autorizacoes')->whereIn('id', $ids)->orderBy('id')->get(['nota_id']) as $x) {
+                $n = SupAutorizacao::nota($db, (int) $id, (int) $x->nota_id);
+                if ($n) { $notas[] = ['rotulo' => SupAutorizacao::rotuloNota($n), 'fornecedor' => (string) $n->fornecedor_nome, 'total' => (float) $n->valor_total]; }
+            }
+            return ['url' => url('/suprimentos/' . (int) $id . '/autorizacoes/folhas?aids=' . implode(',', $ids)), 'qtd' => count($ids), 'diretor' => $u->name, 'notas' => $notas];
+        });
+    }
+
+    /** Folha assinada de volta: a autorização pendente por impressão passa a aprovada (libera o pagamento). */
+    public function assinada(Request $r, $aid)
+    {
+        return $this->json(function () use ($r, $aid) {
+            SupPermissao::exigir('solicitar_autorizacao');
+            $db = $this->db();
+            $a = $db->table('sup_autorizacoes')->where('id', (int) $aid)->first();
+            if (!$a || !SupPermissao::podeEmp((int) $a->emp_id)) { throw new TerrenoException('Autorização não encontrada.', 404); }
+            return ['resultado' => SupAutorizacao::registrarAssinada($db, (int) $aid, Auth::id(), (string) Auth::user()->name, $r->ip(), (string) $r->input('obs'))];
+        });
+    }
+
+    /** PDF das folhas de autorização por impressão (uma por autorização registrada). */
+    public function folhas(Request $r, $id)
+    {
+        abort_unless((SupPermissao::pode('solicitar_autorizacao') || SupPermissao::pode('autorizar_pagamento')) && SupPermissao::podeEmp((int) $id), 403, 'Você não tem permissão para imprimir a autorização.');
+        $db = $this->db();
+        $aids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $r->query('aids')))))), 0, 60);
+        $folhas = [];
+        foreach ($db->table('sup_autorizacoes')->whereIn('id', $aids ?: [0])->where('emp_id', (int) $id)->orderBy('id')->get() as $a) {
+            $nota = SupAutorizacao::nota($db, (int) $id, (int) $a->nota_id);
+            if ($nota) { $folhas[] = ['nota' => $nota, 'det' => SupAutorizacao::detalhe($db, $nota), 'aut' => $a]; }
+        }
+        abort_unless($folhas, 404);
+        return $this->autorizacaoPdf($folhas, 'autorizacoes-de-pagamento.pdf', 'Autorizações de pagamento (' . count($folhas) . ')');
     }
 
     public function decidir(Request $r, $aid)
@@ -191,6 +315,14 @@ class SupAutorizacaoController extends Controller
         });
     }
 
+    /** Autorização(ões) de pagamento em PDF (mPDF); mais de uma sai 4 por folha. */
+    private function autorizacaoPdf(array $folhas, string $arquivo, string $titulo)
+    {
+        $html = view('suprimentos.autorizacao_pdf', ['folhas' => $folhas, 'por' => (int) request()->query('por')])->render();
+
+        return \App\Support\PdfSaida::html($html, $arquivo, $titulo, ['margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 10, 'shrink_tables_to_fit' => 0]);
+    }
+
     /** Autorização de pagamento para imprimir (com ou sem aprovação digital). */
     public function imprimir($id, $nid)
     {
@@ -199,7 +331,33 @@ class SupAutorizacaoController extends Controller
         $nota = SupAutorizacao::nota($db, (int) $id, (int) $nid);
         abort_unless($nota, 404);
         $ult = SupAutorizacao::disponivel($db) ? ($db->table('sup_autorizacoes')->where('nota_id', $nota->id)->whereIn('situacao', ['APROVADA', 'PENDENTE', 'RECUSADA'])->orderByRaw("FIELD(situacao,'APROVADA','PENDENTE','RECUSADA')")->orderByDesc('id')->first()) : null;
-        return view('suprimentos.autorizacao_imprimir', ['nota' => $nota, 'det' => SupAutorizacao::detalhe($db, $nota), 'aut' => $ult, 'emitidoPor' => (string) Auth::user()->name]);
+        return $this->autorizacaoPdf([['nota' => $nota, 'det' => SupAutorizacao::detalhe($db, $nota), 'aut' => $ult]], 'autorizacao-nf-' . preg_replace('/\W+/', '', (string) $nota->numero) . '.pdf', 'Autorização de pagamento – NF ' . $nota->numero);
+    }
+
+    /** Imprime de uma vez as autorizações dos títulos escolhidos no Financeiro (fluxo.N), uma folha por nota, para anexar ao fechamento de caixa. */
+    public function imprimirLote(Request $r)
+    {
+        abort_unless(SupPermissao::pode('solicitar_autorizacao') || SupPermissao::pode('autorizar_pagamento'), 403, 'Você não tem permissão para imprimir a autorização. Peça ao administrador para liberar em Permissões (seção Recebimento e notas).');
+        $db = $this->db();
+        $ns = array_slice(array_values(array_unique(array_filter(array_map('intval', (array) $r->input('ns', []))))), 0, 120);
+        if (!$ns || !SupAutorizacao::disponivel($db)) { return $this->paginaErro('Nenhum título selecionado.', 404); }
+        $notas = [];   // nota_id => emp_id
+        foreach ($db->table('sup_nota_parcelas as p')->join('sup_notas as n', 'n.id', '=', 'p.nota_id')->whereIn('p.fluxo_n', $ns)->where('n.situacao', 'LANCADA')->get(['n.id', 'n.emp_id']) as $l) { $notas[(int) $l->id] = (int) $l->emp_id; }
+        foreach ($db->table('sup_contrato_parcelas as p')->join('sup_contratos as c', 'c.id', '=', 'p.contrato_id')->whereIn('p.fluxo_n', $ns)->get(['p.id', 'c.emp_id']) as $l) { $notas[SupAutorizacao::CONTRATO + (int) $l->id] = (int) $l->emp_id; }   // medições/parcelas de contrato
+        $velhas = $db->table('fluxo')->whereIn('N', $ns)->whereNotNull('id_nfc')->pluck('id_nfc')->map(fn ($v) => SupAutorizacao::LEGADO + (int) $v)->all();
+        if ($velhas) {
+            foreach ($db->table('sup_autorizacoes')->whereIn('nota_id', $velhas)->get(['nota_id', 'emp_id']) as $l) { $notas[(int) $l->nota_id] = (int) $l->emp_id; }
+        }
+        $folhas = [];
+        foreach ($notas as $nid => $emp) {
+            if (!SupPermissao::podeEmp($emp)) { continue; }
+            $nota = SupAutorizacao::nota($db, $emp, $nid);
+            if (!$nota) { continue; }
+            $ult = $db->table('sup_autorizacoes')->where('nota_id', $nota->id)->whereIn('situacao', ['APROVADA', 'PENDENTE', 'RECUSADA'])->orderByRaw("FIELD(situacao,'APROVADA','PENDENTE','RECUSADA')")->orderByDesc('id')->first();
+            $folhas[] = ['nota' => $nota, 'det' => SupAutorizacao::detalhe($db, $nota), 'aut' => $ult];
+        }
+        if (!$folhas) { return $this->paginaErro('Os títulos marcados não são de notas de compra nem de medições/parcelas de contrato do Suprimentos (lançamentos manuais, ou notas ainda não lançadas, não têm folha de autorização). Marque outros títulos e tente de novo.', 404); }
+        return $this->autorizacaoPdf($folhas, 'autorizacoes-de-pagamento.pdf', 'Autorizações de pagamento (' . count($folhas) . ')');
     }
 
     // ------------------------------------------------------------------------------------------ pelo link, sem login
@@ -294,6 +452,6 @@ class SupAutorizacaoController extends Controller
         } catch (TerrenoException $e) {
             return $this->paginaErro($e->getMessage(), $e->getCode() >= 400 ? $e->getCode() : 404);
         }
-        return response()->view('suprimentos.danfe', ['x' => $x])->header('X-Robots-Tag', 'noindex');
+        return \App\Support\PdfSaida::danfeXml($x);
     }
 }

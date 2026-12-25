@@ -27,6 +27,7 @@
     function btn(attr, txt, cls, ic) { return '<button type="button" class="tz-btn ' + (cls || 'sm') + '" ' + attr + '>' + (ic ? '<i class="fas ' + ic + '"></i> ' : '') + txt + '</button>'; }
     // Botões só com ícone (a dica fica no title): ib = botão, ia = link
     function ib(attr, tit, ic, cls) { return '<button type="button" class="tz-btn sm ico ' + (cls || '') + '" title="' + tit + '" aria-label="' + tit + '" ' + attr + '><i class="fas ' + ic + '"></i></button>'; }
+    var CTR = 2000000000;   // medições/parcelas de contrato entram na autorização com id CTR + id da parcela (igual a SupAutorizacao::CONTRATO)
     var LEG = 1000000000;   // notas do cadastro antigo entram na autorização com id LEG + id da nota (igual a SupAutorizacao::LEGADO)
     function ia(href, tit, ic, cls, extra) { return '<a class="tz-btn sm ico ' + (cls || '') + '" ' + (extra || '') + ' title="' + tit + '" aria-label="' + tit + '" href="' + href + '"><i class="fas ' + ic + '"></i></a>'; }
     function tabela(cab, linhas, vazio) { return '<div class="tz-tw"><table class="tz-tbl"><thead><tr>' + cab.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + (linhas.length ? linhas.join('') : '<tr><td colspan="' + cab.length + '" class="tz-sub">' + esc(vazio || 'Nenhum registro.') + '</td></tr>') + '</tbody></table></div>'; }
@@ -35,8 +36,11 @@
     
     function lista(arr, tpl) { return $.map(arr, tpl).join(''); }
 
+    var _semSalv = false;
+    function reqLeve(metodo, endereco, dados, fd) { _semSalv = true; try { return req(metodo, endereco, dados, fd); } finally { _semSalv = false; } }
     function req(metodo, endereco, dados, fd) {
         var o = {url: endereco, type: metodo === 'GET' ? 'GET' : 'POST', dataType: 'json', headers: {'X-CSRF-TOKEN': token}};
+        if (_semSalv) { o.semSalvando = true; }
         if (fd) { if (metodo !== 'POST') fd.append('_method', metodo); o.data = fd; o.processData = false; o.contentType = false; }
         else if (metodo === 'GET') o.data = dados; else o.data = $.extend({_method: metodo}, dados);
         return $.ajax(o);
@@ -226,10 +230,17 @@
             $.when(depois ? depois(r) : (S.id ? carregar(S.id) : null)).then(function () { ok(r && r.message); });
         }, function (xhr) { S.ocupado = false; erro(xhr); });
     }
+    // Envio discreto: o modal fica aberto até a resposta, sem o aviso de tela cheia; o resultado vira um aviso pequeno no canto
+    function submeterLeve(m, $b, chamada, depois) {
+        if (!chamada || S.ocupado) return;
+        S.ocupado = true; var rot = $b.html(); m.$el.find('.tz-mf button').prop('disabled', true); $b.text('Salvando…');
+        chamada.then(function (r) { S.ocupado = false; m.close(); $.when(depois ? depois(r) : null).then(function () { if (r && r.message) toastLeve(r.message); }); },
+            function (xhr) { S.ocupado = false; m.$el.find('.tz-mf button').prop('disabled', false); $b.html(rot); erro(xhr); });
+    }
     function formModal(titulo, campos, valores, enviar, opts) {
         opts = opts || {};
         var corpo = (opts.aviso ? '<div class="tz-alert">' + opts.aviso + '</div>' : '') + '<div class="tz-fg">' + $.map(campos, function (f) { return campo(f, valores || {}); }).join('') + '</div>';
-        var m = modal(titulo, corpo, {sm: opts.sm, botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); }}, {t: opts.ok || 'Salvar', cls: opts.cls || 'primary', fn: function (mm) { submeter(mm, enviar(coletar(mm.$el), mm), opts.depois); }}]});
+        var m = modal(titulo, corpo, {sm: opts.sm, botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); }}, {t: opts.ok || 'Salvar', cls: opts.cls || 'primary', fn: function (mm, $b) { if (opts.leve) { submeterLeve(mm, $b, enviar(coletar(mm.$el), mm), opts.depois); } else { submeter(mm, enviar(coletar(mm.$el), mm), opts.depois); } }}]});
         if (opts.busca) buscaFornecedor(m);
         return m;
     }
@@ -249,6 +260,19 @@
     function carregar(id) {
         return req('GET', eu(id, '/dados')).then(function (r) { S.id = id; S.d = r; render(); }, function (xhr) { erro(xhr); });
     }
+    // Atualização silenciosa (sem recarregar a página nem mostrar "salvando"): mantém a rolagem; só roda na aba Recebimento, sem janela aberta nem campo em edição.
+    var _ultAtu = 0;
+    function atualizaQuieto(forcar) {
+        if (!S.id || S.tab !== 'recebimento' || S.ocupado || document.hidden) return;
+        if (!forcar && ($('.tz-modal-bg, .swal2-container').length || $('#supAba input:focus, #supAba select:focus').length || Date.now() - _ultAtu < 8000)) return;
+        _ultAtu = Date.now();
+        var y = window.pageYOffset;
+        _semSalv = true; var p; try { p = carregar(S.id); } finally { _semSalv = false; }
+        p.then(function () { window.scrollTo(0, y); });
+    }
+    setInterval(function () { atualizaQuieto(false); }, 20000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) atualizaQuieto(false); });
+    window.addEventListener('focus', function () { atualizaQuieto(false); });
     function abrir(id) { if (S.inline) $('#supPerm').addClass('tz-hide'); else $('#supPainel,#supPerm').addClass('tz-hide'); $('#supDetalhe').removeClass('tz-hide').html('<div class="tz-sub" style="padding:30px">Carregando...</div>'); S.tab = 'painel'; carregar(id); }
     // Filtro por empreendimento no topo: troca o empreendimento mantendo a aba aberta.
     function seletorEmp() {
@@ -263,7 +287,7 @@
         req('GET', eu(id, '/dados')).then(function (r) { S.id = id; S.d = r; S.tab = aba; render(); }, function (xhr) { erro(xhr); render(); });
     });
     function voltar() { window.location.href = C.base; }
-    var ABAS = [['painel', 'Painel'], ['plano', 'Plano de compras'], ['solicitacoes', 'Solicitações'], ['cotacoes', 'Cotações'], ['pedidos', 'Pedidos'], ['recebimento', 'Recebimento e notas'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['fornecedores', 'Fornecedores'], ['controle', 'Controle orçamentário'], ['relatorios', 'Relatórios'], ['auditoria', 'Auditoria'], ['alcadas', 'Alçadas'], ['historico', 'Histórico']];
+    var ABAS = [['painel', 'Painel'], ['plano', 'Plano de compras'], ['solicitacoes', 'Solicitações'], ['cotacoes', 'Cotações'], ['pedidos', 'Pedidos'], ['recebimento', 'Recebimento e notas'], ['contratos', 'Contratos'], ['fornecedores', 'Fornecedores'], ['controle', 'Controle orçamentário'], ['relatorios', 'Relatórios'], ['auditoria', 'Auditoria'], ['alcadas', 'Alçadas'], ['historico', 'Histórico']];
     var HELP = {
         painel: 'Origem e situação do plano de compras: o orçamento aprovado, o plano vigente (fotografia imutável) e o que está pendente. Cada plano novo supera o anterior sem alterá-lo.',
         plano: 'Itens do plano com quantidade orçada, já solicitada e saldo. A quantidade orçada é a líquida do orçamento (já descontados estoque e pedidos a receber na data da geração).',
@@ -673,9 +697,9 @@
     $(document).on('click', '[data-cotdoc]', function () {
         var fid = Number($(this).data('cotdoc')), c = $.grep(S.d.cotacoes, function (x) { return $.grep(x.mapa.fornecedores, function (f) { return f.id == fid; }).length; })[0];
         $('.tz-modal-bg').last().remove();
-        formModal('Documento da proposta', [{n: 'arquivo', l: 'Arquivo (PDF, JPG ou PNG, até 20 MB)', c: 'full', t: 'file'}], {}, function (x, m) {
-            var f = m.$el.find('[name=arquivo]')[0].files[0]; if (!f) { erro(['Selecione o arquivo.']); return null; }
-            var fd = new FormData(); fd.append('arquivo', f); return req('POST', eu(S.id, '/cotacoes/' + c.id + '/fornecedores/' + fid + '/documentos'), null, fd);
+        formModal('Documento da proposta', [{n: 'arquivo', l: 'Arquivo (opcional — PDF, JPG ou PNG, até 20 MB)', c: 'full', t: 'file'}], {}, function (x, m) {
+            var f = m.$el.find('[name=arquivo]')[0].files[0];
+            var fd = new FormData(); if (f) fd.append('arquivo', f); return req('POST', eu(S.id, '/cotacoes/' + c.id + '/fornecedores/' + fid + '/documentos'), null, fd);
         }, {sm: true, ok: 'Enviar', depois: function () { return carregar(S.id).then(function () { S.tab = 'cotacoes'; render(); abrirCotacao(c.id); }); }, aviso: 'O arquivo recebe SHA-256 e fica preservado junto à proposta.'});
     });
     function formAdjudicar(c) {
@@ -834,8 +858,12 @@
         var d = S.d, todos = recLinhas(), f = S.recf || 'abertos', recs = d.recebimentos || [], cfg = d.recebimento_cfg || {};
         var lista = todos;
         var notas = $.map(d.notas || [], function (n) {
-            var abertas = $.grep(n.parcelas, function (x) { return x.situacao === 'ABERTA'; }).length, pagas = $.grep(n.parcelas, function (x) { return x.situacao === 'PAGA'; }).length;
-            return {tx: [n.numero, n.fornecedor_nome].join(' '), origem: 'plano', id: n.id, numero: n.numero + (n.serie ? '/' + n.serie : ''), data: n.emissao, via: n.origem === 'XML' ? 'XML' : 'manual', fornecedor: n.fornecedor_nome, total: n.valor_total, np: n.parcelas.length, pagas: pagas, abertas: abertas, pedidos: '', lancada: n.situacao === 'LANCADA', sit: (cfg.situacoesNota || {})[n.situacao] || n.situacao, aut: n.autorizacao || null};
+            var abertas = $.grep(n.parcelas, function (x) { return x.situacao === 'ABERTA'; }).length, pagas = $.grep(n.parcelas, function (x) { return x.situacao === 'PAGA'; }).length, pc = null;
+            if (n.origem === 'CONTRATO') {   // a nota de contrato não tem parcelas próprias: o título e a autorização estão na medição/parcela do contrato
+                $.each(((d.financeiro || {}).contratos || []), function (_, c) { if (Number(c.id) === Number(n.contrato_id)) { $.each(c.parcelas || [], function (_, p) { if (Number(p.ordem) === Number(n.parcela_ordem)) pc = p; }); } });
+                if (pc) { pagas = pc.situacao === 'PAGA' ? 1 : 0; abertas = pagas ? 0 : 1; }
+            }
+            return {tx: [n.numero, n.fornecedor_nome].join(' '), origem: 'plano', id: n.id, numero: n.numero + (n.serie ? '/' + n.serie : ''), data: n.emissao, via: n.origem === 'CONTRATO' ? 'contrato ' + (n.contrato_numero || '') : (n.origem === 'XML' ? 'XML' : 'manual'), ctr: n.origem === 'CONTRATO', fornecedor: n.fornecedor_nome, total: n.valor_total, np: pc ? 1 : n.parcelas.length, pagas: pagas, abertas: abertas, pedidos: '', lancada: n.situacao === 'LANCADA', sit: (cfg.situacoesNota || {})[n.situacao] || n.situacao, aut: pc ? (pc.autorizacao || null) : (n.autorizacao || null), pid: pc && pc.fluxo_n ? Number(pc.id) : 0, ppaga: !!(pc && pc.situacao === 'PAGA')};
         });
         $.each((d.fora_plano || {}).notas || [], function (_, n) {
             notas.push({tx: [n.numero, n.fornecedor, n.pedidos].join(' '), origem: 'fora', id: n.id, aut: n.autorizacao || null, numero: n.numero + (n.serie ? '/' + n.serie : ''), data: n.emissao, via: 'solicitação', fornecedor: n.fornecedor, total: n.total, np: n.parcelas, pagas: 0, abertas: n.parcelas, pedidos: n.pedidos, lancada: true, sit: 'Lançada', url: n.url});
@@ -852,25 +880,32 @@
         h += sec('Pedidos para receber', acoes) + rcBarra() + '<div class="sl-top" style="gap:8px"><div class="sl-chips" id="recChips">' + recChips(todos) + '</div></div>' +
             '<div class="rc-list" data-rcl="ped">' + (linhasPed.length ? linhasPed.join('') : '<div class="sl-vazio">' + (f === 'abertos' && todos.length ? 'Nenhum pedido a receber. Use "Todos" para ver os já recebidos.' : 'Nenhum pedido emitido. O recebimento começa no pedido emitido (aba Pedidos).') + '</div>') + '</div>';
         var linhasNota = $.map(notas, function (n) {
-            var ac = n.origem === 'plano' ? ib('data-nota="' + n.id + '"', 'Ver itens, parcelas e chave da nota', 'fa-eye') + ' ' + ia(eu(S.id, '/notas/' + n.id + '/danfe'), (n.via === 'XML' ? 'Abrir o DANFE gerado do XML guardado' : 'Abrir o DANFE do lançamento manual'), 'fa-file-invoice', '', 'target="_blank" rel="noopener"') + (n.lancada && can('cancelar_nota') ? ' ' + ib('data-notacanc="' + n.id + '"', 'Cancelar a nota', 'fa-ban', 'danger') : '') : ia(esc(voltaPara(n.url)), 'Abrir a nota no cadastro antigo', 'fa-external-link-alt') + ' ' + ia(eu(S.id, '/notas/legado/' + n.id + '/danfe'), 'Abrir o DANFE da nota do cadastro antigo', 'fa-file-invoice', '', 'target="_blank" rel="noopener"');
-            if (n.origem === 'plano' && n.lancada && (can('solicitar_autorizacao') || can('autorizar_pagamento'))) {
+            var ac = n.ctr ? ib('data-nota="' + n.id + '"', 'Ver a medição que gerou esta nota (somente consulta)', 'fa-eye') : n.origem === 'plano' ? ib('data-nota="' + n.id + '"', 'Ver itens, parcelas e chave da nota', 'fa-eye') + ' ' + ia(eu(S.id, '/notas/' + n.id + '/danfe'), (n.via === 'XML' ? 'Abrir o DANFE gerado do XML guardado' : 'Abrir o DANFE do lançamento manual'), 'fa-file-invoice', '', 'target="_blank" rel="noopener"') + (n.lancada && can('cancelar_nota') ? ' ' + ib('data-notacanc="' + n.id + '"', 'Cancelar a nota', 'fa-ban', 'danger') : '') : ia(esc(voltaPara(n.url)), 'Abrir a nota no cadastro antigo', 'fa-external-link-alt') + ' ' + ia(eu(S.id, '/notas/legado/' + n.id + '/danfe'), 'Abrir o DANFE da nota do cadastro antigo', 'fa-file-invoice', '', 'target="_blank" rel="noopener"');
+            if (n.origem === 'plano' && !n.ctr && n.lancada && (can('solicitar_autorizacao') || can('autorizar_pagamento'))) {
                 ac += ' ' + ia(eu(S.id, '/notas/' + n.id + '/autorizacao'), 'Imprimir a autorização de pagamento', 'fa-print', '', 'target="_blank" rel="noopener"');
                 var aSit = n.aut ? n.aut.situacao : '';
                 if (can('solicitar_autorizacao') && aSit !== 'APROVADA' && aSit !== 'PENDENTE') ac += ' ' + ib('data-autsol="' + n.id + '"', aSit ? 'Pedir autorização de novo ao diretor' : 'Pedir autorização ao diretor', 'fa-paper-plane', 'primary');
-                if (can('solicitar_autorizacao') && aSit === 'PENDENTE' && n.aut) ac += ' ' + ib('data-autreenv="' + n.aut.id + '"', 'Reenviar o pedido ao diretor (e-mail e novo link)', 'fa-redo', 'primary');
+                if (can('solicitar_autorizacao') && aSit === 'PENDENTE' && n.aut) ac += ' ' + autPend(n.aut);
+            }
+            if (n.ctr && n.pid && n.lancada && !n.ppaga && (can('solicitar_autorizacao') || can('autorizar_pagamento'))) {   // nota do contrato: o pedido é da medição/parcela (CTR + id)
+                var cid3 = CTR + n.pid, aSit3 = n.aut ? n.aut.situacao : '';
+                ac += ' ' + ia(eu(S.id, '/notas/' + cid3 + '/autorizacao'), 'Imprimir a autorização de pagamento', 'fa-print', '', 'target="_blank" rel="noopener"');
+                if (can('solicitar_autorizacao') && aSit3 !== 'APROVADA' && aSit3 !== 'PENDENTE') ac += ' ' + ib('data-autsol="' + cid3 + '"', aSit3 ? 'Pedir autorização de novo ao diretor' : 'Pedir autorização ao diretor', 'fa-paper-plane', 'primary');
+                if (can('solicitar_autorizacao') && aSit3 === 'PENDENTE' && n.aut) ac += ' ' + autPend(n.aut);
             }
             if (n.origem === 'fora' && n.lancada && (can('solicitar_autorizacao') || can('autorizar_pagamento'))) {
                 var lid = LEG + n.id, aSit2 = n.aut ? n.aut.situacao : '';
                 ac += ' ' + ia(eu(S.id, '/notas/' + lid + '/autorizacao'), 'Imprimir a autorização de pagamento', 'fa-print', '', 'target="_blank" rel="noopener"');
                 if (can('solicitar_autorizacao') && aSit2 !== 'APROVADA' && aSit2 !== 'PENDENTE') ac += ' ' + ib('data-autsol="' + lid + '"', aSit2 ? 'Pedir autorização de novo ao diretor' : 'Pedir autorização ao diretor', 'fa-paper-plane', 'primary');
-                if (can('solicitar_autorizacao') && aSit2 === 'PENDENTE' && n.aut) ac += ' ' + ib('data-autreenv="' + n.aut.id + '"', 'Reenviar o pedido ao diretor (e-mail e novo link)', 'fa-redo', 'primary');
+                if (can('solicitar_autorizacao') && aSit2 === 'PENDENTE' && n.aut) ac += ' ' + autPend(n.aut);
             }
             var pct = n.np ? Math.round(100 * n.pagas / n.np) : 0;
-            return '<div class="rc-row rc-not rc-' + (n.lancada ? 'TOTAL' : 'ENCERRADO') + '"' + rcAttr(n.tx, String(n.data || '').substr(0, 10), n.lancada ? 'LANCADA' : 'CANCELADA', true) + '><div class="rc-id"><b>NF ' + esc(n.numero) + '</b><div class="tz-sub">' + fmtData(n.data) + ' · ' + esc(n.via) + '</div></div><div class="rc-f">' + esc(n.fornecedor) + (n.pedidos ? '<div class="tz-sub">pedido ' + esc(n.pedidos) + '</div>' : '') + '</div>' +
+            return '<div class="rc-row rc-not rc-' + (n.lancada ? 'TOTAL' : 'ENCERRADO') + '"' + rcAttr(n.tx, String(n.data || '').substr(0, 10), n.lancada ? 'LANCADA' : 'CANCELADA', true) + '><div class="rc-id"><b>NF ' + esc(n.numero) + '</b><div class="tz-sub">' + fmtData(n.data) + ' · ' + esc(n.via) + '</div></div><div class="rc-f">' + esc(n.fornecedor) + (n.ctr ? '<div>' + badge('Do contrato · somente consulta', 'blue') + '</div>' : '') + (n.pedidos ? '<div class="tz-sub">pedido ' + esc(n.pedidos) + '</div>' : '') + '</div>' +
                 '<div><div class="cot-prog"><div class="cot-bar"><i class="ok" style="width:' + pct + '%"></i></div><span>' + n.np + ' parcela(s)</span></div><div class="tz-sub">' + n.abertas + ' a pagar · ' + n.pagas + ' paga(s)</div></div>' +
                 '<div class="rc-mt"><span>Total da nota</span><b>' + brl(n.total) + '</b></div><div>' + badge(n.sit, n.lancada ? 'green' : 'red') + autBadge(n) + '</div><div class="rc-ac">' + ac + '</div></div>';
         });
-        h += sec('Notas fiscais de compra', '') + '<div class="rc-list" data-rcl="not">' + (linhasNota.length ? linhasNota.join('') : '<div class="sl-vazio">Nenhuma nota lançada.</div>') + '</div>';
+        var qPend = can('solicitar_autorizacao') ? elegiveisAut().length : 0;
+        h += sec('Notas fiscais de compra', qPend ? btn('id="supAutTodas" title="Reúne num só pedido tudo o que está lançado e ainda sem autorização (notas, notas antigas e medições de contrato)"', 'Pedir autorização do que falta (' + qPend + ')', 'primary sm', 'fa-paper-plane') : '') + '<div class="rc-list" data-rcl="not">' + (linhasNota.length ? linhasNota.join('') : '<div class="sl-vazio">Nenhuma nota lançada.</div>') + '</div>';
         var linhasRec = $.map(recs, function (r) {
             var det = $.map(r.itens, function (i) { return esc(i.descricao) + ': ' + q4(i.quantidade) + (Number(i.excesso) > 0 ? ' <b style="color:#c2410c">(+' + q4(i.excesso) + ' acima)</b>' : '') + (Number(i.divergencia_preco) ? ' <b style="color:#c2410c">(preço diferente)</b>' : ''); }).join('<br>');
             var ac = r.situacao === 'REGISTRADO' && !r.nota_id && r.origem === 'MODULO' && can('receber') ? btn('data-reccanc="' + r.id + '"', 'Cancelar', 'danger sm') : '';
@@ -883,59 +918,114 @@
     }
     $(document).on('click', '#recChips [data-recf]', function () { S.recf = String($(this).data('recf')); $('#recChips').html(recChips(recLinhas())); recFiltra(); });
     // ---- autorização de pagamento (diretor): selo, pedido por link/e-mail e impressão
+    // pedido pendente: por impressão, falta registrar a folha assinada; por link, dá para reenviar
+    function autPend(a) { return a.via === 'PAPEL' ? ib('data-autassin="' + a.id + '"', 'Registrar a folha assinada pelo diretor (libera o pagamento)', 'fa-file-signature', 'primary') : ib('data-autreenv="' + a.id + '"', 'Reenviar o pedido ao diretor (e-mail e novo link)', 'fa-redo', 'primary'); }
+    $(document).on('click', '[data-autassin]', function () {
+        var aid = Number($(this).data('autassin'));
+        Swal.fire({title: 'Registrar a folha assinada?', icon: 'question', type: 'question', showCancelButton: true, confirmButtonText: 'Registrar e liberar', cancelButtonText: 'Voltar', showLoaderOnConfirm: true,
+            html: '<div style="font-size:13px;color:#64748b;margin-bottom:8px">Confirme que a folha impressa voltou <b>assinada pelo diretor</b>. O pagamento será liberado.</div><input id="autObsA" class="swal2-input" placeholder="Observação (opcional)" style="margin:0;width:100%">',
+            preConfirm: function () { return req('POST', C.base + '/autorizacoes/' + aid + '/assinada', {obs: $('#autObsA').val()}).then(function (j) { return j; }, function (x) { Swal.showValidationMessage(errosDe(x).join(' ')); return false; }); }
+        }).then(function (r) { if (r && r.value) { atualizaQuieto(true); } });
+    });
     function autBadge(n) {
         var a = n.aut; if (!n.lancada || !(can('solicitar_autorizacao') || can('autorizar_pagamento') || can('configurar_autorizacao'))) return '';
         if (!a) return '<div class="tz-sub" style="margin-top:3px"><i class="fas fa-file-signature"></i> sem autorização</div>';
-        var m = {APROVADA: ['green', 'Autorizada'], PENDENTE: ['orange', 'Aguarda diretor'], VENCIDA: ['red', 'Pedido vencido'], RECUSADA: ['red', 'Recusada'], CANCELADA: ['', 'Pedido cancelado']}[a.situacao] || ['', a.situacao];
-        var t = a.situacao === 'APROVADA' ? 'por ' + a.por + ' em ' + fmtDH(a.em) + ' · código ' + a.codigo : (a.situacao === 'PENDENTE' ? 'enviada a ' + a.destinatario + ' · vale até ' + fmtDH(a.expira_em) : (a.motivo || ''));
+        var m = {APROVADA: ['green', a.via === 'PAPEL' ? 'Autorizada (impressa)' : 'Autorizada'], PENDENTE: ['orange', a.via === 'PAPEL' ? 'Aguarda folha assinada' : 'Aguarda diretor'], VENCIDA: ['red', 'Pedido vencido'], RECUSADA: ['red', 'Recusada'], CANCELADA: ['', 'Pedido cancelado']}[a.situacao] || ['', a.situacao];
+        var t = a.situacao === 'APROVADA' ? 'por ' + a.por + ' em ' + fmtDH(a.em) + ' · código ' + a.codigo : (a.situacao === 'PENDENTE' ? (a.via === 'PAPEL' ? 'folha impressa para ' + a.destinatario + ' assinar · vale até ' : 'enviada a ' + a.destinatario + ' · vale até ') + fmtDH(a.expira_em) : (a.motivo || ''));
         return '<div style="margin-top:3px" title="' + esc(t) + '">' + badge(m[1], m[0]) + '</div>';
     }
-    $(document).on('click', '[data-autsol]', function () {
-        var pre = Number($(this).data('autsol'));
-        var elegiveis = $.grep(S.d.notas || [], function (n) { var a = n.autorizacao; return n.situacao === 'LANCADA' && (!a || (a.situacao !== 'APROVADA' && a.situacao !== 'PENDENTE')); });
+    $(document).on('click', '#supAutTodas', function () { pedirAut(0); });
+    $(document).on('click', '[data-autsol]', function () { pedirAut(Number($(this).data('autsol'))); });
+    // Medições/parcelas de contrato com título lançado que ainda não têm pedido aprovado ou pendente
+    function medicoesElegiveis() {
+        var out = [];
+        $.each((S.d.financeiro || {}).contratos || [], function (i, c) {
+            $.each(c.parcelas || [], function (j, p) {
+                var a = p.autorizacao; if (!p.fluxo_n || p.situacao === 'PAGA' || (a && (a.situacao === 'APROVADA' || a.situacao === 'PENDENTE'))) return;
+                out.push({id: CTR + Number(p.id), rot: (c.pagamento === 'MEDICAO' ? 'Medição ' : 'Parcela ') + p.ordem + ' · ' + c.numero, numero: c.numero + ' ' + p.ordem, fornecedor_nome: c.fornecedor, valor_total: p.valor_liquido !== null ? p.valor_liquido : p.valor});
+            });
+        });
+        return out;
+    }
+    // Ao abrir a folha para imprimir (nova aba), fecha esta janela do mesmo jeito que o botão Fechar (inclusive o retorno à tela de origem)
+    $(document).on('click', '#autAbrirFolha', function () { var $bg = $(this).closest('.tz-modal-bg'); setTimeout(function () { $bg.find('.tz-mf .tz-btn').first().trigger('click'); }, 200); });
+    // volta: o que fazer ao fechar o link gerado (padrão: voltar à aba Recebimento); quieto: não reclama se não houver diretor/nada a pedir (uso automático após a medição)
+    function elegiveisAut() {
+        var elegiveis = $.grep(S.d.notas || [], function (n) { var a = n.autorizacao; return n.situacao === 'LANCADA' && n.origem !== 'CONTRATO' && (!a || (a.situacao !== 'APROVADA' && a.situacao !== 'PENDENTE')); });
         elegiveis = elegiveis.concat($.map((S.d.fora_plano || {}).notas || [], function (n) {   // notas do cadastro antigo
             var a = n.autorizacao; if (a && (a.situacao === 'APROVADA' || a.situacao === 'PENDENTE')) return null;
             return {id: LEG + n.id, numero: n.numero, serie: n.serie, fornecedor_nome: n.fornecedor, valor_total: n.total};
         }));
-        if (!elegiveis.length) { erro(['Não há nota lançada sem autorização.']); return; }
+        return elegiveis.concat(medicoesElegiveis());
+    }
+    function pedirAut(pre, volta, quieto) {
+        S.autVolta = volta || null;
+        var elegiveis = elegiveisAut();
+        if (!elegiveis.length) { if (!quieto) erro(['Não há nota nem medição lançada sem autorização.']); return; }
         req('GET', eu(S.id, '/autorizacoes/diretores')).then(function (r) {
             var dirs = r.diretores || [];
-            if (!dirs.length) { erro(['Nenhum usuário tem a permissão "autorizar pagamento" nesta empresa. Para liberar: botão Permissões (no topo de Suprimentos), escolha o diretor na lista à esquerda, role até a seção "Recebimento e notas" e marque "Diretor: aprovar ou recusar a autorização de pagamento".']); return; }
-            var corpo = '<div class="sf-nota" style="margin:0 0 10px"><i class="fas fa-info-circle"></i> O diretor recebe um link, vê o DANFE, o pedido, o orçamento e a solicitação e aprova ou recusa. O pagamento só é liberado depois da aprovação, se o bloqueio estiver ligado.</div>' +
-                '<div class="tz-fg">' + campo({n: 'diretor_id', l: 'Diretor', c: 'full', t: 'select', o: $.map(dirs, function (u) { return {id: u.id, nome: u.name + (u.email ? ' — ' + u.email : ' — sem e-mail')}; })}, {diretor_id: dirs[0].id}) +
-                '</div>' +
-                '<div class="aut-opc"><div class="aut-dias"><label for="autDias">Validade (dias)</label><input class="tz-in" id="autDias" name="dias" value="7" inputmode="numeric"></div>' +
-                '<label class="aut-email"><input type="checkbox" id="autEmail" checked> <i class="far fa-envelope"></i> Enviar também por e-mail ao diretor</label></div>' +
-                '<div class="aut-cab"><div class="xp-tit"><i class="fas fa-file-invoice-dollar"></i> Notas neste pedido <small>(marque as que vão juntas no mesmo link)</small></div><span><button type="button" id="autTodas">Marcar todas</button><button type="button" id="autNenhuma">Limpar</button></span></div>' +
+            if (!dirs.length) { if (quieto) return; erro(['Nenhum usuário tem a permissão "autorizar pagamento" nesta empresa. Para liberar: botão Permissões (no topo de Suprimentos), escolha o diretor na lista à esquerda, role até a seção "Recebimento e notas" e marque "Diretor: aprovar ou recusar a autorização de pagamento".']); return; }
+            var corpo = '<div class="aut-modo" id="autModoBox"><label class="on"><input type="radio" name="autModo" value="link" checked><i class="fas fa-paper-plane"></i><span><b>Enviar ao diretor</b><small>Link e e-mail: ele aprova com a senha</small></span></label>' +
+                '<label><input type="radio" name="autModo" value="papel"><i class="fas fa-print"></i><span><b>Imprimir para assinar</b><small>Folha em PDF, assinada no papel</small></span></label></div>' +
+                '<div class="sf-nota aut-info" id="autAvisoLink"><i class="fas fa-info-circle"></i> O diretor recebe um link, vê o DANFE, o pedido, o orçamento e a solicitação e aprova ou recusa. O pagamento só é liberado depois da aprovação, se o bloqueio estiver ligado.</div>' +
+                '<div class="sf-nota aut-info" id="autAvisoPapel" style="display:none"><i class="fas fa-print"></i> A folha sai em PDF para o diretor assinar no papel. A nota fica <b>aguardando a folha assinada</b> (o Financeiro mostra "Aguarda assinatura") e o pagamento só é liberado quando você clicar em <b>Registrar a folha assinada</b> na nota.</div>' +
+                '<div class="aut-linha"><div class="aut-dir"><label>Diretor <span id="autDirRot">que autoriza</span></label>' +
+                '<div class="tz-fg">' + campo({n: 'diretor_id', l: '', c: 'full', t: 'select', o: $.map(dirs, function (u) { return {id: u.id, nome: u.name + (u.email ? ' — ' + u.email : ' — sem e-mail')}; })}, {diretor_id: dirs[0].id}) + '</div></div>' +
+                '<div class="aut-dias" id="autOpcLink"><label for="autDias">Validade (dias)</label><input class="tz-in" id="autDias" name="dias" value="7" inputmode="numeric"></div></div>' +
+                '<label class="aut-email aut-mail" id="autOpcMail"><input type="checkbox" id="autEmail" checked> <i class="far fa-envelope"></i> Enviar também por e-mail ao diretor</label>' +
+                '<div class="aut-cab"><div class="xp-tit"><i class="fas fa-file-invoice-dollar"></i> Notas e medições neste pedido <small>(marque as que vão juntas no mesmo pedido)</small></div><span><button type="button" id="autTodas">Marcar todas</button><button type="button" id="autNenhuma">Limpar</button></span></div>' +
                 (elegiveis.length > 6 ? '<input class="tz-in aut-busca" id="autBusca" placeholder="Buscar por nota ou fornecedor">' : '') +
                 '<div class="aut-lista">' +
-                $.map(elegiveis, function (n) { return '<label class="aut-item' + (n.id === pre ? ' on' : '') + '" data-tx="' + esc((n.numero + ' ' + n.fornecedor_nome).toLowerCase()) + '"><input type="checkbox" class="autNota" value="' + n.id + '" data-v="' + Number(n.valor_total || 0) + '"' + (n.id === pre ? ' checked' : '') + '><span><b class="nf">NF ' + esc(n.numero) + (n.serie ? '/' + esc(n.serie) : '') + '</b><span class="fn">' + esc(n.fornecedor_nome) + '</span></span><span class="vl">' + brl(n.valor_total) + '</span></label>'; }).join('') + '</div>' +
+                $.map(elegiveis, function (n) { return '<label class="aut-item' + (n.id === pre ? ' on' : '') + '" data-tx="' + esc((n.numero + ' ' + n.fornecedor_nome).toLowerCase()) + '"><input type="checkbox" class="autNota" value="' + n.id + '" data-v="' + Number(n.valor_total || 0) + '"' + (n.id === pre ? ' checked' : '') + '><span><b class="nf">' + esc(n.rot || ('NF ' + n.numero + (n.serie ? '/' + n.serie : ''))) + '</b><span class="fn">' + esc(n.fornecedor_nome) + '</span></span><span class="vl">' + brl(n.valor_total) + '</span></label>'; }).join('') + '</div>' +
                 '<div class="aut-rod"><span><b id="autQt">0</b> nota(s) selecionada(s)</span><span>Total: <b id="autTot">R$ 0,00</b></span></div>';
             var mAut = modal('Pedir autorização de pagamento', corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (m) { m.close(); }}, {t: 'Gerar link', cls: 'primary', fn: function (m) {
                 var ids = m.$el.find('.autNota:checked').map(function () { return this.value; }).get();
                 if (!ids.length) { erro(['Marque ao menos uma nota.']); return; }
+                if (m.$el.find('input[name=autModo]:checked').val() === 'papel') {
+                    if (S.ocupado) return; S.ocupado = true;
+                    req('POST', eu(S.id, '/autorizacoes/impressa'), {diretor_id: m.$el.find('[name=diretor_id]').val(), nota_ids: ids}).then(function (res) {
+                        S.ocupado = false; m.close(); atualizaQuieto(true);
+                        modal('Folha de autorização pronta', '<div class="aut-ok"><div class="aut-ok-ic"><i class="fas fa-check"></i></div><div><b>' + res.qtd + ' nota(s) aguardando a folha assinada</b><small>Diretor que assina: ' + esc(res.diretor) + '</small></div></div>' +
+                            '<div class="aut-ok-lista">' + $.map(res.notas || [], function (n) { return '<div><span><b>' + esc(n.rotulo) + '</b> · ' + esc(n.fornecedor) + '</span><b>' + brl(n.total) + '</b></div>'; }).join('') + '</div>' +
+                            (res.qtd > 1 ? '<div class="aut-ok-tit">Notas por página</div>' : '') +
+                            (res.qtd > 1 ? '<div class="aut-pgs" id="autPgs">' : '<div class="aut-pgs" id="autPgs" style="display:none">') + $.map([[1, 'Folha inteira', 'Uma nota por página'], [2, '2 por página', 'Duas notas, uma sobre a outra'], [4, '4 por página', 'Quatro notas, em grade']], function (o) {
+                                var pad = res.qtd > 1 ? 4 : 1; return '<label' + (o[0] === pad ? ' class="on"' : '') + '><input type="radio" name="autPor" value="' + o[0] + '"' + (o[0] === pad ? ' checked' : '') + '><span class="pg pg' + o[0] + '">' + new Array(o[0] + 1).join('<i></i>') + '</span><b>' + o[1] + '</b><small>' + o[2] + '</small></label>';
+                            }).join('') + '</div>' +
+                                                        '<ol class="aut-passos"><li>Imprima a folha.</li><li>Colha a assinatura do diretor.</li><li>Na nota, clique em <b>Registrar a folha assinada</b>: só então o pagamento é liberado.</li></ol>' +
+                            '<a class="tz-btn primary aut-abrir" id="autAbrirFolha" target="_blank" rel="noopener" href="' + esc(res.url) + (res.qtd > 1 ? '&por=4' : '') + '"><i class="fas fa-print"></i> Abrir a folha para imprimir</a>', {sm: true, botoes: [{t: 'Fechar', fn: function (m2) { m2.close(); if (S.autVolta) { var vf = S.autVolta; S.autVolta = null; vf(); } else recVolta(); }}]})
+                            .$el.on('change', 'input[name=autPor]', function () { $('#autPgs label').removeClass('on').has('input:checked').addClass('on'); $('#autAbrirFolha').attr('href', res.url + '&por=' + this.value); }).$el.on('change', '#autPor', function () { $('#autAbrirFolha').attr('href', res.url + '&por=' + this.value); });
+                    }, function (xhr) { S.ocupado = false; erro(xhr); });
+                    return;
+                }
                 var x = coletar(m.$el); x.nota_ids = ids; x.enviar_email = m.$el.find('#autEmail').is(':checked') ? 1 : 0;
                 if (S.ocupado) return; S.ocupado = true;
                 req('POST', eu(S.id, '/autorizacoes'), x).then(function (res) {
-                    S.ocupado = false; m.close(); mostrarLinkAut(res);
+                    S.ocupado = false; m.close(); atualizaQuieto(true); mostrarLinkAut(res);
                 }, function (xhr) { S.ocupado = false; erro(xhr); });
             }}]});
             var $m = mAut.$el;
             function somar() { var qt = 0, tot = 0; $m.find('.autNota').each(function () { var on = this.checked; $(this).closest('.aut-item').toggleClass('on', on); if (on) { qt++; tot += Number($(this).data('v')) || 0; } }); $m.find('#autQt').text(qt); $m.find('#autTot').text(brl(tot)); }
             $m.on('change', '.autNota', somar);
+            $m.on('change', 'input[name=autModo]', function () {
+                $m.find('.aut-modo label').removeClass('on').has('input:checked').addClass('on');
+                var papel = $m.find('input[name=autModo]:checked').val() === 'papel';
+                $m.find('#autOpcLink, #autOpcMail, #autAvisoLink').toggle(!papel); $m.find('#autAvisoPapel').toggle(papel); $m.find('#autDirRot').text(papel ? 'que vai assinar' : 'que autoriza');
+                $m.find('button').filter(function () { return /Gerar link|Gerar folha/.test($(this).text()); }).text(papel ? 'Gerar folha para imprimir' : 'Gerar link');
+            });
             $m.on('click', '#autTodas', function () { $m.find('.aut-item:visible .autNota').prop('checked', true); somar(); });
             $m.on('click', '#autNenhuma', function () { $m.find('.autNota').prop('checked', false); somar(); });
             $m.on('input', '#autBusca', function () { var t = String(this.value || '').toLowerCase().trim(); $m.find('.aut-item').each(function () { $(this).toggle(!t || String($(this).data('tx')).indexOf(t) >= 0); }); });
+            if (elegiveis.length === 1 && !$m.find('.autNota:checked').length) { $m.find('.autNota').prop('checked', true); }
             somar();
         }, function (xhr) { erro(xhr); });
-    });
+    }
     function mostrarLinkAut(res) {
                     var wa = 'https://wa.me/?text=' + encodeURIComponent(res.texto);
                     var info = res.email ? '<div class="sf-nota" style="margin:0 0 8px;' + (res.email.ok ? '' : 'background:#fff4f4;border-color:#f3c4c4') + '"><i class="fas fa-envelope"></i> ' + esc(res.email.msg) + '</div>' : '';
                     modal(res.reenvio ? 'Pedido reenviado' : 'Link de autorização gerado', info + '<div class="tz-sub" style="margin-bottom:6px">Para <b>' + esc(res.diretor) + '</b> · ' + res.notas.length + ' nota(s): ' + esc($.map(res.notas, function (n) { return n.rotulo; }).join('; ')) + '</div>' +
                         '<input class="tz-in" id="autLink" readonly value="' + esc(res.link) + '" onclick="this.select()" style="font-family:Consolas,monospace;font-size:12px">' +
                         '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="tz-btn primary sm" id="autCopiar"><i class="far fa-copy"></i> Copiar link</button><a class="tz-btn sm" target="_blank" rel="noopener" href="' + wa + '"><i class="fab fa-whatsapp"></i> Abrir no WhatsApp</a></div>' +
-                        '<div class="tz-sub" style="margin-top:10px">Quem tem o link consegue aprovar: envie só ao diretor. O pedido pode ser cancelado em Autorizações.</div>', {sm: true, botoes: [{t: 'Fechar', fn: function (m2) { m2.close(); recVolta(); }}]})
+                        '<div class="tz-sub" style="margin-top:10px">Quem tem o link consegue aprovar: envie só ao diretor. O pedido pode ser cancelado em Autorizações.</div>', {sm: true, botoes: [{t: 'Fechar', fn: function (m2) { m2.close(); if (S.autVolta) { var vf = S.autVolta; S.autVolta = null; vf(); } else recVolta(); }}]})
                         .$el.on('click', '#autCopiar', function () { var i = this.querySelector('i'); var t = document.getElementById('autLink'); t.select(); var feito = function () { i.className = 'fas fa-check'; }; if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t.value).then(feito); } else { try { document.execCommand('copy'); feito(); } catch (e) {} } });
     }
     $(document).on('click', '[data-autreenv]', function () {
@@ -946,7 +1036,7 @@
         modal('Reenviar pedido de autorização', corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (m) { m.close(); }}, {t: 'Reenviar', cls: 'primary', fn: function (m) {
             if (S.ocupado) return; S.ocupado = true;
             req('POST', C.base + '/autorizacoes/' + aid + '/reenviar', {dias: m.$el.find('#autDias').val(), enviar_email: m.$el.find('#autEmail').is(':checked') ? 1 : 0}).then(function (res) {
-                S.ocupado = false; m.close(); res.reenvio = true; mostrarLinkAut(res);
+                S.ocupado = false; m.close(); atualizaQuieto(true); res.reenvio = true; mostrarLinkAut(res);
             }, function (xhr) { S.ocupado = false; erro(xhr); });
         }}]});
     });
@@ -1000,6 +1090,10 @@
                 return '<tr><td>' + esc(i.descricao) + '</td><td class="tz-nw nt-r">' + q4(i.quantidade) + ' ' + esc(i.unidade) + '</td><td class="tz-nw nt-r">' + brl(i.vlr_unit) + '</td><td class="tz-nw nt-r"><b>' + brl(i.valor_total) + '</b></td><td class="tz-nw nt-r">' + nota + '</td></tr>'; }), '') +
             '<h3 class="nt-h">Parcelas <small>' + (n.parcelas || []).length + '</small></h3>' + tabela(['#', 'Vencimento', 'Valor', 'Título no financeiro', 'Situação'], $.map(n.parcelas, function (p) { return '<tr><td>' + p.ordem + '</td><td class="tz-nw">' + fmtData(p.vencimento) + '</td><td class="tz-nw nt-r"><b>' + brl(p.valor) + '</b></td><td>' + (p.fluxo_n ? '#' + p.fluxo_n : '—') + '</td><td>' + badge(p.situacao === 'PAGA' ? 'Paga' : (p.situacao === 'CANCELADA' ? 'Cancelada' : 'A pagar'), p.situacao === 'PAGA' ? 'green' : (p.situacao === 'CANCELADA' ? 'red' : 'orange')) + (p.pago_em ? '<span class="tz-sub"> em ' + fmtData(p.pago_em) + '</span>' : '') + '</td></tr>'; }), '') +
             ((n.parcelas || []).length ? '<div class="nt-soma' + (difParc ? ' alerta' : '') + '"><span>' + (difParc ? '<i class="fas fa-exclamation-triangle"></i> A soma das parcelas difere do total da nota' : 'Soma das parcelas') + '</span><b>' + brl(somaParc) + '</b></div>' : '');
+        if (n.origem === 'CONTRATO') {
+            corpo = corpo.replace(/<h3 class="nt-h">Parcelas[\s\S]*$/, '<div class="nt-soma"><span>Título a pagar no financeiro (parcela ' + esc(n.parcela_ordem) + ' do contrato)</span><b>' + (n.fluxo_n ? '#' + esc(n.fluxo_n) : '—') + '</b></div>');
+            corpo = '<div class="tz-alert"><i class="fas fa-lock"></i> Nota gerada pela <b>medição do contrato ' + esc(n.contrato_numero || '') + '</b>, emitida em ' + fmtData(n.emissao) + '. É só para consulta: não pode ser alterada nem cancelada aqui. O pagamento segue pelo Financeiro do contrato.</div>' + corpo;
+        }
         modal('Nota ' + n.numero + ' — ' + n.fornecedor_nome + (cancelada ? ' (cancelada)' : ''), corpo, {botoes: [{t: 'Fechar', fn: function (m) { m.close(); }}]});
     });
 
@@ -1455,55 +1549,234 @@
     function tContratos() {
         var d = S.d, k = d.kpis, ed = can('contratar'), lista = d.contratos || [];
         var h = '<div class="tz-mini" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div><span>Contratos ativos</span><b>' + (k.contratos_ativos || 0) + '</b></div><div><span>Valor dos contratos ativos</span><b>' + brl(k.contratos_valor || 0) + '</b></div><div><span>Em aprovação / assinatura</span><b>' + (k.contratos_pendentes || 0) + '</b></div></div>';
-        return h + sec('Contratos de empreitada, serviço e fornecimento', ed ? btn('id="supNovoCtr"', 'Novo contrato', 'primary sm', 'fa-file-signature') : '') + tabela(['Contrato', 'Fornecedor', 'Tipo', 'Valor', 'Prazo', 'Aditivos', 'Situação', ''], $.map(lista, function (c) {
-            return '<tr><td><b>' + esc(c.numero) + '</b><div class="tz-sub">' + esc(c.criado_por || '') + '</div></td><td>' + esc(c.fornecedor_nome) + '</td><td>' + esc(C.tiposContrato[c.tipo]) + '</td><td class="tz-nw"><b>' + brl(c.valor) + '</b>' + (Number(c.valor) !== Number(c.valor_original) ? '<div class="tz-sub">original ' + brl(c.valor_original) + '</div>' : '') + '</td><td>' + fmtData(c.prazo_inicio) + ' a ' + fmtData(c.prazo_fim) + '</td><td>' + c.aditivos.length + '</td><td>' + badge(C.situacoesContrato[c.situacao], COR_CTR[c.situacao]) + '</td><td class="tz-ib">' + btn('data-ctr="' + c.id + '"', 'Abrir') + '</td></tr>';
+        return h + sec('Contratos de empreitada, serviço e fornecimento', (P('contratar') || P('ativar_contrato') ? btn('id="supModCtr"', 'Modelo do contrato', 'sm', 'fa-file-alt') : '') + (ed ? btn('id="supNovoCtr"', 'Novo contrato', 'primary sm', 'fa-file-signature') : '')) + tabela(['Contrato', 'Fornecedor', 'Tipo', 'Valor', 'Prazo', 'Aditivos', 'Situação', ''], $.map(lista, function (c) {
+            return '<tr><td><b>' + esc(c.numero) + '</b><div class="tz-sub">' + esc(c.criado_por || '') + '</div></td><td>' + esc(c.fornecedor_nome) + '</td><td>' + esc(C.tiposContrato[c.tipo]) + '</td><td class="tz-nw"><b>' + brl(c.valor) + '</b>' + (Number(c.valor) !== Number(c.valor_original) ? '<div class="tz-sub">original ' + brl(c.valor_original) + '</div>' : '') + '</td><td>' + fmtData(c.prazo_inicio) + ' a ' + fmtData(c.prazo_fim) + '</td><td>' + c.aditivos.length + '</td><td>' + badge(C.situacoesContrato[c.situacao], COR_CTR[c.situacao]) + '</td><td class="tz-ib">' + btn('data-ctrmin="' + c.id + '"', 'Minuta', 'sm ic-min', 'fa-file-contract') + anexoCtr(c) + (['ATIVO', 'ENCERRADO'].indexOf(c.situacao) >= 0 ? ' ' + btn('data-ctrfin="' + c.id + '"', 'Financeiro', 'sm ic-fin', 'fa-coins') + ' ' : '') + btn('data-ctr="' + c.id + '"', 'Abrir', 'sm ic-abr', 'fa-folder-open') + '</td></tr>';
         }), 'Nenhum contrato.');
     }
+    // Anexo = documento assinado (um só vale para as duas partes): link direto para o arquivo
+    function anexoCtr(c) { var a = $.grep(c.assinaturas || [], function (x) { return x.situacao === 'ASSINADO' && x.hash_sha256 && !x.aditivo_id; })[0]; var sem = !a && P('contratar') ? $.grep(c.assinaturas || [], function (x) { return x.situacao === 'ASSINADO' && !x.hash_sha256 && !x.aditivo_id; })[0] : null; if (sem) { return ' ' + btn('data-anexar="' + sem.id + ':' + c.id + '"', 'Anexar', 'sm ic-anx', 'fa-paperclip') + ' '; } return a ? ' <span class="sc-anx"><a class="tz-btn sm ic-anx" target="_blank" rel="noopener" title="Ver ' + esc(a.nome_arquivo || 'documento assinado') + '" href="' + eu(S.id, '/contratos/assinaturas/' + a.id + '/arquivo?ver=1') + '"><i class="fas fa-paperclip"></i> Anexo</a><a class="tz-btn sm ic-anx ico" title="Baixar" href="' + eu(S.id, '/contratos/assinaturas/' + a.id + '/arquivo') + '"><i class="fas fa-download"></i></a>' + (P('contratar') ? '<button type="button" class="tz-btn sm ic-anx ico" title="Substituir o anexo (exige motivo)" data-substituir="' + a.id + ':' + c.id + '"><i class="fas fa-sync-alt"></i></button>' : '') + '</span> ' : ''; }
+    $(document).on('click', '[data-anexar],[data-substituir]', function (ev) { ev.preventDefault();
+        var troca = $(this).is('[data-substituir]'), p = String($(this).data(troca ? 'substituir' : 'anexar')).split(':'), aid = Number(p[0]), cid = Number(p[1]), c = sel1(S.d.contratos, cid) || {}, arq = null, MAX = 20 * 1024 * 1024, ok3 = ['pdf', 'jpg', 'jpeg', 'png'];
+        var corpo = '<div class="sc-as-top"><i class="fa fa-paperclip"></i><div><b>' + esc(c.numero || 'Contrato') + '</b><small>' + esc(c.fornecedor_nome || '') + (c.valor ? ' · ' + brl(c.valor) : '') + '</small></div></div>' +
+            (troca ? '<div class="sc-as-sec">Motivo da substituição</div><textarea class="tz-in" id="supAnxMot" rows="2" placeholder="Ex.: arquivo anterior ilegível / versão correta do contrato assinado"></textarea>' : '') + '<div class="sc-as-sec">' + (troca ? 'Novo documento assinado' : 'Documento do contrato assinado') + '</div>' +
+            '<div class="sc-as-drop" id="supAnxDrop" tabindex="0"><i class="fa fa-cloud-upload-alt"></i><b>Arraste o arquivo aqui</b><span>ou clique para escolher</span><small>PDF, JPG ou PNG · até 20 MB</small></div>' +
+            '<input type="file" id="supAnxArq" accept=".pdf,.jpg,.jpeg,.png" hidden>' +
+            '<div class="sc-as-file" id="supAnxInfo" hidden></div><div class="sc-as-erro" id="supAnxErro" hidden></div>' +
+            '<div class="sc-as-nota"><i class="fa fa-lock"></i> Um único arquivo vale para as duas partes. Ele recebe uma impressão digital (SHA-256).' + (troca ? ' O arquivo anterior fica guardado para auditoria e a troca é registrada no histórico com o motivo.' : ' Depois de anexado, só pode ser substituído informando um motivo.') + '</div>';
+        var m = modal(troca ? 'Substituir documento assinado' : 'Anexar documento assinado', corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); }}, {t: troca ? 'Substituir' : 'Anexar', cls: 'primary', fn: function (mm, $b) {
+            var mot = $.trim(mm.$el.find('#supAnxMot').val() || '');
+            if (troca && mot.length < 10) { falha('Informe o motivo da substituição (mínimo de 10 caracteres).'); return; }
+            if (!arq) { falha('Escolha o arquivo do documento assinado.'); return; }
+            var fd = new FormData(); fd.append('arquivo', arq); if (troca) fd.append('motivo', mot);
+            submeterLeve(mm, $b, reqLeve('POST', eu(S.id, '/contratos/assinaturas/' + aid + '/anexar'), null, fd), function () { return carregar(S.id).then(function () { if (pilha.length) { pilha[pilha.length - 1].close(); abrirContrato(cid); } }); });
+        }}]});
+        var $ok = m.$el.find('.tz-mf .primary').prop('disabled', true), $drop = m.$el.find('#supAnxDrop'), $inp = m.$el.find('#supAnxArq'), $info = m.$el.find('#supAnxInfo'), $er = m.$el.find('#supAnxErro');
+        function tam(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+        function falha(t) { if (t) $er.text(t).removeAttr('hidden'); else $er.attr('hidden', true).text(''); }
+        function escolhe(f) {
+            falha(''); arq = null; $info.attr('hidden', true).empty(); $drop.show(); $ok.prop('disabled', true);
+            if (!f) return;
+            var ext = String(f.name).split('.').pop().toLowerCase();
+            if (ok3.indexOf(ext) < 0) { falha('Arquivo não aceito. Use PDF, JPG ou PNG.'); return; }
+            if (f.size > MAX) { falha('O arquivo tem ' + tam(f.size) + ' e passa do limite de 20 MB.'); return; }
+            if (f.size === 0) { falha('O arquivo está vazio.'); return; }
+            arq = f; $drop.hide(); $ok.prop('disabled', false);
+            var ico = ext === 'pdf' ? '<i class="fa fa-file-pdf" style="color:#c0392b"></i>' : '<i class="fa fa-file-image" style="color:#1769d8"></i>';
+            $info.html(ico + '<div><b>' + esc(f.name) + '</b><small>' + tam(f.size) + ' · ' + ext.toUpperCase() + '</small></div><button type="button" class="tz-btn sm" id="supAnxTroca">Trocar</button>').removeAttr('hidden');
+        }
+        $drop.on('click keydown', function (e) { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); $inp.trigger('click'); });
+        $inp.on('change', function () { escolhe(this.files[0]); });
+        m.$el.on('click', '#supAnxTroca', function () { $inp.val(''); escolhe(null); $inp.trigger('click'); });
+        m.$el.on('dragover dragenter', '#supAnxDrop', function (e) { e.preventDefault(); $drop.addClass('on'); });
+        m.$el.on('dragleave drop', '#supAnxDrop', function (e) { e.preventDefault(); $drop.removeClass('on'); });
+        m.$el.on('drop', '#supAnxDrop', function (e) { var f = e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files[0]; if (f) escolhe(f); });
+    });
+    $(document).on('click', '[data-ctrfin]', function () { abrirFinanceiro(Number($(this).data('ctrfin'))); });
+    $(document).on('click', '[data-ctrmin]', function () { var c = sel1(S.d.contratos, $(this).data('ctrmin')); if (c) verMinuta(c); });
     $(document).on('click', '[data-ctr]', function () { abrirContrato(Number($(this).data('ctr'))); });
     $(document).on('click', '#supNovoCtr', function () { formContrato(null); });
-    function ctrRecarrega(cid) { $('.tz-modal-bg').last().remove(); return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(cid); }); }
+    function ctrRecarrega(cid) {
+        // a janela atual fica na tela até os dados novos chegarem; aí troca de uma vez (sem fechar e reabrir)
+        var $velho = $('.tz-modal-bg').last();
+        return carregar(S.id).then(function () {
+            S.tab = 'contratos'; render(); abrirContrato(cid);
+            if ($velho.length && $velho[0] !== $('.tz-modal-bg').last()[0]) { $velho.remove(); }
+            pilha = $.grep(pilha, function (x) { return $.contains(document.body, x.$el[0]); });
+        });
+    }
+
+    /* ------------------------------------------------------------------ modelo do texto do contrato (editável) */
+    $(document).on('click', '#supModCtr', function () { abrirModeloContrato('TODOS'); });
+    function toastLeve(msg) { return Swal.fire({toast: true, position: 'bottom-end', icon: 'success', title: msg, showConfirmButton: false, timer: 1800, timerProgressBar: false, customClass: 'sc-toast'}); }
+    function abrirModeloContrato(tipo) {
+        var $btn = $('#supModCtr').prop('disabled', true);
+        req('GET', eu(S.id, '/contratos/modelo'), {tipo: tipo}).then(function (d) {
+            $btn.prop('disabled', false);
+            var edita = P('ativar_contrato') && aberto(), cur = d, orig = d.conteudo, ocupado = false;
+            var corpo = '<div class="tz-alert" style="margin-bottom:8px" id="supModAviso"></div>' +
+                '<div class="sc-mod-top"><label>Modelo para</label><select class="tz-sel sem-chosen" id="supModTipo"></select><span class="tz-sub" id="supModOrigem"></span><span class="sc-mod-st" id="supModSt"></span></div>' +
+                '<div class="sc-mod"><textarea class="tz-ta sc-mod-txt" id="supModTxt" spellcheck="true"' + (edita ? '' : ' readonly') + '></textarea><div class="sc-mod-vars"><div class="sc-mod-vt">Campos automáticos</div><div id="supModVars"></div></div></div>' +
+                '<div class="tz-sub" id="supModHist" style="margin-top:6px"></div>' + (edita ? '' : '<div class="tz-sub" style="margin-top:6px">Somente leitura: editar o modelo exige a permissão de ativar contratos.</div>');
+            var m, $v;
+            function status(t) { m.$el.find('#supModSt').html(t ? '<i class="fa fa-circle-notch fa-spin"></i> ' + esc(t) : ''); }
+            function travar(sim) { ocupado = sim; m.$el.find('.tz-mf .tz-btn, #supModTipo').prop('disabled', sim); m.$el.find('#supModTxt').css('opacity', sim ? .55 : 1); }
+            // pinta a tela com os dados de um modelo, sem fechar nem recarregar o modal
+            function aplica(x) {
+                cur = x; orig = x.conteudo;
+                m.$el.find('#supModAviso').html(x.tipo === 'ADITIVO' ? 'Este texto vira o <b>termo de aditivo</b> de qualquer contrato. Escreva normalmente e use os campos ao lado (clique para inserir onde está o cursor). Mudar o modelo <b>não altera</b> termos já gerados.' : 'Este texto vira a <b>minuta</b> de cada contrato. Escreva normalmente e use os campos ao lado (clique para inserir onde está o cursor). Mudar o modelo <b>não altera</b> minutas já geradas.');
+                m.$el.find('#supModTipo').html($.map(x.modelos, function (o) { return '<option value="' + esc(o.tipo) + '"' + (o.tipo === x.tipo ? ' selected' : '') + '>' + esc(o.nome) + (o.proprio ? ' ✓ próprio (v' + o.versao + ')' : '') + '</option>'; }).join(''));
+                m.$el.find('#supModOrigem').text(x.proprio ? 'Modelo próprio deste item — versão ' + x.versao + '.' : (x.origem === 'PADRAO' ? 'Ainda não personalizado: usando o modelo padrão do sistema. Ao salvar, vira o modelo próprio.' : 'Este tipo usa o modelo de “Todos os tipos”. Ao salvar, cria um modelo só para ele.'));
+                m.$el.find('#supModTxt').val(x.conteudo);
+                m.$el.find('#supModVars').html($.map(x.variaveis, function (v) { return '<button type="button" class="sc-var" data-var="' + esc(v.nome) + '" title="' + esc(v.descricao + ' — ex.: ' + v.exemplo) + '"><b>{{' + esc(v.nome) + '}}</b><small>' + esc(v.descricao) + '</small></button>'; }).join(''));
+                m.$el.find('#supModHist').html(x.historico.length ? 'Versões: ' + $.map(x.historico, function (h) { return 'v' + h.versao + (h.ativo == 1 ? ' (vigente)' : '') + ' · ' + esc(h.usuario || '') + ' · ' + fmtDH(h.created_at); }).join(' | ') : '');
+                m.$el.find('[data-rem]').toggle(!!(edita && x.proprio));
+            }
+            function buscar(t, msg) {
+                travar(true); status(msg || 'carregando…');
+                return req('GET', eu(S.id, '/contratos/modelo'), {tipo: t}).then(function (x) { aplica(x); status(''); travar(false); }, function (xhr) { status(''); travar(false); m.$el.find('#supModTipo').val(cur.tipo); erro(xhr); });
+            }
+            var bt = [{t: 'Fechar', fn: function (mm) { mm.close(); }}, {t: 'Ver prévia', fn: function (mm) { if (!ocupado) previaModelo(mm.$el.find('#supModTxt').val(), cur.tipo, status, travar); }}];
+            if (edita) {
+                bt.push({t: 'Remover modelo próprio', cls: 'danger', fn: function (mm) {
+                    if (ocupado) return;
+                    confirmar('Remover modelo próprio', 'Volta a valer o modelo de “Todos os tipos” (ou o padrão do sistema). As versões ficam guardadas.', 'Remover').then(function (r) {
+                        if (!r) return; travar(true); status('removendo…');
+                        req('POST', eu(S.id, '/contratos/modelo/restaurar'), {tipo: cur.tipo}).then(function (x) { toastLeve('Modelo próprio removido'); return buscar(cur.tipo); }, function (xhr) { status(''); travar(false); erro(xhr); });
+                    });
+                }});
+                bt.push({t: 'Salvar modelo', cls: 'primary', fn: function (mm) {
+                    if (ocupado) return; travar(true); status('salvando…');
+                    req('POST', eu(S.id, '/contratos/modelo'), {tipo: cur.tipo, conteudo: mm.$el.find('#supModTxt').val()}).then(function (x) { toastLeve('Modelo salvo (v' + x.versao + ')'); return buscar(cur.tipo); }, function (xhr) { status(''); travar(false); erro(xhr); });
+                }});
+            }
+            m = modal('Modelo do contrato', corpo, {botoes: bt});
+            $v = m.$el.find('.tz-mf .tz-btn').filter(function () { return $(this).text() === 'Remover modelo próprio'; }).attr('data-rem', 1);
+            aplica(d);
+            m.$el.on('click', '[data-var]', function () {
+                if (!edita || ocupado) return; var t = m.$el.find('#supModTxt')[0], ins = '{{' + $(this).data('var') + '}}', a = t.selectionStart, b = t.selectionEnd;
+                t.value = t.value.slice(0, a) + ins + t.value.slice(b); t.focus(); t.selectionStart = t.selectionEnd = a + ins.length;
+            });
+            m.$el.on('change', '#supModTipo', function () {
+                var novo = this.value, sel = this;
+                if (m.$el.find('#supModTxt').val() === orig) { buscar(novo); return; }
+                confirmar('Descartar alterações?', 'O texto editado ainda não foi salvo.', 'Descartar').then(function (r) { if (r) buscar(novo); else sel.value = cur.tipo; });
+            });
+        }, function (xhr) { $btn.prop('disabled', false); erro(xhr); });
+    }
+    function previaModelo(texto, tipo, status, travar) {
+        travar(true); status('montando prévia…');
+        req('POST', eu(S.id, '/contratos/modelo/previa'), {conteudo: texto, tipo: tipo}).then(function (r) {
+            status(''); travar(false);
+            modal('Prévia do modelo', '<div class="tz-alert" style="margin-bottom:8px">Prévia com ' + esc(r.base) + '. Não grava nada.</div><pre class="sc-minuta">' + esc(r.texto) + '</pre>', {botoes: [{t: 'Fechar', fn: function (m) { m.close(); }}]});
+        }, function (xhr) { status(''); travar(false); erro(xhr); });
+    }
 
     function formContrato(c) {
         var vig = sel1(S.d.planos, S.d.plano_vigente); if (!vig) { erro(['Não há plano de compras vigente para montar o contrato.']); return; }
         var contas = $.map(S.d.contas || [], function (x) { return {id: x.Cod, nome: x.Cod + ' — ' + x.Conta}; });
         var itens = {}; if (c) $.each(c.itens, function (i, x) { itens[x.plano_item_id] = x; });
-        var fixos = [{n: 'tipo', l: 'Tipo', c: 'mid', t: 'select', o: tiposO(C.tiposContrato), vazio: false}, {n: 'prazo_inicio', l: 'Início', c: 'mid', t: 'date'}, {n: 'prazo_fim', l: 'Término', c: 'mid', t: 'date'}, {n: 'retencao_pct', l: 'Retenção (%)', c: 'mid', t: 'money', v: '0'}, {n: 'garantia_pct', l: 'Garantia (%)', c: 'mid', t: 'money', v: '0'}, {n: 'conta_id', l: 'Conta', c: 'half', t: 'select', o: contas},
-            {n: 'objeto', l: 'Objeto do contrato', c: 'full', t: 'textarea', rows: 2}, {n: 'garantias', l: 'Outras garantias', c: 'full', t: 'text', max: 400}];
+        var fixos = [{sep: 'Dados do contrato'}, {n: 'tipo', l: 'Tipo', c: 'mid', t: 'select', o: tiposO(C.tiposContrato), vazio: false}, {n: 'prazo_inicio', l: 'Início', c: 'mid', t: 'date'}, {n: 'prazo_fim', l: 'Término', c: 'mid', t: 'date'}, {n: 'retencao_pct', l: 'Retenção (%)', c: 'mid', t: 'money', v: '0'}, {n: 'garantia_pct', l: 'Garantia (%)', c: 'mid', t: 'money', v: '0'}, {n: 'conta_id', l: 'Conta do plano de contas', c: 'w9', t: 'select', o: contas},
+            {n: 'objeto', l: 'Objeto do contrato', c: 'full', t: 'textarea', rows: 2, ph: 'Descreva o que será executado ou fornecido'}, {n: 'garantias', l: 'Outras garantias', c: 'full', t: 'text', max: 400}];
         var vals = c ? $.extend({}, c, {retencao_pct: c.retencao_pct, garantia_pct: c.garantia_pct}) : {tipo: 'EMPREITADA'};
-        var corpo = '<div class="tz-fg"><div class="tz-f full"><label>Fornecedor / prestador</label><input class="tz-in" id="supCtrFornQ" placeholder="Buscar por nome, CNPJ ou código" value="' + esc(c ? c.fornecedor_nome : '') + '"><input type="hidden" name="fornecedor_cli" value="' + (c ? c.fornecedor_cli : '') + '"><div id="supCtrFornRes" class="tz-list" style="margin-top:4px"></div></div>' + $.map(fixos, function (f) { return campo(f, vals); }).join('') + '</div>' +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Itens do plano contratados</h3>' + tabela(['', 'Item', 'Orçado un.', 'Quantidade', 'Valor unitário (R$)'], $.map($.grep(vig.itens, function (i) { return i.sem_produto != 1 || i.tipo !== 'MATERIAL'; }), function (i) {
+        var fornDoc = function (x) { var d = String(x || '').replace(/\D+/g, ''); if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'); if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'); return String(x || ''); };
+        var fornSel = function (cod, nome, doc) { return '<div class="sc-forn-ok"><i class="fa fa-check-circle"></i><div><b>' + esc(nome) + '</b><small>' + (doc ? esc(fornDoc(doc)) + ' · ' : '') + 'cód. ' + esc(cod) + '</small></div><button type="button" class="tz-btn sm" id="supCtrFornTroca">Trocar</button></div>'; };
+        var emp = S.d.empreendimento || {}, corpo = '<div class="tz-fg"><div class="tz-sep">Empreendimento</div><div class="tz-f full"><div class="sc-emp"><i class="fa fa-building"></i><div><b>' + esc((emp.codigo ? emp.codigo + ' — ' : '') + (emp.nome || '')) + '</b><small>' + esc(emp.endereco || 'O contrato fica vinculado a este empreendimento e ao plano de compras vigente.') + '</small></div></div></div><div class="tz-sep">Fornecedor / prestador</div><div class="tz-f full sc-forn">' +
+            '<div class="sc-forn-box"' + (c ? ' hidden' : '') + '><i class="fa fa-search"></i><input class="tz-in" id="supCtrFornQ" autocomplete="off" placeholder="Digite parte do nome, nome fantasia, CNPJ/CPF ou código (ex.: ingo weiss)"><span class="sc-forn-st" id="supCtrFornSt"></span><div id="supCtrFornRes" class="sc-forn-res" hidden></div></div>' +
+            '<div id="supCtrFornSel"' + (c ? '' : ' hidden') + '>' + (c ? fornSel(c.fornecedor_cli, c.fornecedor_nome, '') : '') + '</div>' +
+            '<input type="hidden" name="fornecedor_cli" value="' + (c ? c.fornecedor_cli : '') + '"></div>' + $.map(fixos, function (f) { return campo(f, vals); }).join('') + '</div>' +
+            '<h3 class="sc-h">Itens do plano contratados <span class="tz-sub" id="supCtrTotal"></span></h3><div class="tz-sub" style="margin:-2px 0 6px">Marque o item para preencher quantidade e valor unitário com o orçado; ajuste se for diferente.</div>' + tabela(['', 'Item', 'Orçado un.', 'Quantidade', 'Valor unitário (R$)'], $.map($.grep(vig.itens, function (i) { return i.sem_produto != 1 || i.tipo !== 'MATERIAL'; }), function (i) {
                 var u = Number(i.qtd_orcada) > 0 ? Number(i.valor_estimado) / Number(i.qtd_orcada) : 0, x = itens[i.id];
-                return '<tr><td><input type="checkbox" data-ci="' + i.id + '"' + (x ? ' checked' : '') + '></td><td>' + esc(i.descricao) + '<div class="tz-sub">' + esc(C.tiposItem[i.tipo] || i.tipo) + ' · ' + mesFmt(i.mes) + ' · orçado ' + q4(i.qtd_orcada) + ' ' + esc(i.unidade) + '</div></td><td class="tz-nw">' + brl(u) + '</td><td><input class="tz-in" style="width:100px" data-cq="' + i.id + '" inputmode="decimal" value="' + (x ? q4(x.quantidade) : '') + '"></td><td><input class="tz-in" style="width:110px" data-cu="' + i.id + '" inputmode="decimal" value="' + (x ? q4(x.vlr_unit) : '') + '"></td></tr>';
-            }), 'Plano sem itens.') +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Cronograma físico-financeiro <span class="tz-sub" id="supCtrSoma"></span></h3><div id="supCtrParc"></div>' + btn('id="supCtrAddParc"', 'Adicionar parcela', 'sm', 'fa-plus');
+                return '<tr><td><input type="checkbox" data-ci="' + i.id + '" data-qo="' + q4(i.qtd_orcada) + '" data-uo="' + q4(u) + '"' + (x ? ' checked' : '') + '></td><td>' + esc(i.descricao) + '<div class="tz-sub">' + esc(C.tiposItem[i.tipo] || i.tipo) + ' · ' + mesFmt(i.mes) + ' · orçado ' + q4(i.qtd_orcada) + ' ' + esc(i.unidade) + '</div></td><td class="tz-nw">' + brl(u) + '</td><td><input class="tz-in" style="width:100px" data-cq="' + i.id + '" inputmode="decimal" value="' + (x ? q4(x.quantidade) : '') + '"></td><td><input class="tz-in" style="width:110px" data-cu="' + i.id + '" inputmode="decimal" value="' + (x ? q4(x.vlr_unit) : '') + '"></td></tr>';
+            }), 'O plano de compras vigente não tem itens de material ou serviço para contratar. Inclua os itens na aba Plano de compras e volte aqui.') +
+            '<h3 class="sc-h">Itens fora do plano <span class="tz-sub">(avulsos)</span></h3><div class="tz-sub" style="margin:-2px 0 6px">Use para serviço que não está no plano de compras. Sem orçado, o valor inteiro conta como estouro e exige aprovação por alçada.</div><div class="sc-av sc-av-h"><span>Descrição</span><span>Un.</span><span>Quantidade</span><span>Valor unit. (R$)</span><span>Total</span><span></span></div><div id="supCtrAv"></div>' + btn('id="supCtrAddAv"', 'Adicionar item avulso', 'sm', 'fa-plus') +
+            '<h3 class="sc-h">Forma de pagamento</h3><div class="sc-seg" id="supCtrPag"><button type="button" data-pag="MEDICAO">Por medição e nota fiscal</button><button type="button" data-pag="CRONOGRAMA">Cronograma de parcelas</button></div><div class="sc-dica" id="supCtrPagDica"></div><div id="supCtrCron">' +
+            '<h3 class="sc-h">Cronograma físico-financeiro <span class="sc-soma" id="supCtrSoma"></span></h3><div class="sc-bar"><i id="supCtrBar"></i></div>' +
+            '<div class="sc-parc sc-parc-h"><span>Descrição</span><span>%</span><span>Valor (R$)</span><span>Vencimento <i class="sc-info" title="Opcional. Em branco = vencimento definido na liberação do pagamento (ex.: fechamento do mês).">i</i></span><span>Condição / marco</span><span></span></div><div id="supCtrParc"></div><div class="sc-dica">Vencimento em branco = <b>definido na liberação do pagamento</b>. Use para fechamento no mês: descreva a regra em Condição / marco.</div>' +
+            '<div class="sc-acoes">' + btn('id="supCtrAddParc"', 'Adicionar parcela', 'sm', 'fa-plus') + btn('id="supCtrRatear"', 'Ratear igualmente', 'sm', 'fa-equals') + btn('id="supCtrCompleta"', 'Completar 100%', 'sm', 'fa-bullseye') + '</div></div>';
         var m = modal(c ? 'Editar contrato ' + c.numero : 'Novo contrato', corpo, {botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); if (c) abrirContrato(c.id); }}, {t: 'Salvar', cls: 'primary', fn: function (mm) {
             var x = coletar(mm.$el); x.itens = []; x.parcelas = [];
+            if (!x.fornecedor_cli) { erro(['Escolha o fornecedor / prestador na lista de resultados da busca.']); mm.$el.find('#supCtrFornQ').trigger('focus'); return; }
             mm.$el.find('[data-ci]:checked').each(function () { var id = $(this).data('ci'); x.itens.push({plano_item_id: id, quantidade: mm.$el.find('[data-cq="' + id + '"]').val(), vlr_unit: mm.$el.find('[data-cu="' + id + '"]').val()}); });
+            mm.$el.find('#supCtrAv .sc-av').each(function () { var $r = $(this); if (!$.trim($r.find('[data-ad]').val()) && !$r.find('[data-av]').val()) return; x.itens.push({descricao: $r.find('[data-ad]').val(), unidade: $r.find('[data-au]').val(), quantidade: $r.find('[data-aq]').val(), vlr_unit: $r.find('[data-av]').val()}); });
             mm.$el.find('#supCtrParc .supp').each(function () { var $r = $(this); x.parcelas.push({descricao: $r.find('[data-pd]').val(), percentual: $r.find('[data-pp]').val(), vencimento: $r.find('[data-pv]').val(), condicao: $r.find('[data-pc]').val()}); });
+            x.pagamento = pag; if (pag === 'MEDICAO') { x.parcelas = []; }
             if (c) x.versao = c.versao;
             submeter(mm, req('POST', c ? eu(S.id, '/contratos/' + c.id) : eu(S.id, '/contratos'), x), function (r) { return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(c ? c.id : r.id); }); });
         }}]});
-        function linha(p) { return '<div class="tz-fg supp" style="margin-bottom:4px"><div class="tz-f half"><input class="tz-in" data-pd placeholder="Descrição da parcela" value="' + esc(p.descricao || '') + '"></div><div class="tz-f code"><input class="tz-in" data-pp placeholder="%" inputmode="decimal" value="' + (p.percentual ? dec(p.percentual, 2) : '') + '"></div><div class="tz-f mid"><input class="tz-in" type="date" data-pv value="' + String(p.vencimento || '').slice(0, 10) + '"></div><div class="tz-f mid"><input class="tz-in" data-pc placeholder="Condição / marco" value="' + esc(p.condicao || '') + '"></div><div class="tz-f code"><button type="button" class="tz-btn sm danger" data-pdel>✕</button></div></div>'; }
-        function soma() { var s = 0; m.$el.find('[data-pp]').each(function () { var v = parseFloat(String($(this).val()).replace(/\./g, '').replace(',', '.')); if (!isNaN(v)) s += v; }); m.$el.find('#supCtrSoma').text('(soma ' + dec(s, 2) + '% — deve fechar 100%)').css('color', Math.abs(s - 100) < 0.0001 ? '#1d9969' : '#c0392b'); }
+        function linha(p) { return '<div class="sc-parc supp"><input class="tz-in" data-pd placeholder="Descrição da parcela" value="' + esc(p.descricao || '') + '"><input class="tz-in" data-pp placeholder="%" inputmode="decimal" value="' + (p.percentual ? dec(p.percentual, 2) : '') + '"><span class="sc-pv" data-pval>—</span><input class="tz-in" type="date" data-pv title="Vencimento definido na liberação do pagamento (deixe em branco para fechamento no mês)" value="' + String(p.vencimento || '').slice(0, 10) + '"><input class="tz-in" data-pc placeholder="Condição / marco" value="' + esc(p.condicao || '') + '"><button type="button" class="sc-x" data-pdel title="Remover parcela"><i class="fa fa-times"></i></button></div>'; }
+        var totCtr = 0, pag = c ? (c.pagamento || 'CRONOGRAMA') : 'MEDICAO';
+        function pnum(v) { var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+        function soma() {
+            var s = 0, $rs = m.$el.find('#supCtrParc .supp'), ok;
+            $rs.each(function () { var v = pnum($(this).find('[data-pp]').val()); s += v; $(this).find('[data-pval]').text(totCtr > 0 && v ? brl(totCtr * v / 100) : '—'); });
+            ok = Math.abs(s - 100) < 0.0001;
+            m.$el.find('#supCtrSoma').text($rs.length ? (ok ? '100% distribuído ✓' : dec(s, 2) + '% distribuído · ' + (s < 100 ? 'faltam ' + dec(100 - s, 2) + '%' : 'passou ' + dec(s - 100, 2) + '%')) : 'nenhuma parcela').toggleClass('ok', ok).toggleClass('bad', !ok && $rs.length > 0);
+            m.$el.find('#supCtrBar').css('width', Math.min(s, 100) + '%').toggleClass('ok', ok).toggleClass('bad', s > 100.0001);
+        }
         var ps = c ? $.grep(c.parcelas, function (p) { return !p.aditivo_id; }) : [{descricao: 'Mobilização', percentual: 30}, {descricao: 'Medição intermediária', percentual: 40}, {descricao: 'Entrega final', percentual: 30}];
         m.$el.find('#supCtrParc').html($.map(ps, linha).join('')); soma();
-        m.$el.on('click', '#supCtrAddParc', function () { m.$el.find('#supCtrParc').append(linha({})); });
+        function aplicaPag() { m.$el.find('#supCtrPag [data-pag]').each(function () { $(this).toggleClass('on', $(this).data('pag') === pag); }); m.$el.find('#supCtrCron').toggle(pag === 'CRONOGRAMA'); m.$el.find('#supCtrPagDica').text(pag === 'MEDICAO' ? 'Sem parcelas fixas: cada medição entregue, com o documento/nota fiscal, é lançada na hora de liberar o pagamento (aba Financeiro), até o valor do contrato.' : 'Parcelas com percentual fixo, liberadas em ordem conforme o cronograma.'); }
+        m.$el.on('click', '#supCtrPag [data-pag]', function () { pag = $(this).data('pag'); aplicaPag(); });
+        aplicaPag();
+        m.$el.on('click', '#supCtrAddParc', function () { m.$el.find('#supCtrParc').append(linha({})).find('.supp:last [data-pd]').trigger('focus'); soma(); });
+        m.$el.on('click', '#supCtrRatear', function () { var $rs = m.$el.find('#supCtrParc .supp'), n = $rs.length; if (!n) { m.$el.find('#supCtrAddParc').trigger('click'); $rs = m.$el.find('#supCtrParc .supp'); n = 1; } var base = Math.floor(10000 / n) / 100, resto = Math.round((100 - base * n) * 100) / 100; $rs.each(function (i) { $(this).find('[data-pp]').val(dec(i === n - 1 ? base + resto : base, 2)); }); soma(); });
+        m.$el.on('click', '#supCtrCompleta', function () { var $rs = m.$el.find('#supCtrParc .supp'), s = 0; $rs.each(function () { s += pnum($(this).find('[data-pp]').val()); }); if (!$rs.length) { m.$el.find('#supCtrAddParc').trigger('click'); $rs = m.$el.find('#supCtrParc .supp'); s = 0; } var $u = $rs.last().find('[data-pp]'); $u.val(dec(Math.max(0, pnum($u.val()) + 100 - s), 2)); soma(); });
         m.$el.on('click', '[data-pdel]', function () { $(this).closest('.supp').remove(); soma(); }); m.$el.on('input', '[data-pp]', soma);
-        var t; m.$el.on('input', '#supCtrFornQ', function () { var v = this.value; m.$el.find('[name=fornecedor_cli]').val(''); clearTimeout(t); if (v.length < 2) { m.$el.find('#supCtrFornRes').html(''); return; } t = setTimeout(function () { req('GET', eu(S.id, '/fornecedores'), {q: v}).then(function (r) { m.$el.find('#supCtrFornRes').html($.map(r.itens, function (x) { return '<div class="tz-item" style="cursor:pointer" data-fn="' + x.Cod + '" data-nm="' + esc(x.Razao) + '"><div><b>' + esc(x.Razao) + '</b> <span class="tz-sub">cód. ' + x.Cod + '</span></div></div>'; }).join('')); }, function (xhr) { erro(xhr); }); }, 300); });
-        m.$el.on('click', '[data-fn]', function () { m.$el.find('[name=fornecedor_cli]').val($(this).data('fn')); m.$el.find('#supCtrFornQ').val($(this).data('nm')); m.$el.find('#supCtrFornRes').html(''); });
+        /* itens: marcar preenche com o orçado; digitar marca a linha; total do contrato ao vivo */
+        var num = function (v) { var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+        function linhaAv(p) { return '<div class="sc-av"><input class="tz-in" data-ad placeholder="Ex.: Serviços hidráulicos" value="' + esc(p.descricao || '') + '"><input class="tz-in" data-au maxlength="10" placeholder="un" value="' + esc(p.unidade || 'UN') + '"><input class="tz-in" data-aq inputmode="decimal" value="' + (p.quantidade ? q4(p.quantidade) : '1') + '"><input class="tz-in" data-av inputmode="decimal" placeholder="0,00" value="' + (p.vlr_unit ? q4(p.vlr_unit) : '') + '"><span class="sc-pv" data-at>—</span><button type="button" class="sc-x" data-adel title="Remover item"><i class="fa fa-times"></i></button></div>'; }
+        var avs = c ? $.grep(c.itens, function (i) { return !i.plano_item_id; }) : ($.grep(vig.itens, function (i) { return i.sem_produto != 1 || i.tipo !== 'MATERIAL'; }).length ? [] : [{}]);
+        m.$el.find('#supCtrAv').html($.map(avs, linhaAv).join(''));
+        m.$el.on('click', '#supCtrAddAv', function () { m.$el.find('#supCtrAv').append(linhaAv({})).find('[data-ad]').last().trigger('focus'); });
+        m.$el.on('click', '[data-adel]', function () { $(this).closest('.sc-av').remove(); total(); });
+        m.$el.on('input', '#supCtrAv input', function () { total(); });
+        function total() { var s = 0, n = 0; m.$el.find('[data-ci]:checked').each(function () { var id = $(this).data('ci'); s += num(m.$el.find('[data-cq="' + id + '"]').val()) * num(m.$el.find('[data-cu="' + id + '"]').val()); n++; }); m.$el.find('#supCtrAv .sc-av').each(function () { var $r = $(this), t = num($r.find('[data-aq]').val()) * num($r.find('[data-av]').val()); $r.find('[data-at]').text(t ? brl(t) : '—'); if (t) { s += t; n++; } }); m.$el.find('#supCtrTotal').text(n ? '(' + n + (n === 1 ? ' item' : ' itens') + ' · total ' + brl(s) + ')' : ''); totCtr = s; soma(); }
+        m.$el.on('change', '[data-ci]', function () { var $c = $(this), id = $c.data('ci'), $q = m.$el.find('[data-cq="' + id + '"]'), $u = m.$el.find('[data-cu="' + id + '"]'); if ($c.prop('checked')) { if (!$q.val()) $q.val($c.data('qo')); if (!$u.val()) $u.val($c.data('uo')); $q.trigger('focus').trigger('select'); } total(); });
+        m.$el.on('input', '[data-cq],[data-cu]', function () { var id = $(this).attr('data-cq') || $(this).attr('data-cu'); m.$el.find('[data-ci="' + id + '"]').prop('checked', true); total(); }); total();
+
+        /* busca de fornecedor: por palavras em qualquer ordem (razão e fantasia), CNPJ ou código */
+        var t, seq = 0, itensF = [], ativo = -1, $q = m.$el.find('#supCtrFornQ'), $res = m.$el.find('#supCtrFornRes'), $st = m.$el.find('#supCtrFornSt');
+        var hl = function (txt, ws) { txt = String(txt || ''); if (!ws.length) return esc(txt); var re = new RegExp('(' + $.map(ws, function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'ig'); return $.map(txt.split(re), function (p, i) { return i % 2 ? '<mark>' + esc(p) + '</mark>' : esc(p); }).join(''); };
+        function fecha() { $res.attr('hidden', true).empty(); ativo = -1; }
+        function escolhe(i) { var x = itensF[i]; if (!x) return; m.$el.find('[name=fornecedor_cli]').val(x.Cod); m.$el.find('.sc-forn-box').attr('hidden', true); m.$el.find('#supCtrFornSel').html(fornSel(x.Cod, x.Razao, x.Cnpj)).removeAttr('hidden'); fecha(); }
+        function marca(n) { var $i = $res.find('[data-fi]'); if (!$i.length) return; ativo = (n + $i.length) % $i.length; $i.removeClass('on').eq(ativo).addClass('on')[0].scrollIntoView({block: 'nearest'}); }
+        function desenha(lista, v) {
+            itensF = lista; var ws = $.grep(v.split(/\s+/), function (w) { return w.length > 0; });
+            if (!lista.length) { $res.html('<div class="sc-forn-vz">Nenhum fornecedor encontrado para “' + esc(v) + '”. Confira se o cadastro está marcado como fornecedor.</div>').removeAttr('hidden'); return; }
+            $res.html('<div class="sc-forn-n">' + lista.length + (lista.length === 20 ? '+' : '') + ' resultado(s) — use ↑ ↓ e Enter, ou clique</div>' + $.map(lista, function (x, i) {
+                var fant = x.Nome && String(x.Nome).trim().toUpperCase() !== String(x.Razao).trim().toUpperCase() ? '<span>' + hl(x.Nome, ws) + '</span>' : '';
+                return '<div class="sc-forn-it" data-fi="' + i + '"><b>' + hl(x.Razao, ws) + '</b><small>' + fant + (x.Cnpj ? '<span>' + hl(fornDoc(x.Cnpj), ws) + '</span>' : '') + '<span>cód. ' + hl(x.Cod, ws) + '</span></small></div>';
+            }).join('')).removeAttr('hidden'); marca(0);
+        }
+        $q.on('input', function () {
+            var v = $.trim(this.value), meu = ++seq; clearTimeout(t); m.$el.find('[name=fornecedor_cli]').val('');
+            if (v.length < 2) { fecha(); $st.text(v.length ? 'digite ao menos 2 letras' : ''); return; }
+            $st.html('<i class="fa fa-spinner fa-spin"></i> buscando…');
+            t = setTimeout(function () { req('GET', eu(S.id, '/fornecedores'), {q: v}).then(function (r) { if (meu !== seq) return; $st.text(''); desenha(r.itens || [], v); }, function (xhr) { if (meu !== seq) return; $st.text(''); erro(xhr); }); }, 250);
+        });
+        $q.on('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); marca(ativo + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); marca(ativo - 1); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (ativo >= 0) escolhe(ativo); } else if (e.key === 'Escape' && !$res.attr('hidden')) { e.stopPropagation(); fecha(); }
+        });
+        $q.on('focus', function () { if (itensF.length && $.trim(this.value).length >= 2 && !m.$el.find('[name=fornecedor_cli]').val()) $res.removeAttr('hidden'); });
+        m.$el.on('mousedown', '[data-fi]', function (e) { e.preventDefault(); escolhe(Number($(this).data('fi'))); });
+        m.$el.on('mousemove', '[data-fi]', function () { var i = Number($(this).data('fi')); if (i !== ativo) { $res.find('[data-fi]').removeClass('on').eq(i).addClass('on'); ativo = i; } });
+        m.$el.on('click', function (e) { if (!$(e.target).closest('.sc-forn-box').length) fecha(); });
+        m.$el.on('click', '#supCtrFornTroca', function () { m.$el.find('[name=fornecedor_cli]').val(''); m.$el.find('#supCtrFornSel').attr('hidden', true).empty(); m.$el.find('.sc-forn-box').removeAttr('hidden'); $q.val('').trigger('focus'); });
+        if (!c) setTimeout(function () { $q.trigger('focus'); }, 50);
     }
 
     function abrirContrato(cid) {
         var c = sel1(S.d.contratos, cid); if (!c) return; var sit = c.situacao, pr = function (a) { return P(a); }, idx = CTR_PASSOS.indexOf(sit);
         var passos = '<div class="tz-flow" style="padding:8px 0;border:0">' + $.map(CTR_PASSOS, function (s, i) { return '<div class="tz-step ' + (idx > i || sit === 'ATIVO' || sit === 'ENCERRADO' ? 'done' : (idx === i ? 'current' : '')) + '">' + esc(C.situacoesContrato[s]) + '</div>'; }).join('') + '</div>';
         var corpo = passos + '<div class="tz-mini" style="grid-template-columns:repeat(4,1fr)"><div><span>Situação</span><b style="font-size:13px">' + badge(C.situacoesContrato[sit], COR_CTR[sit]) + '</b></div><div><span>Valor</span><b>' + brl(c.valor) + '</b></div><div><span>Retenção / garantia</span><b>' + dec(c.retencao_pct, 2) + '% / ' + dec(c.garantia_pct, 2) + '%</b></div><div><span>Orçado dos itens</span><b>' + brl(c.valor_orcado) + '</b></div></div>' +
-            '<table class="tz-tbl" style="margin-top:10px"><tbody><tr><td>Fornecedor</td><td>' + esc(c.fornecedor_nome) + '</td><td>Tipo</td><td>' + esc(C.tiposContrato[c.tipo]) + '</td></tr><tr><td>Prazo</td><td>' + fmtData(c.prazo_inicio) + ' a ' + fmtData(c.prazo_fim) + '</td><td>Conta</td><td>' + c.conta_id + '</td></tr><tr><td>Objeto</td><td colspan="3">' + esc(c.objeto) + '</td></tr>' + (c.garantias ? '<tr><td>Garantias</td><td colspan="3">' + esc(c.garantias) + '</td></tr>' : '') + (c.parecer ? '<tr><td>Decisão</td><td colspan="3">' + esc(c.parecer) + '<div class="tz-sub">' + esc(c.decidido_por || '') + ' · ' + fmtDH(c.decidido_em) + '</div></td></tr>' : '') + (c.motivo ? '<tr><td>Motivo</td><td colspan="3">' + esc(c.motivo) + '</td></tr>' : '') + '</tbody></table>' +
+            '<table class="tz-tbl" style="margin-top:10px"><tbody><tr><td>Fornecedor</td><td>' + esc(c.fornecedor_nome) + '</td><td>Tipo</td><td>' + esc(C.tiposContrato[c.tipo]) + '</td></tr><tr><td>Prazo</td><td>' + fmtData(c.prazo_inicio) + ' a ' + fmtData(c.prazo_fim) + '</td><td>Conta</td><td><b>' + c.conta_id + '</b> — ' + esc(($.grep(S.d.contas || [], function (x) { return String(x.Cod) === String(c.conta_id); })[0] || {}).Conta || '') + '</td></tr><tr><td>Objeto</td><td colspan="3">' + esc(c.objeto) + '</td></tr>' + (c.garantias ? '<tr><td>Garantias</td><td colspan="3">' + esc(c.garantias) + '</td></tr>' : '') + (c.parecer ? '<tr><td>Decisão</td><td colspan="3">' + esc(c.parecer) + '<div class="tz-sub">' + esc(c.decidido_por || '') + ' · ' + fmtDH(c.decidido_em) + '</div></td></tr>' : '') + (c.motivo ? '<tr><td>Motivo</td><td colspan="3">' + esc(c.motivo) + '</td></tr>' : '') + '</tbody></table>' +
             (c.estouro_valor > 0 ? '<div class="tz-alert" style="margin-top:8px"><b>Estouro do orçado:</b> ' + brl(c.estouro_valor) + (c.estouro_aprovado > 0 ? ' (aprovado ' + brl(c.estouro_aprovado) + ')' : ' — exige alçada de quem não preparou.') + '</div>' : '') +
             (c.alcadas.length && sit === 'AGUARDA_APROVACAO' ? '<div class="tz-sub" style="margin-top:6px"><b>Alçadas exigidas:</b> ' + $.map(c.alcadas, function (a) { return esc(C.tiposAlcada[a.tipo]) + ' ' + (a.tipo === 'ACIMA_ORCADO' ? dec(a.valor, 2) + '%' : brl(a.valor)); }).join(' · ') + '</div>' : '') +
             '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Itens</h3>' + tabela(['Item', 'Qtd', 'Unitário', 'Total', 'Orçado'], $.map(c.itens, function (i) { return '<tr><td>' + esc(i.descricao) + '</td><td class="tz-nw">' + q4(i.quantidade) + ' ' + esc(i.unidade) + '</td><td class="tz-nw">' + brl(i.vlr_unit) + '</td><td class="tz-nw">' + brl(i.valor_total) + '</td><td class="tz-nw">' + brl(i.orcado_valor) + '</td></tr>'; }), '') +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Cronograma físico-financeiro</h3>' + tabela(['#', 'Descrição', '%', 'Valor', 'Vencimento', 'Condição'], $.map(c.parcelas, function (p) { return '<tr><td>' + p.ordem + '</td><td>' + esc(p.descricao) + (p.aditivo_id ? ' ' + badge('aditivo', 'blue') : '') + '</td><td>' + dec(p.percentual, 2) + '%</td><td class="tz-nw">' + brl(p.valor) + '</td><td>' + fmtData(p.vencimento) + '</td><td>' + esc(p.condicao || '') + '</td></tr>'; }), '') +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Minutas e termos (imutáveis)</h3>' + tabela(['Tipo', 'Versão', 'Quando', 'Quem', 'SHA-256', ''], $.map(c.versoes, function (v) { return '<tr><td>' + esc(v.tipo === 'ADITIVO' ? 'Termo de aditivo' : 'Minuta') + '</td><td>V' + v.versao + (c.minuta_versao == v.versao && v.tipo === 'MINUTA' ? ' ' + badge('vigente', 'green') : '') + '</td><td>' + fmtDH(v.created_at) + '</td><td>' + esc(v.usuario || '') + '</td><td><span class="prj-hash">' + esc(String(v.hash_sha256).substr(0, 16)) + '…</span></td><td><a target="_blank" rel="noopener" href="' + eu(S.id, '/contratos/' + c.id + '/minuta/' + v.versao) + (v.tipo === 'ADITIVO' ? '?tipo=ADITIVO' : '') + '">Abrir texto</a></td></tr>'; }), 'Nenhuma minuta gerada.') +
-            (c.assinaturas.length ? '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Assinaturas (registro manual do documento assinado)</h3>' + tabela(['Parte', 'Situação', 'Assinado em', 'Arquivo', ''], $.map(c.assinaturas, function (a) { return assRow(a, c, pr('contratar') && sit === 'AGUARDANDO_ASSINATURA'); }), '') : '');
+            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">' + (c.pagamento === 'MEDICAO' ? 'Pagamento por medição e nota fiscal <span class="tz-sub">(cada medição entra ao liberar o pagamento, na aba Financeiro)</span>' : 'Cronograma físico-financeiro') + '</h3>' + tabela(['#', 'Descrição', '%', 'Valor', 'Vencimento', 'Condição'], $.map(c.parcelas, function (p) { return '<tr><td>' + p.ordem + '</td><td>' + esc(p.descricao) + (p.aditivo_id ? ' ' + badge('aditivo', 'blue') : '') + '</td><td>' + dec(p.percentual, 2) + '%</td><td class="tz-nw">' + brl(p.valor) + '</td><td>' + fmtData(p.vencimento) + '</td><td>' + esc(p.condicao || '') + '</td></tr>'; }), '') +
+            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Minutas e termos</h3>' + tabela(['Tipo', 'Versão', 'Quando', 'Quem', 'SHA-256', ''], $.map(c.versoes, function (v) { return '<tr><td>' + esc(v.tipo === 'ADITIVO' ? 'Termo de aditivo' : 'Minuta') + '</td><td>V' + v.versao + (c.minuta_versao == v.versao && v.tipo === 'MINUTA' ? ' ' + badge('vigente', 'green') : '') + '</td><td>' + fmtDH(v.created_at) + '</td><td>' + esc(v.usuario || '') + '</td><td><span class="prj-hash">' + esc(String(v.hash_sha256).substr(0, 16)) + '…</span></td><td class="tz-ib">' + (sit === 'APROVADO' && v.tipo === 'MINUTA' && pr('contratar') ? btn('data-exmin="' + c.id + ':' + v.versao + '"', 'Excluir', 'sm', 'fa-trash') : '') + '</td></tr>'; }), 'Nenhuma minuta gerada.') +
+            (c.assinaturas.length ? '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Assinaturas (um único documento assinado vale para as duas partes)</h3>' + tabela(['Parte', 'Situação', 'Assinado em', 'Arquivo', ''], $.map(c.assinaturas, function (a) { return assRow(a, c, pr('contratar') && sit === 'AGUARDANDO_ASSINATURA', c.assinaturas); }), '') : '');
         // aditivos
         if (c.aditivos.length || sit === 'ATIVO') {
             corpo += '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Aditivos</h3>' + tabela(['Nº', 'Tipo', 'Alteração', 'Motivo', 'Situação', 'Ações'], $.map(c.aditivos, function (a) {
@@ -1513,30 +1786,107 @@
                 if (a.situacao === 'APROVADO' && pr('contratar') && !a.termo_versao) ac += btn('data-adac="gerar_termo:' + a.id + '"', 'Gerar termo', 'primary sm');
                 if (a.situacao === 'APROVADO' && a.termo_versao && pr('ativar_contrato') && !$.grep(a.assinaturas, function (s) { return s.situacao !== 'ASSINADO'; }).length) ac += btn('data-adac="aplicar:' + a.id + '"', 'Aplicar ao contrato', 'primary sm');
                 if (['RASCUNHO', 'AGUARDA_APROVACAO', 'APROVADO'].indexOf(a.situacao) >= 0 && pr('contratar')) ac += btn('data-adac="cancelar:' + a.id + '"', 'Cancelar', 'danger sm');
-                var ass = a.assinaturas.length && a.situacao === 'APROVADO' ? $.map(a.assinaturas, function (s) { return assRow(s, c, pr('contratar')); }).join('') : '';
+                var ass = a.assinaturas.length && a.situacao === 'APROVADO' ? $.map(a.assinaturas, function (s) { return assRow(s, c, pr('contratar'), a.assinaturas); }).join('') : '';
                 return '<tr><td>' + a.numero + '</td><td>' + esc(C.tiposAditivo[a.tipo]) + '</td><td>' + (Number(a.delta_valor) ? (a.delta_valor > 0 ? '+' : '') + brl(a.delta_valor) : '') + (a.novo_prazo_fim ? ' prazo até ' + fmtData(a.novo_prazo_fim) : '') + '</td><td>' + esc(a.motivo) + (a.parecer ? '<div class="tz-sub">' + esc(a.parecer) + '</div>' : '') + '</td><td>' + badge(C.situacoesAditivo[a.situacao], COR_ADT[a.situacao]) + (a.alcadas.length && a.situacao === 'AGUARDA_APROVACAO' ? '<div class="tz-sub">' + $.map(a.alcadas, function (x) { return esc(C.tiposAlcada[x.tipo]) + ' ' + brl(x.valor); }).join(' · ') + '</div>' : '') + '</td><td class="tz-ib">' + ac + '</td></tr>' + (ass ? '<tr><td colspan="6"><table class="tz-tbl"><tbody>' + ass + '</tbody></table></td></tr>' : '');
             }), 'Nenhum aditivo.');
         }
-        var bt = [{t: 'Fechar', fn: function (m) { m.close(); }}], url = eu(S.id, '/contratos/' + c.id + '/acao'), ac = function (a, extra) { return req('POST', url, $.extend({acao: a}, extra)).then(function (r) { ok(r.message); return ctrRecarrega(cid); }, function (xhr) { erro(xhr); }); };
-        if (sit === 'RASCUNHO' && pr('contratar')) bt.push({t: 'Editar', fn: function (m) { m.close(); formContrato(c); }}, {t: 'Enviar à aprovação', cls: 'primary', fn: function (m) { m.close(); ac('enviar_aprovacao'); }});
-        if (sit === 'AGUARDA_APROVACAO' && pr('aprovar_contrato')) bt.push({t: 'Aprovar', cls: 'primary', fn: function (m) { m.close(); pedirTexto('Aprovar contrato', 'Parecer da aprovação', 10).then(function (j) { if (j) ac('aprovar', {parecer: j}); }); }}, {t: 'Reprovar', cls: 'danger', fn: function (m) { m.close(); pedirTexto('Reprovar contrato', 'Parecer', 10).then(function (j) { if (j) ac('reprovar', {parecer: j}); }); }});
-        if (sit === 'APROVADO' && pr('contratar')) bt.push({t: 'Gerar minuta', fn: function (m) { m.close(); ac('minuta'); }}, {t: 'Enviar para assinatura', cls: 'primary', fn: function (m) { m.close(); confirmar('Enviar para assinatura', 'O conteúdo da minuta vigente fica congelado por hash.', 'Enviar').then(function (r) { if (r) ac('enviar_assinatura'); else abrirContrato(cid); }); }});
-        if (sit === 'AGUARDANDO_ASSINATURA' && pr('ativar_contrato')) bt.push({t: 'Ativar contrato', cls: 'primary', fn: function (m) { m.close(); confirmar('Ativar contrato', 'Todas as assinaturas precisam estar registradas. Depois de ativo, só aditivos alteram o contrato.', 'Ativar').then(function (r) { if (r) ac('ativar'); else abrirContrato(cid); }); }});
+        var bt = [{t: 'Fechar', fn: function (m) { m.close(); }}], url = eu(S.id, '/contratos/' + c.id + '/acao'), ac = function (a, extra) { return processando(req('POST', url, $.extend({acao: a}, extra))).then(function (r) { return ctrRecarrega(cid).then(function () { return ok(r.message); }); }, function (xhr) { erro(xhr); }); };
+        if (sit === 'RASCUNHO' && pr('contratar')) bt.push({t: 'Editar', fn: function (m) { m.close(); formContrato(c); }}, {t: 'Enviar à aprovação', cls: 'primary', fn: function (m) { ac('enviar_aprovacao'); }});
+        if (sit === 'AGUARDA_APROVACAO' && pr('aprovar_contrato')) bt.push({t: 'Aprovar', cls: 'primary', fn: function (m) { pedirTexto('Aprovar contrato', 'Parecer da aprovação', 10).then(function (j) { if (j) ac('aprovar', {parecer: j}); }); }}, {t: 'Reprovar', cls: 'danger', fn: function (m) { pedirTexto('Reprovar contrato', 'Parecer', 10).then(function (j) { if (j) ac('reprovar', {parecer: j}); }); }});
+        if (sit === 'APROVADO' && pr('contratar')) bt.push({t: 'Gerar minuta', fn: function (m) { confirmar('Gerar minuta', 'Será gravada uma nova versão da minuta (V' + (Number(c.minuta_versao || 0) + 1) + ') com os dados de agora. Deseja realmente gerar?', 'Gerar minuta').then(function (r) { if (r) ac('minuta'); }); }}, {t: 'Enviar para assinatura', cls: 'primary', fn: function (m) { confirmar('Enviar para assinatura', 'O conteúdo da minuta vigente fica congelado por hash.', 'Enviar').then(function (r) { if (r) ac('enviar_assinatura'); }); }});
+        if (sit === 'AGUARDANDO_ASSINATURA' && pr('ativar_contrato')) bt.push({t: 'Ativar contrato', cls: 'primary', fn: function (m) { confirmar('Ativar contrato', 'Todas as assinaturas precisam estar registradas. Depois de ativo, só aditivos alteram o contrato.', 'Ativar').then(function (r) { if (r) ac('ativar'); }); }});
         if (sit === 'ATIVO' && pr('contratar')) bt.push({t: 'Novo aditivo', fn: function (m) { m.close(); formAditivo(c); }});
-        if (sit === 'ATIVO' && pr('ativar_contrato')) bt.push({t: 'Encerrar', cls: 'danger', fn: function (m) { m.close(); pedirTexto('Encerrar contrato', 'Motivo do encerramento', 10).then(function (j) { if (j) ac('encerrar', {motivo: j}); }); }});
-        if (['RASCUNHO', 'AGUARDA_APROVACAO', 'APROVADO', 'AGUARDANDO_ASSINATURA'].indexOf(sit) >= 0 && pr('ativar_contrato')) bt.push({t: 'Cancelar contrato', cls: 'danger', fn: function (m) { m.close(); pedirTexto('Cancelar contrato', 'Motivo do cancelamento', 10).then(function (j) { if (j) ac('cancelar', {motivo: j}); }); }});
+        if (sit === 'ATIVO' && pr('ativar_contrato')) bt.push({t: 'Encerrar', cls: 'danger', fn: function (m) { pedirTexto('Encerrar contrato', 'Motivo do encerramento', 10).then(function (j) { if (j) ac('encerrar', {motivo: j}); }); }});
+        if (['RASCUNHO', 'AGUARDA_APROVACAO', 'APROVADO', 'AGUARDANDO_ASSINATURA'].indexOf(sit) >= 0 && pr('ativar_contrato')) bt.push({t: 'Cancelar contrato', cls: 'danger', fn: function (m) { pedirTexto('Cancelar contrato', 'Motivo do cancelamento', 10).then(function (j) { if (j) ac('cancelar', {motivo: j}); }); }});
+        if (['ATIVO', 'ENCERRADO'].indexOf(sit) >= 0 && sel1((S.d.financeiro || {}).contratos, c.id)) bt.splice(1, 0, {t: 'Financeiro', cls: 'primary', fn: function (m) { m.close(); abrirFinanceiro(c.id); }});
+        if (['RASCUNHO', 'AGUARDA_APROVACAO', 'APROVADO', 'AGUARDANDO_ASSINATURA'].indexOf(sit) >= 0) bt.splice(sit === 'APROVADO' ? 2 : 1, 0, {t: 'Ver minuta', fn: function () { verMinuta(c); }});
         modal('Contrato ' + c.numero, corpo, {botoes: bt});
     }
-    function assRow(a, c, pode) {
-        return '<tr><td>' + esc(a.papel === 'CONTRATADA' ? 'Contratada: ' : 'Contratante: ') + esc(a.nome) + '</td><td>' + badge(a.situacao === 'ASSINADO' ? 'Assinado' : 'Pendente', a.situacao === 'ASSINADO' ? 'green' : 'orange') + '</td><td>' + fmtData(a.assinado_em) + '</td><td>' + (a.situacao === 'ASSINADO' ? '<a target="_blank" rel="noopener" href="' + eu(S.id, '/contratos/assinaturas/' + a.id + '/arquivo') + '">' + esc(a.nome_arquivo || 'arquivo') + '</a> <span class="prj-hash">' + esc(String(a.hash_sha256 || '').substr(0, 12)) + '…</span>' : '—') + '</td><td class="tz-ib">' + (a.situacao !== 'ASSINADO' && pode ? btn('data-ass="' + a.id + ':' + c.id + '"', 'Registrar assinatura', 'primary sm') : '') + '</td></tr>';
+    /** Mostra o texto do contrato sem sair da tela: a minuta vigente, se já foi gerada; senão, uma prévia com os dados de agora. */
+    function verMinuta(c) {
+        var gerada = !!c.minuta_versao, base = gerada ? eu(S.id, '/contratos/' + c.id + '/minuta/' + c.minuta_versao) : eu(S.id, '/contratos/' + c.id + '/previa');
+        var edita = c.situacao === 'APROVADO' && P('contratar');
+        $.ajax({url: base, data: {formato: 'txt'}, dataType: 'text'}).then(function (t) {
+            var bt = [{t: 'Fechar', fn: function (m) { m.close(); }}, {t: 'Imprimir (PDF)', fn: function () { window.open(base, '_blank'); }}];
+            if (edita) bt.push({t: 'Editar texto', fn: function (m, $b) {
+                m.$el.find('.sc-minuta').replaceWith('<textarea class="sc-minuta-ed" spellcheck="true" style="width:100%;height:55vh;font:13px/1.5 monospace;padding:10px;border:1px solid #cbd5e1;border-radius:8px">' + esc(t) + '</textarea>');
+                var mesma = gerada, vN = mesma ? Number(c.minuta_versao) : 1;
+                m.$el.find('.tz-alert').html(mesma ? '<b>Editando o texto.</b> Ao salvar, o texto da <b>minuta V' + vN + '</b> é substituído — <b>continua a mesma versão</b>. O <b>modelo do contrato não é alterado</b>.' : '<b>Editando a prévia.</b> Ao salvar, é gravada a <b>minuta V1</b> com este texto. O <b>modelo do contrato não é alterado</b>.');
+                $b.text(mesma ? 'Salvar alterações' : 'Salvar minuta').addClass('primary').off('click').on('click', function () {
+                    var novo = m.$el.find('.sc-minuta-ed').val();
+                    if (String(novo).trim() === String(t).trim()) { erro(['Nenhuma alteração no texto.']); return; }
+                    confirmar('Salvar minuta editada', mesma ? 'O texto da minuta V' + vN + ' será substituído, sem criar versão nova. O modelo não muda. Deseja salvar?' : 'Será gravada a minuta V1 com o texto editado. O modelo não muda. Deseja salvar?', 'Salvar').then(function (r) {
+                        if (!r) return;
+                        processando(req('POST', eu(S.id, '/contratos/' + c.id + '/acao'), {acao: mesma ? 'salvar_minuta' : 'minuta', conteudo: novo})).then(function (x) { m.close(); return ctrRecarrega(c.id).then(function () { return ok(x.message); }); }, function (xhr) { erro(xhr); });
+                    });
+                });
+            }});
+            modal('Minuta — ' + c.numero, '<div class="tz-alert" style="margin-bottom:8px">' + (gerada ? '<b>Minuta V' + c.minuta_versao + '</b> — texto gravado, com hash. É este que vai para assinatura.' : '<b>Prévia</b> — ainda não foi gerada. Os dados podem mudar até você clicar em <b>Gerar minuta</b> (contrato aprovado).') + '</div><pre class="sc-minuta">' + esc(t) + '</pre>', {botoes: bt});
+        }, function (xhr) { erro(xhr); });
     }
-    $(document).on('click', '[data-ass]', function () {
-        var p = String($(this).data('ass')).split(':'), aid = p[0], cid = Number(p[1]); $('.tz-modal-bg').last().remove();
-        formModal('Registrar assinatura', [{n: 'assinado_em', l: 'Data da assinatura', c: 'mid', t: 'date'}, {n: 'arquivo', l: 'Documento assinado (PDF, JPG ou PNG, até 20 MB)', c: 'full', t: 'file'}], {assinado_em: hojeIso()}, function (x, m) {
-            var f = m.$el.find('[name=arquivo]')[0].files[0]; if (!f) { erro(['Selecione o arquivo.']); return null; }
-            var fd = new FormData(); fd.append('arquivo', f); fd.append('assinado_em', x.assinado_em); return req('POST', eu(S.id, '/contratos/assinaturas/' + aid), null, fd);
-        }, {sm: true, ok: 'Registrar', depois: function () { return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(cid); }); }, aviso: 'O arquivo recebe SHA-256 e a assinatura não poderá ser substituída.'});
+    $(document).on('click', '[data-exmin]', function () {
+        var p = String($(this).data('exmin')).split(':'), cid = Number(p[0]), ver = Number(p[1]);
+        confirmar('Excluir minuta V' + ver, 'A minuta V' + ver + ' será apagada e a exclusão fica registrada no histórico do contrato. Não dá para desfazer.', 'Excluir').then(function (r) {
+            if (!r) return;
+            processando(req('POST', eu(S.id, '/contratos/' + cid + '/acao'), {acao: 'excluir_minuta', versao: ver})).then(function (x) { return ctrRecarrega(cid).then(function () { return ok(x.message); }); }, function (xhr) { erro(xhr); });
+        });
     });
+    function assRow(a, c, pode, lista) {
+        var pend = $.grep(lista || [a], function (x) { return x.situacao !== 'ASSINADO'; }), primeira = pend.length && pend[0].id === a.id;
+        return '<tr><td>' + esc(a.papel === 'CONTRATADA' ? 'Contratada: ' : 'Contratante: ') + esc(a.nome) + '</td><td>' + badge(a.situacao === 'ASSINADO' ? 'Assinado' : 'Pendente', a.situacao === 'ASSINADO' ? 'green' : 'orange') + '</td><td>' + fmtData(a.assinado_em) + '</td><td>' + (a.situacao === 'ASSINADO' && !a.hash_sha256 ? '<span class="tz-sub">sem documento anexado</span>' + (P('contratar') ? ' ' + btn('data-anexar="' + a.id + ':' + c.id + '"', 'Anexar documento', 'sm ic-anx', 'fa-paperclip') : '') : a.situacao === 'ASSINADO' ? '<a target="_blank" rel="noopener" title="Ver no navegador" href="' + eu(S.id, '/contratos/assinaturas/' + a.id + '/arquivo?ver=1') + '">' + esc(a.nome_arquivo || 'arquivo') + '</a> <a class="sc-dl" title="Baixar" href="' + eu(S.id, '/contratos/assinaturas/' + a.id + '/arquivo') + '"><i class="fas fa-download"></i></a> ' + (P('contratar') ? '<a href="#" class="sc-dl" title="Substituir o anexo (exige motivo)" data-substituir="' + a.id + ':' + c.id + '"><i class="fas fa-sync-alt"></i></a> ' : '') + '<span class="prj-hash">' + esc(String(a.hash_sha256 || '').substr(0, 12)) + '…</span>' : '—') + '</td><td class="tz-ib">' + (a.situacao !== 'ASSINADO' && pode ? (primeira ? btn('data-ass="' + a.id + ':' + c.id + '"', 'Registrar documento assinado', 'primary sm') : '<span class="tz-sub">junto com o documento</span>') : '') + '</td></tr>';
+    }
+    /** Registro do documento assinado: um envio só vale para todas as partes pendentes. */
+    $(document).on('click', '[data-ass]', function () {
+        var p = String($(this).data('ass')).split(':'); $('.tz-modal-bg').last().remove(); abrirRegistroAssinatura(Number(p[0]), Number(p[1]));
+    });
+    function abrirRegistroAssinatura(aid, cid) {
+        var c = sel1(S.d.contratos, cid); if (!c) return;
+        var lista = c.assinaturas, ad = null;
+        $.each(c.aditivos || [], function (i, x) { if ($.grep(x.assinaturas || [], function (s) { return s.id == aid; }).length) { ad = x; lista = x.assinaturas; } });
+        var pend = $.grep(lista, function (s) { return s.situacao !== 'ASSINADO'; }), MAX = 20 * 1024 * 1024, ok3 = ['pdf', 'jpg', 'jpeg', 'png'], arq = null;
+        var doc = ad ? 'Termo de aditivo nº ' + ad.numero + ' do contrato ' + c.numero : 'Contrato ' + c.numero;
+        var corpo = '<div class="sc-as-top"><i class="fa fa-file-signature"></i><div><b>' + esc(doc) + '</b><small>' + esc(c.fornecedor_nome) + ' · ' + brl(c.valor) + '</small></div></div>' +
+            '<div class="sc-as-sec">Quem fica como assinado com este documento</div><div class="sc-as-partes">' + $.map(pend, function (s) { return '<span class="sc-as-chip"><i class="fa fa-check-circle"></i>' + esc(s.papel === 'CONTRATADA' ? 'Contratada: ' : 'Contratante: ') + esc(s.nome) + '</span>'; }).join('') + '</div>' +
+            '<div class="sc-as-sec">Data da assinatura</div><input type="date" class="tz-in sc-as-data" id="supAsData" max="' + hojeIso2() + '" value="' + hojeIso2() + '">' +
+            '<div class="sc-as-sec">Documento assinado <small style="font-weight:400;color:#c0392b">(obrigatório)</small></div>' +
+            '<div class="sc-as-drop" id="supAsDrop" tabindex="0"><i class="fa fa-cloud-upload-alt"></i><b>Arraste o arquivo aqui</b><span>ou clique para escolher</span><small>PDF, JPG ou PNG · até 20 MB</small></div>' +
+            '<input type="file" id="supAsFile" accept=".pdf,.jpg,.jpeg,.png" hidden>' +
+            '<div class="sc-as-file" id="supAsInfo" hidden></div><div class="sc-as-erro" id="supAsErro" hidden></div>' +
+            '<div class="sc-as-nota"><i class="fa fa-lock"></i> Um único envio vale para todas as partes acima. O arquivo recebe uma impressão digital (SHA-256) e não pode ser trocado depois.</div>';
+        var m = modal('Registrar documento assinado', corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); abrirContrato(cid); }}, {t: 'Registrar', cls: 'primary', fn: function (mm, $b) { enviar(mm, $b); }}]});
+        var $ok = m.$el.find('.tz-mf .primary'), $drop = m.$el.find('#supAsDrop'), $inp = m.$el.find('#supAsFile'), $info = m.$el.find('#supAsInfo'), $er = m.$el.find('#supAsErro'), enviando = false;
+        function tam(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+        function falha(t) { if (t) $er.text(t).removeAttr('hidden'); else $er.attr('hidden', true).text(''); }
+        function pronto() { $ok.prop('disabled', !m.$el.find('#supAsData').val() || !arq || enviando); }
+        function escolhe(f) {
+            falha(''); arq = null; $info.attr('hidden', true).empty(); $drop.show();
+            if (!f) { pronto(); return; }
+            var ext = String(f.name).split('.').pop().toLowerCase();
+            if (ok3.indexOf(ext) < 0) { falha('Arquivo não aceito. Use PDF, JPG ou PNG.'); pronto(); return; }
+            if (f.size > MAX) { falha('O arquivo tem ' + tam(f.size) + ' e passa do limite de 20 MB.'); pronto(); return; }
+            if (f.size === 0) { falha('O arquivo está vazio.'); pronto(); return; }
+            arq = f; $drop.hide();
+            var ico = ext === 'pdf' ? '<i class="fa fa-file-pdf" style="color:#c0392b"></i>' : '<i class="fa fa-file-image" style="color:#1769d8"></i>';
+            $info.html(ico + '<div><b>' + esc(f.name) + '</b><small>' + tam(f.size) + ' · ' + ext.toUpperCase() + '</small></div><button type="button" class="tz-btn sm" id="supAsTroca">Trocar</button>').removeAttr('hidden'); pronto();
+        }
+        $drop.on('click keydown', function (e) { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); $inp.trigger('click'); });
+        $inp.on('change', function () { escolhe(this.files[0]); });
+        m.$el.on('click', '#supAsTroca', function () { $inp.val(''); escolhe(null); $inp.trigger('click'); });
+        m.$el.on('dragover dragenter', '#supAsDrop', function (e) { e.preventDefault(); $drop.addClass('on'); });
+        m.$el.on('dragleave drop', '#supAsDrop', function (e) { e.preventDefault(); $drop.removeClass('on'); });
+        m.$el.on('drop', '#supAsDrop', function (e) { var f = e.originalEvent.dataTransfer && e.originalEvent.dataTransfer.files[0]; if (f) escolhe(f); });
+        m.$el.on('input change', '#supAsData', pronto);
+        function enviar(mm, $b) {
+            var data = mm.$el.find('#supAsData').val();
+            if (!data || data > hojeIso2()) { falha('Informe a data da assinatura (não pode ser futura).'); return; }
+            if (!arq) { falha('Anexe o documento assinado: sem o arquivo a assinatura não é registrada.'); return; }
+            var fd = new FormData(); fd.append('arquivo', arq); fd.append('assinado_em', data);
+            enviando = true; $b.html('<i class="fa fa-circle-notch fa-spin"></i> Enviando…'); pronto(); mm.$el.find('.tz-mf .tz-btn').prop('disabled', true);
+            req('POST', eu(S.id, '/contratos/assinaturas/' + aid), null, fd).then(function (r) {
+                mm.close(); return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(cid); toastLeve(r.message || 'Assinatura registrada'); });
+            }, function (xhr) { enviando = false; $b.text('Registrar'); mm.$el.find('.tz-mf .tz-btn').prop('disabled', false); pronto(); erro(xhr); });
+        }
+    }
     $(document).on('click', '[data-adac]', function () {
         var p = String($(this).data('adac')).split(':'), acao = p[0], aid = Number(p[1]), cid = $.grep(S.d.contratos, function (c) { return $.grep(c.aditivos, function (a) { return a.id == aid; }).length; })[0].id, url = eu(S.id, '/aditivos/' + aid + '/acao');
         var go = function (extra) { return req('POST', url, $.extend({acao: acao}, extra)).then(function (r) { ok(r.message); return ctrRecarrega(cid); }, function (xhr) { erro(xhr); }); };
@@ -1545,8 +1895,60 @@
         else pedirTexto(acao === 'aprovar' ? 'Aprovar aditivo' : (acao === 'reprovar' ? 'Recusar aditivo' : 'Cancelar aditivo'), acao === 'cancelar' ? 'Motivo' : 'Parecer', 10).then(function (j) { if (j) go(acao === 'cancelar' ? {motivo: j} : {parecer: j}); });
     });
     function formAditivo(c) {
-        var its = $.map(c.itens, function (i) { return {id: i.id, nome: i.descricao + ' (' + brl(i.valor_total) + ')'}; });
-        formModal('Novo aditivo — ' + c.numero, [{n: 'tipo', l: 'Tipo', c: 'half', t: 'select', o: tiposO(C.tiposAditivo), vazio: false}, {n: 'contrato_item_id', l: 'Item que recebe o acréscimo/redução', c: 'full', t: 'select', o: its}, {n: 'delta_valor', l: 'Valor (+ acréscimo, − redução) R$', c: 'mid', t: 'money'}, {n: 'vencimento_parcela', l: 'Vencimento da parcela do acréscimo', c: 'mid', t: 'date'}, {n: 'novo_prazo_fim', l: 'Novo prazo final (se prazo)', c: 'mid', t: 'date'}, {n: 'motivo', l: 'Motivo do aditivo', c: 'full', t: 'textarea', rows: 2}], {tipo: 'VALOR'}, function (x) { return req('POST', eu(S.id, '/contratos/' + c.id + '/aditivos'), x); }, {sm: true, ok: 'Criar', depois: function () { return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(c.id); }); }, aviso: 'Acréscimo vira parcela nova; redução tira das parcelas finais. O aditivo passa por alçada, gera termo imutável e só vale depois de assinado.'});
+        var its = $.grep(c.itens, function () { return true; }), hojeI = hojeIso2();
+        var optIt = '<option value="">Selecione o item</option>' + $.map(its, function (i) { return '<option value="' + i.id + '" data-vt="' + Number(i.valor_total) + '">' + esc(i.descricao) + ' — ' + brl(i.valor_total) + '</option>'; }).join('');
+        var seg = function (nome, ops, atual) { return '<div class="sc-seg" data-seg="' + nome + '">' + $.map(ops, function (o) { return '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === atual ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+        var proxDia = function (d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() + 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+        var corpo = '<div class="sc-ad-top"><div><small>Contrato</small><b>' + esc(c.numero) + '</b><span>' + esc(c.fornecedor_nome) + '</span></div><div><small>Valor atual</small><b>' + brl(c.valor) + '</b></div><div><small>Término atual</small><b>' + fmtData(c.prazo_fim) + '</b></div></div>' +
+            '<div class="sc-as-sec">O que muda</div>' + seg('tipo', [['VALOR', '<i class="fa fa-dollar-sign"></i> Valor'], ['PRAZO', '<i class="fa fa-calendar-alt"></i> Prazo'], ['VALOR_PRAZO', '<i class="fa fa-layer-group"></i> Valor e prazo']], 'VALOR') +
+            '<div class="sc-ad-cols"><div id="supAdValor"><div class="sc-as-sec">Alteração de valor</div>' + seg('sinal', [['+', '<i class="fa fa-plus"></i> Acréscimo'], ['-', '<i class="fa fa-minus"></i> Redução']], '+') +
+            '<div class="sc-ad-grid"><div><label>Valor (R$)</label><input class="tz-in" id="supAdVal" data-money inputmode="decimal" placeholder="0,00"></div>' +
+            '<div class="sc-ad-wide"><label>Item que recebe a alteração</label><select class="tz-sel sem-chosen" id="supAdItem">' + optIt + '</select></div></div>' +
+            '<div id="supAdVencBox" class="sc-ad-venc"><label>Vencimento da parcela do acréscimo <span class="sc-opc">opcional</span> <i class="sc-info" title="Não é obrigatório. Em branco, a data é definida conforme a execução dos serviços, ao liberar o pagamento.">i</i></label><input type="date" class="tz-in" id="supAdVenc" min="' + hojeI + '"><small class="tz-sub">Não é obrigatório: deixe em branco e a data será definida conforme a execução dos serviços, ao liberar o pagamento.</small></div>' +
+            '<div class="sc-ad-prev" id="supAdPrevV"></div></div>' +
+            '<div id="supAdPrazo" hidden><div class="sc-as-sec">Alteração de prazo</div><div class="sc-ad-grid"><div><label>Novo prazo final</label><input type="date" class="tz-in" id="supAdFim" min="' + proxDia(c.prazo_fim) + '"></div></div><div class="sc-ad-prev" id="supAdPrevP"></div></div></div>' +
+            '<div class="sc-as-sec">Motivo do aditivo <span class="sc-ad-cont" id="supAdCont">0/10</span></div><textarea class="tz-ta" id="supAdMot" rows="3" placeholder="Explique por que o contrato precisa mudar (mínimo de 10 caracteres)"></textarea>' +
+            '<div class="sc-as-erro" id="supAdErro" hidden></div><div class="sc-ad-falta" id="supAdFalta" hidden></div>' +
+            '<div class="sc-as-nota"><i class="fa fa-info-circle"></i> O aditivo passa por alçada, gera um termo imutável e só vale depois de assinado. Acréscimo vira parcela nova; redução tira das parcelas finais.</div>';
+        var m = modal('Novo aditivo — ' + c.numero, corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (mm) { mm.close(); abrirContrato(c.id); }}, {t: 'Criar aditivo', cls: 'primary', fn: function (mm, $b) { enviar(mm, $b); }}]});
+        var st = {tipo: 'VALOR', sinal: '+'}, $e = m.$el, num = function (v) { var n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }, ocupado = false;
+        var $btn = $e.find('.tz-mf .primary');
+        function erros() {
+            var l = [], v = num($e.find('#supAdVal').val()), vt = Number($e.find('#supAdItem option:selected').data('vt') || 0), temV = st.tipo !== 'PRAZO', temP = st.tipo !== 'VALOR';
+            if (temV) {
+                if (v <= 0) l.push('Informe o valor da alteração.');
+                if (!$e.find('#supAdItem').val()) l.push('Escolha o item que recebe a alteração.');
+                if (st.sinal === '-' && v > 0 && v >= Number(c.valor) - 0.005) l.push('A redução não pode zerar o contrato.');
+                if (st.sinal === '-' && vt && v > vt - 0.005) l.push('A redução é maior que o valor do item (' + brl(vt) + ').');
+                var venc = $e.find('#supAdVenc').val(); if (st.sinal === '+' && venc && venc < hojeI) l.push('O vencimento da parcela não pode ser anterior a hoje.');
+            }
+            if (temP) { var fim = $e.find('#supAdFim').val(); if (!fim) l.push('Informe o novo prazo final.'); else if (fim <= String(c.prazo_fim).slice(0, 10)) l.push('O novo prazo final deve ser posterior ao atual (' + fmtData(c.prazo_fim) + ').'); }
+            if ($.trim($e.find('#supAdMot').val()).length < 10) l.push('Escreva o motivo (mínimo de 10 caracteres).');
+            return l;
+        }
+        function atualiza() {
+            var v = num($e.find('#supAdVal').val()), novo = Number(c.valor) + (st.sinal === '-' ? -v : v), cor = st.sinal === '-' ? '#c0392b' : '#1d9969';
+            $e.find('#supAdValor').toggle(st.tipo !== 'PRAZO'); $e.find('#supAdPrazo').prop('hidden', st.tipo === 'VALOR');
+            $e.find('#supAdVencBox').toggle(st.sinal === '+');
+            $e.find('#supAdPrevV').html(v > 0 ? 'Valor do contrato: <b>' + brl(c.valor) + '</b> <i class="fa fa-arrow-right"></i> <b style="color:' + cor + '">' + brl(novo) + '</b> <span style="color:' + cor + '">(' + (st.sinal === '-' ? '−' : '+') + brl(v) + ')</span>' : '<span class="tz-sub">Informe o valor para ver o novo total do contrato.</span>');
+            var fim = $e.find('#supAdFim').val(); if (fim) { var dias = Math.round((new Date(fim + 'T12:00:00') - new Date(String(c.prazo_fim).slice(0, 10) + 'T12:00:00')) / 86400000); $e.find('#supAdPrevP').html('Término: <b>' + fmtData(c.prazo_fim) + '</b> <i class="fa fa-arrow-right"></i> <b style="color:#1d9969">' + fmtData(fim) + '</b> <span style="color:#1d9969">(+' + dias + ' dias)</span>'); } else { $e.find('#supAdPrevP').html('<span class="tz-sub">Escolha o novo prazo final.</span>'); }
+            var n = $.trim($e.find('#supAdMot').val()).length; $e.find('#supAdCont').text(n + '/10').css('color', n >= 10 ? '#1d9969' : '#8a99ab');
+            var l = erros(); $btn.prop('disabled', ocupado || l.length > 0).attr('title', l.length ? l[0] : '');
+            $e.find('#supAdFalta').html(l.length ? '<i class="fa fa-exclamation-circle"></i> Para criar o aditivo: ' + esc(l[0]) + (l.length > 1 ? ' <span>(+' + (l.length - 1) + ' pendência' + (l.length > 2 ? 's' : '') + ')</span>' : '') : '').prop('hidden', !l.length);
+        }
+        $e.on('click', '[data-seg] button', function () { var $s = $(this).closest('[data-seg]'); st[$s.data('seg')] = $(this).data('v'); $s.find('button').removeClass('on'); $(this).addClass('on'); atualiza(); });
+        $e.on('input change', '#supAdVal, #supAdItem, #supAdVenc, #supAdFim, #supAdMot', atualiza);
+        atualiza();
+        function enviar(mm, $b) {
+            var l = erros(); if (l.length) { $e.find('#supAdErro').text(l[0]).removeAttr('hidden'); return; } $e.find('#supAdErro').attr('hidden', true);
+            var x = {tipo: st.tipo, motivo: $.trim($e.find('#supAdMot').val())};
+            if (st.tipo !== 'PRAZO') { var v = num($e.find('#supAdVal').val()); x.delta_valor = (st.sinal === '-' ? '-' : '') + String(v).replace('.', ','); x.contrato_item_id = $e.find('#supAdItem').val(); if (st.sinal === '+') x.vencimento_parcela = $e.find('#supAdVenc').val(); }
+            if (st.tipo !== 'VALOR') { x.novo_prazo_fim = $e.find('#supAdFim').val(); }
+            ocupado = true; $b.html('<i class="fa fa-circle-notch fa-spin"></i> Criando…'); $e.find('.tz-mf .tz-btn').prop('disabled', true);
+            req('POST', eu(S.id, '/contratos/' + c.id + '/aditivos'), x).then(function (r) {
+                mm.close(); return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirContrato(c.id); toastLeve('Aditivo criado'); });
+            }, function (xhr) { ocupado = false; $b.text('Criar aditivo'); $e.find('.tz-mf .tz-btn').prop('disabled', false); atualiza(); erro(xhr); });
+        }
     }
 
     /* ------------------------------------------------------------------ ETAPA 5: financeiro dos contratos */
@@ -1567,24 +1969,92 @@
         confirmar('Sincronizar pagamentos', 'Traz para as parcelas os pagamentos já feitos no financeiro (somente leitura do financeiro; idempotente).', 'Sincronizar').then(function (r) { if (r) agir(req('POST', eu(S.id, '/financeiro/sincronizar'))); });
     });
     $(document).on('click', '[data-fin]', function () { abrirFinanceiro(Number($(this).data('fin'))); });
-    function finRecarrega(cid) { $('.tz-modal-bg').last().remove(); return carregar(S.id).then(function () { S.tab = 'financeiro'; render(); abrirFinanceiro(cid); }); }
-    function abrirFinanceiro(cid) {
-        var c = $.grep(S.d.financeiro.contratos, function (x) { return x.id == cid; })[0]; if (!c) return; var r = c.retencao, pr = function (a) { return P(a); };
-        var corpo = '<div class="tz-mini" style="grid-template-columns:repeat(4,1fr)"><div><span>Contrato</span><b>' + brl(c.valor) + '</b></div><div><span>Retenção retida</span><b>' + brl(r.retido) + '</b></div><div><span>Retenção liberada</span><b>' + brl(r.liberado) + '</b></div><div><span>Saldo retido</span><b>' + brl(r.saldo) + '</b></div></div>' +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Parcelas</h3>' + tabela(['#', 'Descrição / condição', 'Valor', 'Retenção', 'Líquido', 'Vencimento', 'Situação', 'Título', ''], $.map(c.parcelas, function (p) {
-                return '<tr><td>' + p.ordem + '</td><td>' + esc(p.descricao) + (p.aditivo_id ? ' ' + badge('aditivo', 'blue') : '') + '<div class="tz-sub">' + esc(p.condicao || '') + '</div>' + (p.condicao_cumprida ? '<div class="tz-sub"><b>Cumprida:</b> ' + esc(p.condicao_cumprida) + ' (' + esc(p.liberada_por || '') + ')</div>' : '') + '</td><td class="tz-nw">' + brl(p.valor) + '</td><td class="tz-nw">' + (p.situacao === 'PREVISTA' ? '—' : brl(p.retencao_valor)) + '</td><td class="tz-nw">' + (p.valor_liquido !== null ? brl(p.valor_liquido) : '—') + '</td><td>' + fmtData(p.vencimento) + '</td><td>' + badge(SIT_PAR[p.situacao], COR_PAR[p.situacao]) + (p.pago_em ? '<div class="tz-sub">' + fmtData(p.pago_em) + ' · ' + brl(p.valor_pago) + '</div>' : '') + '</td><td>' + (p.fluxo_n ? '#' + p.fluxo_n : '—') + '</td><td class="tz-ib">' + (p.situacao === 'PREVISTA' && pr('liberar_pagamento') && c.situacao === 'ATIVO' ? btn('data-finlib="' + c.id + ':' + p.ordem + '"', 'Liberar pagamento', 'primary sm') : '') + '</td></tr>';
+    function finRecarrega(cid) { $('.tz-modal-bg').last().remove(); return carregar(S.id).then(function () { S.tab = 'contratos'; render(); abrirFinanceiro(cid); }); }
+    function finCorpo(c) {
+        var r = c.retencao, pr = function (a) { return P(a); };
+        return '<div class="tz-mini sc-fin-kpi" style="grid-template-columns:repeat(4,1fr)"><div><span>Contrato</span><b>' + brl(c.valor) + '</b></div><div><span>Retenção retida</span><b>' + brl(r.retido) + '</b></div><div><span>Retenção liberada</span><b>' + brl(r.liberado) + '</b></div><div><span>Saldo retido</span><b>' + brl(r.saldo) + '</b></div></div>' +
+            (c.pagamento === 'MEDICAO' ? (function () { var med = c.valor - c.saldo_medir, pc = c.valor > 0 ? Math.min(100, Math.round(med / c.valor * 100)) : 0; return '<div class="sc-fin-med"><div class="top"><span><i class="fa fa-ruler-combined"></i> Pagamento por medição e nota fiscal</span><span>' + pc + '% medido</span></div><div class="bar"><i style="width:' + pc + '%"></i></div><div class="fim"><span>Já medido <b>' + brl(med) + '</b></span><span>Saldo a medir <b>' + brl(c.saldo_medir) + '</b></span></div></div>'; })() : '') +
+            '<h3 class="sc-fin-h">' + (c.pagamento === 'MEDICAO' ? 'Medições' : 'Parcelas') + ' <small>' + c.parcelas.length + '</small></h3>' + tabela(['#', 'Descrição / condição', 'Valor', 'Retenção', 'Líquido', 'Vencimento', 'Situação', 'Título', 'Autorização', ''], $.map(c.parcelas, function (p) {
+                return '<tr><td>' + p.ordem + '</td><td>' + esc(p.descricao) + (p.aditivo_id ? ' ' + badge('aditivo', 'blue') : '') + '<div class="tz-sub">' + esc(p.condicao || '') + '</div>' + (p.condicao_cumprida ? '<div class="tz-sub"><b>Cumprida:</b> ' + esc(p.condicao_cumprida) + ' (' + esc(p.liberada_por || '') + ')</div>' : '') + '</td><td class="tz-nw">' + brl(p.valor) + '</td><td class="tz-nw">' + (p.situacao === 'PREVISTA' ? '—' : brl(p.retencao_valor)) + '</td><td class="tz-nw">' + (p.valor_liquido !== null ? brl(p.valor_liquido) : '—') + '</td><td>' + fmtData(p.vencimento) + '</td><td>' + badge(SIT_PAR[p.situacao], COR_PAR[p.situacao]) + (p.pago_em ? '<div class="tz-sub">' + fmtData(p.pago_em) + ' · ' + brl(p.valor_pago) + '</div>' : '') + '</td><td>' + (p.fluxo_n ? '#' + p.fluxo_n : '—') + '</td><td class="sc-aut">' + autParcela(c, p) + '</td><td class="tz-ib">' + (p.situacao === 'PREVISTA' && pr('liberar_pagamento') && c.situacao === 'ATIVO' ? btn('data-finlib="' + c.id + ':' + p.ordem + '"', 'Liberar pagamento', 'primary sm', 'fa-hand-holding-usd') : '') + (c.pagamento === 'MEDICAO' && p.situacao !== 'PAGA' && pr('liberar_pagamento') ? ' ' + ib('data-medelim="' + c.id + ':' + p.ordem + '"', 'Eliminar esta medição (título, retenção, autorização e nota)', 'fa-trash-alt', 'danger') : '') + '</td></tr>';
             }), '');
-        var bt = [{t: 'Fechar', fn: function (m) { m.close(); }}];
-        if (pr('liberar_retencao') && r.saldo > 0) bt.push({t: 'Liberar retenção', cls: 'primary', fn: function (m) { m.close(); formLiberarRetencao(c); }});
-        modal('Financeiro — ' + c.numero, corpo, {botoes: bt});
     }
+    // selo da autorização do diretor + botão para pedir (medição/parcela já lançada no financeiro)
+    function autParcela(c, p) {
+        if (!p.fluxo_n) return '—';
+        var a = p.autorizacao, m = a ? ({APROVADA: ['green', 'Autorizada'], PENDENTE: ['orange', 'Aguarda diretor'], VENCIDA: ['red', 'Pedido vencido'], RECUSADA: ['red', 'Recusada'], CANCELADA: ['', 'Pedido cancelado']}[a.situacao] || ['', a.situacao]) : null;
+        var t = a ? (a.situacao === 'APROVADA' ? 'por ' + a.por + ' em ' + fmtDH(a.em) + ' · código ' + a.codigo : (a.situacao === 'PENDENTE' ? 'enviada a ' + a.destinatario + ' · vale até ' + fmtDH(a.expira_em) : (a.motivo || ''))) : '';
+        var pode = can('solicitar_autorizacao') && p.situacao !== 'PAGA' && (!a || (a.situacao !== 'APROVADA' && a.situacao !== 'PENDENTE'));
+        return (a ? '<span title="' + esc(t) + '">' + badge(m[1], m[0]) + '</span>' : badge('Sem autorização', '')) + (pode ? '<div>' + btn('data-autmed="' + c.id + ':' + p.id + '" title="Enviar o pedido de autorização de pagamento ao diretor"', 'Pedir', 'sm', 'fa-file-signature') + '</div>' : '');
+    }
+    $(document).on('click', '[data-autmed]', function () {
+        var q = String($(this).data('autmed')).split(':'), cid = Number(q[0]);
+        pedirAut(CTR + Number(q[1]), function () { return finAtualiza(cid); });
+    });
+    function finBotoes(c) {
+        var r = c.retencao, pr = function (a) { return P(a); };
+        var bt = [{t: '<i class="fas fa-times"></i> Fechar', fn: function (m) { m.close(); }}];
+        if (can('sincronizar_financeiro')) bt.push({t: '<i class="fas fa-sync-alt"></i> Sincronizar pagamentos', fn: function () { confirmar('Sincronizar pagamentos', 'Traz para as parcelas os pagamentos já feitos no financeiro (somente leitura do financeiro; idempotente).', 'Sincronizar').then(function (ok1) { if (ok1) finLeve(c.id, reqLeve('POST', eu(S.id, '/financeiro/sincronizar')), 'Pagamentos sincronizados'); }); }});
+        if (c.pagamento === 'MEDICAO' && pr('liberar_pagamento') && $.grep(c.parcelas, function (p) { return p.situacao !== 'PAGA'; }).length) bt.splice(1, 0, {t: '<i class="fas fa-trash-alt"></i> Eliminar todas', cls: 'danger', fn: function () { elimMedicao(c.id, 0); }});
+        if (c.pagamento === 'MEDICAO' && c.situacao === 'ATIVO' && c.saldo_medir > 0 && pr('liberar_pagamento')) bt.push({t: '<i class="fas fa-ruler-combined"></i> Nova medição', cls: 'primary', fn: function () { formMedicao(c); }});
+        if (pr('liberar_retencao') && r.saldo > 0) bt.push({t: '<i class="fas fa-unlock-alt"></i> Liberar retenção', cls: 'primary', fn: function () { formLiberarRetencao(c); }});
+        return bt;
+    }
+    function abrirFinanceiro(cid) {
+        var c = sel1(S.d.financeiro.contratos, cid); if (!c) return;
+        S.finM = modal('Financeiro — ' + c.numero, finCorpo(c), {botoes: finBotoes(c)});
+        S.finM.$el.find('.tz-modal').addClass('sc-fin');
+        return S.finM;
+    }
+    // Recarrega os dados e redesenha o corpo e os botões do modal do Financeiro sem fechá-lo
+    function finAtualiza(cid) {
+        return carregar(S.id).then(function () {
+            var c = sel1(S.d.financeiro.contratos, cid), m = S.finM; if (!c || !m || !$.contains(document.documentElement, m.$el[0])) return;
+            m.$el.find('.tz-mb').html(finCorpo(c)); var $f = m.$el.find('.tz-mf').empty();
+            $.each(finBotoes(c), function (i, b) { var $b = $('<button type="button" class="tz-btn ' + (b.cls || '') + '">' + b.t + '</button>'); $b.on('click', function () { b.fn(m, $b); }); $f.append($b); });
+        });
+    }
+    // Elimina uma medição (ordem) ou todas (ordem 0): o servidor remove título, retenção, autorização e nota de consulta e recusa se algum título já foi baixado
+    function elimMedicao(cid, ordem) {
+        var c = sel1(S.d.financeiro.contratos, cid); if (!c) return;
+        pedirTexto(ordem ? 'Eliminar a medição ' + ordem : 'Eliminar todas as medições de ' + c.numero, 'Motivo da eliminação (mínimo de 10 caracteres). Remove o título a pagar, a retenção, a autorização e a nota de consulta. Não vale se algum título já foi baixado no financeiro.', 10).then(function (j) {
+            if (!j) return; finLeve(cid, reqLeve('POST', eu(S.id, '/contratos/' + cid + '/medicoes/eliminar'), {ordem: ordem || '', motivo: j}), 'Medição eliminada');
+        });
+    }
+    $(document).on('click', '[data-medelim]', function () { var p = String($(this).data('medelim')).split(':'); elimMedicao(Number(p[0]), Number(p[1])); });
+    function finLeve(cid, chamada, msg) { return chamada.then(function (r) { return finAtualiza(cid).then(function () { toastLeve((r && r.message) || msg); }); }, function (xhr) { erro(xhr); }); }
     $(document).on('click', '[data-finlib]', function () {
         var p = String($(this).data('finlib')).split(':'), cid = Number(p[0]), ordem = Number(p[1]), c = $.grep(S.d.financeiro.contratos, function (x) { return x.id == cid; })[0], par = $.grep(c.parcelas, function (x) { return x.ordem == ordem; })[0];
-        $('.tz-modal-bg').last().remove();
-        formModal('Liberar pagamento — parcela ' + ordem, [{n: 'condicao_cumprida', l: 'Condição cumprida que libera o pagamento', c: 'full', t: 'textarea', rows: 2}, {n: 'vencimento', l: 'Vencimento do título', c: 'mid', t: 'date'}], {vencimento: String(par.vencimento || '').slice(0, 10)}, function (x) { return req('POST', eu(S.id, '/contratos/' + cid + '/parcelas/' + ordem + '/liberar'), x); }, {sm: true, ok: 'Liberar e lançar', depois: function () { return carregar(S.id).then(function () { S.tab = 'financeiro'; render(); abrirFinanceiro(cid); }); }, aviso: 'Lança no financeiro um título a pagar de ' + brl(par.valor) + ' menos a retenção contratual de ' + dec(sel1(S.d.contratos, cid).retencao_pct, 2) + '%. Exige alçada de pagamento; quem preparou o contrato não libera. Não se repete.'});
+        var rp = Number(sel1(S.d.contratos, cid).retencao_pct || 0), ret = Math.round(par.valor * rp) / 100;
+        var m = formModal('Liberar pagamento — parcela ' + ordem, [{n: 'documento_numero', l: 'Nº da nota fiscal', c: 'half', max: 40}, {n: 'documento_data', l: 'Data da NF', c: 'half', t: 'date'}, {n: 'vencimento', l: 'Vencimento do título', c: 'half', t: 'date'}, {n: 'condicao_cumprida', l: 'Condição cumprida que libera o pagamento', c: 'full', t: 'textarea', rows: 2, ph: 'Ex.: medição conferida e aprovada pela obra'}], {vencimento: String(par.vencimento || '').slice(0, 10), documento_data: hojeIso2()}, function (x) { return reqLeve('POST', eu(S.id, '/contratos/' + cid + '/parcelas/' + ordem + '/liberar'), x); }, {sm: true, ok: 'Liberar e lançar', leve: true, depois: function () { return finAtualiza(cid); }, aviso: 'Lança no financeiro um título a pagar. Exige alçada de pagamento; quem preparou o contrato não libera. Não se repete.'});
+        m.$el.find('.tz-fg').addClass('sc-med-fg').before('<div class="tz-mini sc-med-res"><div><span>Valor da parcela</span><b>' + brl(par.valor) + '</b></div><div><span>Retenção (' + dec(rp, 2) + '%)</span><b>' + brl(ret) + '</b></div><div class="dest"><span>Título a pagar</span><b>' + brl(par.valor - ret) + '</b></div></div>');
+    
     });
+    function formMedicao(c) {
+        var n = c.parcelas.length + 1;
+        var ct = sel1(S.d.contratos, c.id) || {}, rp = Number(ct.retencao_pct || 0);
+        var resumo = '<div class="tz-mini sc-med-res"><div><span>Valor do contrato</span><b>' + brl(c.valor) + '</b></div><div><span>Já medido</span><b>' + brl(c.valor - c.saldo_medir) + '</b></div><div class="dest"><span>Saldo a medir</span><b>' + brl(c.saldo_medir) + '</b></div></div>';
+        var m = formModal('Nova medição — ' + c.numero, [{n: 'descricao', l: 'Serviço executado / medição', c: 'full', max: 150}, {n: 'valor', l: 'Valor medido (R$)', c: 'half', t: 'money', ph: '0,00'}, {n: 'documento_numero', l: 'Nº da nota fiscal', c: 'half', max: 40}, {n: 'documento_data', l: 'Data da NF', c: 'half', t: 'date'}, {n: 'vencimento', l: 'Vencimento do título', c: 'half', t: 'date'}, {n: 'condicao_cumprida', l: 'Observação da conferência (opcional)', c: 'full', t: 'textarea', rows: 2}],
+            {descricao: 'Medição nº ' + n, documento_data: hojeIso2()}, function (x) { return reqLeve('POST', eu(S.id, '/contratos/' + c.id + '/medicoes'), x); },
+            {sm: true, ok: 'Registrar e lançar', leve: true, depois: function () {
+                return finAtualiza(c.id).then(function () {   // já abre o pedido de autorização do diretor para a medição recém-lançada
+                    var cc = sel1(S.d.financeiro.contratos, c.id), np = cc && cc.parcelas.length ? cc.parcelas[cc.parcelas.length - 1] : null;
+                    if (np && np.fluxo_n && can('solicitar_autorizacao')) pedirAut(CTR + Number(np.id), function () { return finAtualiza(c.id); }, true);
+                });
+            }, aviso: 'Cada medição vira uma parcela e lança no financeiro um título a pagar' + (rp ? ', menos a retenção contratual de ' + dec(rp) + '%' : '') + '. O total medido não passa do valor do contrato.'});
+        var $fg = m.$el.find('.tz-fg').addClass('sc-med-fg');
+        $fg.before(resumo);
+        var $prev = $('<div class="sc-med-prev tz-hide"></div>'); $fg.find('[name=documento_data]').closest('.tz-f').before('<div class="tz-f full sc-med-prevw"></div>'); $fg.find('.sc-med-prevw').append($prev);
+        $fg.find('[name=valor]').on('input blur', function () {
+            var t = String(this.value || '').replace(/[^0-9,.\-]/g, ''); if (t.indexOf(',') !== -1) t = t.replace(/\./g, '').replace(',', '.'); var v = parseFloat(t);
+            if (isNaN(v) || v <= 0) { $prev.addClass('tz-hide'); return; }
+            var ret = Math.round(v * rp) / 100, exc = v > c.saldo_medir + 0.005;
+            $prev.removeClass('tz-hide').toggleClass('err', exc).html(exc ? 'Valor acima do saldo a medir (' + brl(c.saldo_medir) + ').' : '<span>Retenção <b>' + brl(ret) + '</b></span><span>Título a pagar (líquido) <b>' + brl(v - ret) + '</b></span><span>Saldo após medir <b>' + brl(c.saldo_medir - v) + '</b></span>');
+        });
+        setTimeout(function () { $fg.find('[name=valor]').focus(); }, 60);
+    }
     function formLiberarRetencao(c) {
-        formModal('Liberar retenção — ' + c.numero, [{n: 'valor', l: 'Valor (saldo ' + brl(c.retencao.saldo) + ')', c: 'mid', t: 'money'}, {n: 'vencimento', l: 'Vencimento do título', c: 'mid', t: 'date'}, {n: 'motivo', l: 'Condição da liberação (ex.: termo de recebimento definitivo)', c: 'full', t: 'textarea', rows: 2}], {valor: c.retencao.saldo}, function (x) { return req('POST', eu(S.id, '/contratos/' + c.id + '/retencao'), x); }, {sm: true, ok: 'Liberar e lançar', depois: function () { return carregar(S.id).then(function () { S.tab = 'financeiro'; render(); abrirFinanceiro(c.id); }); }, aviso: 'Só com o contrato encerrado ou com todas as parcelas já liberadas. Gera um título a pagar no financeiro e exige alçada de liberação de retenção.'});
+        var m = formModal('Liberar retenção — ' + c.numero, [{n: 'valor', l: 'Valor a liberar (R$)', c: 'half', t: 'money'}, {n: 'vencimento', l: 'Vencimento do título', c: 'half', t: 'date'}, {n: 'motivo', l: 'Condição da liberação', c: 'full', t: 'textarea', rows: 2, ph: 'Ex.: termo de recebimento definitivo'}], {valor: c.retencao.saldo}, function (x) { return reqLeve('POST', eu(S.id, '/contratos/' + c.id + '/retencao'), x); }, {sm: true, ok: 'Liberar e lançar', leve: true, depois: function () { return finAtualiza(c.id); }, aviso: 'Só com o contrato encerrado ou com todas as parcelas já liberadas. Gera um título a pagar no financeiro e exige alçada de liberação de retenção.'});
+        m.$el.find('.tz-fg').addClass('sc-med-fg').before('<div class="tz-mini sc-med-res"><div><span>Retenção retida</span><b>' + brl(c.retencao.retido) + '</b></div><div><span>Já liberada</span><b>' + brl(c.retencao.liberado) + '</b></div><div class="dest"><span>Saldo a liberar</span><b>' + brl(c.retencao.saldo) + '</b></div></div>');
     }
 
     /* ------------------------------------------------------------------ ETAPA 6: fornecedores (qualificacao, certidoes, avaliacao, bloqueio) */
@@ -1618,9 +2088,9 @@
     $(document).on('click', '[data-frn]', function () { abrirFornecedor(Number($(this).data('frn'))); });
     function frnRecarrega(cli) { $('.tz-modal-bg').last().remove(); return carregar(S.id).then(function () { S.tab = 'fornecedores'; render(); abrirFornecedor(cli); }); }
     $(document).on('click', '#supNovoForn', function () {
-        var corpo = '<div class="tz-fg"><div class="tz-f full"><label>Fornecedor (nome, CNPJ ou código)</label><input class="tz-in" id="supFqQ" placeholder="Digite ao menos 2 letras"></div></div><div id="supFqRes" class="tz-list" style="margin-top:6px"></div>';
+        var corpo = '<div class="tz-fg"><div class="tz-f full"><label>Fornecedor (nome, CNPJ ou código)</label><input class="tz-in" id="supFqQ" placeholder="Digite ao menos 2 letras" autocomplete="off" autofocus></div></div><div id="supFqRes" class="sup-fq-lista"></div>';
         var m = modal('Qualificar fornecedor', corpo, {sm: true, botoes: [{t: 'Fechar', fn: function (mm) { mm.close(); }}]}), t;
-        m.$el.on('input', '#supFqQ', function () { var v = this.value; clearTimeout(t); if (v.length < 2) { $('#supFqRes').html(''); return; } t = setTimeout(function () { req('GET', eu(S.id, '/fornecedores'), {q: v}).then(function (r) { $('#supFqRes').html(r.itens.length ? $.map(r.itens, function (x) { return '<div class="tz-item" style="cursor:pointer" data-fq="' + x.Cod + '"><div><b>' + esc(x.Razao) + '</b><div class="tz-sub">cód. ' + x.Cod + (x.Cnpj ? ' · ' + esc(x.Cnpj) : '') + '</div></div></div>'; }).join('') : '<div class="tz-sub">Nenhum fornecedor encontrado.</div>'); }, function (xhr) { erro(xhr); }); }, 300); });
+        m.$el.on('input', '#supFqQ', function () { var v = this.value; clearTimeout(t); if (v.length < 2) { $('#supFqRes').html(''); return; } t = setTimeout(function () { req('GET', eu(S.id, '/fornecedores'), {q: v}).then(function (r) { $('#supFqRes').html(r.itens.length ? $.map(r.itens, function (x) { return '<div class="sup-fq" data-fq="' + x.Cod + '"><div class="sup-fq-n"><b>' + esc(x.Razao) + '</b><span>cód. ' + x.Cod + (/\d/.test(x.Cnpj || '') ? ' · ' + esc(x.Cnpj) : '') + '</span></div><i class="fa fa-chevron-right"></i></div>'; }).join('') : '<div class="tz-sub">Nenhum fornecedor encontrado.</div>'); }, function (xhr) { erro(xhr); }); }, 300); });
         m.$el.on('click', '[data-fq]', function () { var cod = Number($(this).data('fq')); m.close(); formFornecedor({fornecedor_cli: cod, categorias: '', observacoes: ''}, true); });
     });
     function formFornecedor(f, novo) {
@@ -1631,7 +2101,7 @@
         var corpo = '<div class="tz-mini" style="grid-template-columns:repeat(4,1fr)"><div><span>Situação</span><b style="font-size:13px">' + badge(C.situacoesFornecedor[f.situacao], COR_FRN[f.situacao]) + ' ' + (f.regular ? badge('regular', 'green') : badge('irregular', 'red')) + '</b></div><div><span>Qualificação até</span><b>' + fmtData(f.validade_qualificacao) + '</b></div><div><span>Nota média</span><b>' + (f.nota_media !== null ? dec(f.nota_media, 2) : '—') + '</b></div><div><span>Avaliações</span><b>' + f.avaliacoes_qtd + '</b></div></div>' +
             (f.pendencias.length ? '<div class="tz-alert" style="margin-top:8px"><b>Pendências que impedem de operar:</b><br>' + $.map(f.pendencias, esc).join('<br>') + '</div>' : '') + (f.atencao ? '<div class="tz-alert" style="margin-top:8px"><b>Atenção:</b> média abaixo de 6 com 3 ou mais avaliações. Considere bloquear ou requalificar.</div>' : '') + (f.motivo ? '<div class="tz-sub" style="margin-top:6px"><b>Último motivo:</b> ' + esc(f.motivo) + '</div>' : '') +
             '<table class="tz-tbl" style="margin-top:10px"><tbody><tr><td>Categorias</td><td>' + esc(f.categorias || '—') + '</td><td>Qualificado por</td><td>' + esc(f.qualificado_por || '—') + ' ' + fmtData(f.qualificado_em) + '</td></tr><tr><td>Observações</td><td colspan="3">' + esc(f.observacoes || '—') + '</td></tr></tbody></table>' +
-            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Certidões e documentos</h3>' + tabela(['Documento', 'Número', 'Emissão', 'Validade', 'Situação', 'Arquivo', 'SHA-256'], $.map(f.documentos, function (x) { return '<tr' + (x.substituido ? ' style="opacity:.55"' : '') + '><td>' + esc(x.nome) + (S.d.doc_tipos[x.tipo] && S.d.doc_tipos[x.tipo].obrigatorio ? ' <span class="tz-sub">(obrigatória)</span>' : '') + '</td><td>' + esc(x.numero || '—') + '</td><td>' + fmtData(x.emissao) + '</td><td>' + fmtData(x.validade) + '</td><td>' + badge(SIT_DOC[x.situacao], COR_DOC[x.situacao]) + '</td><td><a target="_blank" rel="noopener" href="' + eu(S.id, '/forn/documentos/' + x.id) + '">' + esc(x.nome_arquivo) + '</a></td><td><span class="prj-hash">' + esc(String(x.hash_sha256).substr(0, 12)) + '…</span></td></tr>'; }), 'Nenhum documento anexado.') +
+            '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Certidões e documentos</h3>' + tabela(['Documento', 'Número', 'Emissão', 'Validade', 'Situação', 'Arquivo', 'SHA-256'], $.map(f.documentos, function (x) { return '<tr' + (x.substituido ? ' style="opacity:.55"' : '') + '><td>' + esc(x.nome) + (S.d.doc_tipos[x.tipo] && S.d.doc_tipos[x.tipo].obrigatorio ? ' <span class="tz-sub">(obrigatória)</span>' : '') + '</td><td>' + esc(x.numero || '—') + '</td><td>' + fmtData(x.emissao) + '</td><td>' + fmtData(x.validade) + '</td><td>' + badge(SIT_DOC[x.situacao], COR_DOC[x.situacao]) + '</td><td>' + (x.nome_arquivo ? '<a target="_blank" rel="noopener" href="' + eu(S.id, '/forn/documentos/' + x.id) + '">' + esc(x.nome_arquivo) + '</a>' : '<span class="tz-sub">sem arquivo</span>') + '</td><td>' + (x.hash_sha256 ? '<span class="prj-hash">' + esc(String(x.hash_sha256).substr(0, 12)) + '…</span>' : '—') + '</td></tr>'; }), 'Nenhum documento anexado.') +
             '<h3 style="font-size:13px;font-weight:800;margin:12px 0 6px">Avaliações de desempenho (imutáveis)</h3>' + tabela(['Referência', 'Prazo', 'Qualidade', 'Preço', 'Atendimento', 'Nota', 'Quem', 'Comentário'], $.map(f.avaliacoes, function (a) { return '<tr><td>' + esc(a.ref_tipo) + ' #' + a.ref_id + '</td><td>' + dec(a.nota_prazo, 1) + '</td><td>' + dec(a.nota_qualidade, 1) + '</td><td>' + dec(a.nota_preco, 1) + '</td><td>' + dec(a.nota_atendimento, 1) + '</td><td><b>' + dec(a.nota, 2) + '</b></td><td>' + esc(a.usuario || '') + '<div class="tz-sub">' + fmtDH(a.created_at) + '</div></td><td>' + esc(a.comentario || '') + '</td></tr>'; }), 'Nenhuma avaliação.');
         var bt = [{t: 'Fechar', fn: function (m) { m.close(); }}], url = eu(S.id, '/forn/' + cli + '/acao'), ac = function (a, extra) { return req('POST', url, $.extend({acao: a}, extra)).then(function (r) { ok(r.message); return frnRecarrega(cli); }, function (xhr) { erro(xhr); }); };
         if (pr('qualificar_fornecedor')) bt.push({t: 'Editar cadastro', fn: function (m) { m.close(); formFornecedor(f, false); }}, {t: 'Anexar certidão', fn: function (m) { m.close(); formDocFornecedor(f); }});
@@ -1644,9 +2114,9 @@
     }
     function formDocFornecedor(f) {
         var tipos = $.map(S.d.doc_tipos, function (v, k) { return {id: k, nome: v.nome + (v.obrigatorio ? ' (obrigatória)' : '')}; });
-        formModal('Anexar certidão/documento — ' + f.nome, [{n: 'tipo', l: 'Tipo', c: 'full', t: 'select', o: tipos, vazio: false}, {n: 'numero', l: 'Número', c: 'mid', t: 'text', max: 60}, {n: 'emissao', l: 'Emissão', c: 'mid', t: 'date'}, {n: 'validade', l: 'Validade', c: 'mid', t: 'date'}, {n: 'arquivo', l: 'Arquivo (PDF, JPG ou PNG, até 20 MB)', c: 'full', t: 'file'}], {tipo: 'CND_FEDERAL'}, function (x, m) {
-            var a = m.$el.find('[name=arquivo]')[0].files[0]; if (!a) { erro(['Selecione o arquivo.']); return null; }
-            var fd = new FormData(); fd.append('arquivo', a); $.each(['tipo', 'numero', 'emissao', 'validade'], function (i, k) { fd.append(k, x[k] || ''); }); return req('POST', eu(S.id, '/forn/' + f.fornecedor_cli + '/documentos'), null, fd);
+        formModal('Anexar certidão/documento — ' + f.nome, [{n: 'tipo', l: 'Tipo', c: 'full', t: 'select', o: tipos, vazio: false}, {n: 'numero', l: 'Número', c: 'mid', t: 'text', max: 60}, {n: 'emissao', l: 'Emissão', c: 'mid', t: 'date'}, {n: 'validade', l: 'Validade', c: 'mid', t: 'date'}, {n: 'arquivo', l: 'Arquivo (opcional — PDF, JPG ou PNG, até 20 MB)', c: 'full', t: 'file'}], {tipo: 'CND_FEDERAL'}, function (x, m) {
+            var a = m.$el.find('[name=arquivo]')[0].files[0];
+            var fd = new FormData(); if (a) fd.append('arquivo', a); $.each(['tipo', 'numero', 'emissao', 'validade'], function (i, k) { fd.append(k, x[k] || ''); }); return req('POST', eu(S.id, '/forn/' + f.fornecedor_cli + '/documentos'), null, fd);
         }, {sm: true, ok: 'Anexar', depois: function () { return carregar(S.id).then(function () { S.tab = 'fornecedores'; render(); abrirFornecedor(f.fornecedor_cli); }); }, aviso: 'Cada arquivo recebe SHA-256. A versão nova do mesmo tipo substitui a anterior sem apagá-la.'});
     }
     function formAvaliar(f) {

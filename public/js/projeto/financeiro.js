@@ -81,14 +81,16 @@ $(document).ready(function () {
                 data : dados,
                 type : 'POST',
                 dataType : 'JSON',
+                semSalvando : true,   // só consulta o título para abrir o modal: não é gravação
                 url : url+route,
                 success: function(val){
                     /*********Autorização digital de pagamento (título de nota de compra do Suprimentos)*/
                         (function(){
                             let ad = val.autorizacao_digital; $('#mAutDigital').remove();
                             if(!ad){ return; }
-                            let cores = {APROVADA:['#effbf3','#15803d','Aprovado digitalmente'],PENDENTE:['#fff7ea','#b45309','Aguardando a autorização do diretor'],VENCIDA:['#fff1f1','#b91c1c','O pedido de autorização venceu'],RECUSADA:['#fff1f1','#b91c1c','Autorização recusada pelo diretor'],CANCELADA:['#f3f4f6','#5b6b80','Pedido de autorização cancelado'],SEM:['#f3f4f6','#5b6b80','Nota ainda não enviada para autorização digital']};
+                            let cores = {APROVADA:['#effbf3','#15803d','Aprovado digitalmente'],PENDENTE:['#fff7ea','#b45309',ad.via==='PAPEL'?'Autorização impressa: aguardando a folha assinada pelo diretor':'Aguardando a autorização do diretor'],VENCIDA:['#fff1f1','#b91c1c','O pedido de autorização venceu'],RECUSADA:['#fff1f1','#b91c1c','Autorização recusada pelo diretor'],CANCELADA:['#f3f4f6','#5b6b80','Pedido de autorização cancelado'],SEM:['#f3f4f6','#5b6b80','Nota ainda não enviada para autorização digital']};
                             let c = cores[ad.situacao] || cores.SEM, txt = c[2];
+                            if(ad.situacao==='APROVADA' && ad.via==='PAPEL'){ txt = 'Autorizado por impressão (assinado em papel)'; }
                             if(ad.situacao==='APROVADA'){ txt += ' por '+(ad.por||'')+' em '+String(ad.em||'').replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*$/,'$3/$2/$1 $4')+' · código '+(ad.codigo||''); }
                             if(val.autorizacao_exigida && ad.situacao!=='APROVADA'){ txt += ' — pagamento BLOQUEADO até a aprovação'; }
                             $('#modalEditaFinanceiro .modal-body').first().prepend('<div id="mAutDigital" style="margin:0 0 10px;padding:8px 12px;border-radius:8px;border:1px solid '+c[1]+';background:'+c[0]+';color:'+c[1]+';font-weight:700;font-size:12px"><i class="fas fa-file-signature"></i> NF '+ad.nota+': '+txt+'</div>');
@@ -229,7 +231,7 @@ $(document).ready(function () {
                     url : url+'/financeiro/estorna',
                     success: function(result){
                         $('#modalEditaFinanceiro').modal('hide');
-                        Swal.fire({title:result.title,type:result.type,html:result.html,timer:result.timer}).then(() => { location.reload(); });
+                        Swal.fire({title:result.title,type:result.type,html:result.html,timer:result.timer}).then(() => { fluxoAtualizar(); });
                     },
                     error:function(x){
                         let r = x.responseJSON||{};
@@ -507,10 +509,10 @@ $(document).ready(function () {
                         }).then(() => {
                                 if(result.acao=="voltar"){
                                     $('#modalEditaFinanceiro').modal('hide');
-                                    location.reload();
+                                    fluxoAtualizar();
                                 }else if(result.acao=="atualizar"){
-
-                                }else if(result.acao=="limpar"){
+                    fluxoAtualizar({manterModais: true});   // grava e fica no modal: só atualiza a lista por trás, sem recarregar
+                }else if(result.acao=="limpar"){
                                     $('.limpar').val('');
                                     $('select').trigger("chosen:updated");
                                 }
@@ -622,7 +624,7 @@ $(document).ready(function () {
                 url : url+'/financeiro/baixaComCheque',
                 success: function(){
                     $('#modalBaixaChequePre').modal('hide');
-                    location.reload();
+                    fluxoAtualizar();
                 },
                 complete:function(){
                     // $(document).find('#mbcSalvar').attr('disabled',false);
@@ -768,7 +770,7 @@ $(document).ready(function () {
                 url : url+'/financeiro/pagtoComCheque',
                 success: function(){
                     $('#modalBaixaChequePre').modal('hide');
-                    location.reload();
+                    fluxoAtualizar();
                 },
                 complete:function(){
                     // $(document).find('#mbcSalvar').attr('disabled',false);
@@ -1179,9 +1181,9 @@ $(document).ready(function () {
                 timer: result.timer,
             }).then(() => {
                 if (result.acao == "voltar") {
-                window.location.reload();
+                fluxoAtualizar();
                 } else if (result.acao == "atualizar") {
-
+                    fluxoAtualizar({manterModais: true});   // grava e fica no modal: só atualiza a lista por trás, sem recarregar
                 } else if (result.acao == "limpar") {
                 $('.limpar').val('');
                 $('select').trigger("chosen:updated");
@@ -1263,11 +1265,11 @@ $(document).ready(function () {
                         timer   : result.timer,
                     }).then(() => {
                             if(result.acao=="voltar"){
-                                window.location.reload();
+                                fluxoAtualizar();
                                 $('#modalTransf').modal('hide');
                             }else if(result.acao=="atualizar"){
-
-                            }else if(result.acao=="limpar"){
+                    fluxoAtualizar({manterModais: true});   // grava e fica no modal: só atualiza a lista por trás, sem recarregar
+                }else if(result.acao=="limpar"){
                                 $('.limpar').val('');
                                 $('select').trigger("chosen:updated");
                             }
@@ -1302,7 +1304,7 @@ $(document).ready(function () {
                         dataType : 'JSON',
                         url : url+'/financeiro/conciliar',
                         success:function(){
-                            location.reload(true);
+                            fluxoAtualizar();
                         }
                     })
                 }
@@ -1322,7 +1324,7 @@ $(document).ready(function () {
                 dataType : 'JSON',
                 url : url+'/financeiro/conciliar',
                 success:function(){
-                    location.reload(true);
+                    fluxoAtualizar();
                 }
             })
         })
@@ -1355,7 +1357,7 @@ $(document).ready(function () {
                         dataType : 'JSON',
                         url : url+'/financeiro/conciliarVarios',
                         success:function(){
-                            location.reload(true);
+                            fluxoAtualizar();
                         }
                     })
                 }
@@ -1414,7 +1416,7 @@ $(document).ready(function () {
 
     /***********************gravarBaixaAgrupado mbvSalvar****************************/
         $(document).on('click','.sair',function(){
-            window.location.reload();
+            fluxoAtualizar();
         })
 
         $(document).on('click','#mbvSalvar',function(){
@@ -1533,7 +1535,7 @@ $(document).ready(function () {
 
 
     // Marcar/desmarcar tudo ao clicar no checkbox mestre
-        $('#checkAll').on('change', function () {
+        $(document).on('change', '#checkAll', function () {
             const marcado = this.checked;
             $('.checkboxVlr:enabled').prop('checked', marcado).trigger('change');
         })
@@ -1679,3 +1681,75 @@ $(document).on('input change','#mCubValor,#mValorPagto',schmittRecalculaCub);
 $(document).on('shown.bs.modal','#modalEditaFinanceiro',function(){if(!$('#mCubTratamento').length){$('<input>',{type:'hidden',id:'mCubTratamento',value:'saldo'}).appendTo('#modalEditaFinanceiro .modal-body');}else{$('#mCubTratamento').val('saldo');}});
     })(window.jQuery);
 })(0);
+
+/* Detalhe da autorização do diretor (selo na coluna NF) */
+(function () {
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+    function dh(d) { var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T]?(\d{2})?:?(\d{2})?/); return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.aut-pill'); if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        var d = JSON.parse(b.getAttribute('data-aut') || '{}');
+        var t = {APROVADA: d.via === 'PAPEL' ? ['fa-print', 'Pagamento autorizado por impressão', 'Folha impressa e assinada pelo diretor'] : ['fa-check-circle', 'Pagamento autorizado', 'Aprovado pelo diretor'], PENDENTE: d.via === 'PAPEL' ? ['fa-print', 'Aguardando a folha assinada', 'A autorização foi impressa e falta registrar a folha assinada pelo diretor'] : ['fa-clock', 'Aguardando o diretor', 'O pedido foi enviado e ainda não foi decidido'], VENCIDA: ['fa-hourglass-end', 'Pedido vencido', 'O prazo do link acabou sem decisão'], RECUSADA: ['fa-times-circle', 'Pagamento recusado', 'O diretor recusou a autorização'], CANCELADA: ['fa-ban', 'Pedido cancelado', 'O pedido foi cancelado por quem pediu'], SEM: ['fa-exclamation-circle', 'Sem pedido de autorização', 'Esta nota ainda não foi enviada ao diretor']}[d.sit] || ['fa-info-circle', d.sit, ''];
+        var l = function (k, v) { return v ? '<span>' + k + '</span><div>' + v + '</div>' : ''; };
+        var h = '<div class="aut-det"><div class="aut-top ' + d.sit + '"><i class="fas ' + t[0] + '"></i><div>' + t[1] + '<small>' + t[2] + '</small></div></div><div class="aut-lin">' +
+            l('Nota', 'NF ' + esc(d.nota || d.nf) + (d.forn ? ' · ' + esc(d.forn) : '')) + l('Diretor', esc(d.dest)) + l('Pedido feito por', d.sol ? esc(d.sol) + (d.solem ? ' em ' + dh(d.solem) : '') : '') +
+            (d.sit === 'APROVADA' || d.sit === 'RECUSADA' ? l(d.sit === 'APROVADA' ? 'Autorizado por' : 'Recusado por', esc(d.por) + (d.em ? ' em ' + dh(d.em) : '') + (d.via ? ' (' + (d.via === 'LINK' ? 'pelo link' : (d.via === 'PAPEL' ? 'por impressão, assinada em papel' : 'pelo sistema')) + ')' : '')) + l('Código', d.cod ? '<b>' + esc(d.cod) + '</b>' : '') : '') +
+            (d.sit === 'PENDENTE' ? l('Vale até', dh(d.exp)) : '') + (d.sit === 'VENCIDA' ? l('Venceu em', dh(d.exp)) : '') + l('Motivo', esc(d.mot)) + '</div>' +
+            (d.exigida && d.sit !== 'APROVADA' ? '<div class="aut-aviso"><i class="fas fa-lock"></i> O pagamento deste título está bloqueado até o diretor autorizar.</div>' : '') + '</div>';
+        var imp = d.emp && d.nid && d.sit !== 'SEM' ? '/suprimentos/' + d.emp + '/notas/' + d.nid + '/autorizacao' : '';
+        // o botão de imprimir é um link comum (abre em outra aba sem ser barrado pelo bloqueador de pop-up)
+        var lnk = imp ? '<div class="aut-acts" style="margin-top:14px;text-align:right"><a class="aut-bt aut-bt-p" target="_blank" rel="noopener" href="' + imp + '" style="display:inline-block;text-decoration:none"><i class="fas fa-print"></i> ' + (d.sit === 'APROVADA' || d.via === 'PAPEL' ? 'Imprimir novamente' : 'Imprimir autorização') + '</a></div>' : '';
+        Swal.fire({title: '', html: h + lnk, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Fechar', showCloseButton: true, focusConfirm: false, width: 540, buttonsStyling: false, customClass: 'aut-pop', cancelButtonClass: 'aut-bt aut-bt-s'});   // SweetAlert2 7.x: customClass é só texto
+    }, true);
+})();
+
+/* Imprimir de uma vez as autorizações dos títulos marcados (fechamento de caixa) */
+$(document).on('click', '.imprimeAutorizacoes', function () {
+    var ns = [];
+    $('.checkboxVlr:checked').each(function () { ns.push($(this).attr('n')); });
+    if (!ns.length) { Swal.fire({title: 'Marque os títulos', text: 'Marque na grade os títulos cujas autorizações você quer imprimir. Vale para notas de compra do Suprimentos.', icon: 'info', type: 'info', confirmButtonText: 'Ok'}); return; }
+    // formulário próprio, fora de qualquer outro <form>, que abre em outra aba (esta tela não recarrega nem mostra "Salvando...")
+    var $f = $('<form method="post" target="_blank" data-sem-salvando style="display:none"></form>').attr('action', $(this).data('url')).appendTo('body');
+    $f.append($('<input type="hidden" name="_token">').val($('meta[name="csrf-token"]').attr('content')));
+    ns.forEach(function (n) { $f.append($('<input type="hidden" name="ns[]">').val(n)); });
+    $f[0].submit(); $f.remove();
+});
+
+/* Atualiza a lista sem recarregar a página: busca o resultado por AJAX e troca só a grade, o resumo e a barra de botões */
+(function () {
+    var req = null;
+    function trocar(html, urlFinal, rolagem) {
+        var $novo = $('<div>').append($.parseHTML(html, document, false)).find('.financeiro-werk').first();
+        var $atual = $('.financeiro-werk').first();
+        if (!$novo.length || !$atual.length) { window.location.href = urlFinal; return; }   // resposta inesperada (ex.: sessão expirada): segue o caminho normal
+        $atual.children('table').first().html($novo.children('table').first().html());       // título (Duplicatas/Transferências)
+        $atual.children('#collapseExample').nextAll().remove();
+        $atual.append($novo.children('#collapseExample').nextAll());
+        $atual.find('.scroll').scrollTop(rolagem || 0);
+        if (window.history && history.replaceState) { history.replaceState(null, '', urlFinal); }
+    }
+    function fechaModais() {
+        $('.modal.show').each(function () { $(this).find('form').each(function () { if (!$(this).is('#fluxo')) { try { this.reset(); } catch (e) {} } }); $(this).find('select').trigger('chosen:updated'); $(this).modal('hide'); });
+    }
+    /** Busca de novo a lista com os filtros atuais. Sem a tela de filtros (outra página), recarrega como antes. */
+    window.fluxoAtualizar = function (opts) {
+        opts = opts || {};
+        var $f = $('form#fluxo');
+        if (!$f.length) { window.location.reload(); return; }
+        if (!opts.manterModais) { fechaModais(); }
+        if (req) { req.abort(); }
+        var url = $f.attr('action') + '?' + $f.serialize(), $res = $f.closest('.financeiro-werk').find('#collapseExample').nextAll(), $btn = $f.find('button[type=submit]'), rol = $f.closest('.financeiro-werk').find('.scroll').scrollTop();
+        $res.css({opacity: .45, pointerEvents: 'none', transition: 'opacity .15s'});
+        if (opts.botao !== false) { $btn.prop('disabled', true).data('h', $btn.html()).html('<span class="fas fa-spinner fa-spin"></span> Atualizando...'); }
+        req = $.ajax({url: url, type: 'GET', dataType: 'html'}).done(function (html) { trocar(html, url, rol); if (opts.fechaFiltros) { $('#collapseExample').collapse('hide'); } })
+            .fail(function (x, st) { if (st !== 'abort') { Swal.fire({title: 'Atenção', text: 'Não foi possível atualizar a lista. Tente novamente.', icon: 'error', type: 'error', confirmButtonText: 'Entendi'}); $res.css({opacity: 1, pointerEvents: ''}); } })
+            .always(function () { $btn.prop('disabled', false).html($btn.data('h') || '<span class="fas fa-play"></span> Filtrar'); req = null; });
+    };
+    $(document).on('submit', 'form#fluxo', function (e) {
+        var f = this, dest = $(f).find('#Destino').val();
+        if ((dest && dest !== 'N') || (f.target && f.target !== '_self')) { return; }     // Excel / impressão seguem o caminho normal (outra aba ou download)
+        e.preventDefault();
+        window.fluxoAtualizar({fechaFiltros: true});   // depois de filtrar, recolhe os filtros para dar espaço à lista
+    });
+})();

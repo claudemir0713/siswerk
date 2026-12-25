@@ -102,7 +102,17 @@ class SupCotacaoService extends SupBase
     {
         $q = trim($q); if (mb_strlen($q) < 2) { return []; }
         $esc = str_replace(['%', '_'], ['\%', '\_'], $q);
-        return $this->db()->table('cli')->where('Forn', -1)->where(function ($w) use ($esc) { $w->where('Razao', 'like', '%' . $esc . '%')->orWhere('Cnpj', 'like', '%' . $esc . '%')->orWhere('Cod', $esc); })->orderBy('Razao')->limit(20)->get(['Cod', 'Razao', 'Cnpj'])->all();
+        $dig = preg_replace('/\D+/', '', $q);
+        $palavras = array_values(array_filter(preg_split('/\s+/', $esc), function ($p) { return $p !== ''; }));
+        $qb = $this->db()->table('cli')->where('Forn', -1)->where(function ($w) use ($palavras, $esc, $dig) {
+            // cada palavra digitada precisa aparecer na razão social ou no nome fantasia (ordem livre)
+            $w->where(function ($n) use ($palavras) { foreach ($palavras as $p) { $n->where(function ($z) use ($p) { $z->where('Razao', 'like', '%' . $p . '%')->orWhere('Nome', 'like', '%' . $p . '%'); }); } });
+            if (strlen($dig) >= 3) { $w->orWhere('Cnpj', 'like', '%' . $dig . '%'); }
+            $w->orWhere('Cnpj', 'like', '%' . $esc . '%');
+            if (ctype_digit($dig) && $dig !== '' && strlen($dig) <= 9) { $w->orWhere('Cod', $dig); }
+        });
+        // quem começa com o que foi digitado vem primeiro
+        return $qb->orderByRaw('CASE WHEN Razao LIKE ? THEN 0 WHEN Nome LIKE ? THEN 1 ELSE 2 END', [$esc . '%', $esc . '%'])->orderBy('Razao')->limit(20)->get(['Cod', 'Razao', 'Nome', 'Cnpj'])->all();
     }
 
     public function convidar(int $empId, int $cid, int $cli, ?string $justificativaIrregular = null): void

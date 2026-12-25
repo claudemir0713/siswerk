@@ -44,14 +44,14 @@ class SupFornecedorService extends SupBase
         return $out;
     }
 
-    public function anexarDocumento(int $empId, int $cli, string $tipo, array $in, UploadedFile $arq): void
+    public function anexarDocumento(int $empId, int $cli, string $tipo, array $in, ?UploadedFile $arq): void
     {
         $this->exigir('qualificar_fornecedor');
         $cfg = config('suprimentos.documentos_fornecedor'); $ax = config('suprimentos.anexo_fornecedor');
         if (!isset($cfg[$tipo])) { throw new TerrenoException('Tipo de documento inválido.'); }
-        $ext = strtolower($arq->getClientOriginalExtension());
-        if (!$arq->isValid() || !in_array($ext, $ax['extensoes'], true)) { throw new TerrenoException('Arquivo inválido. Aceitos: ' . implode(', ', $ax['extensoes']) . '.'); }
-        if ($arq->getSize() > $ax['max_kb'] * 1024) { throw new TerrenoException('O arquivo excede ' . ($ax['max_kb'] / 1024) . ' MB.'); }
+        $ext = $arq ? strtolower($arq->getClientOriginalExtension()) : '';
+        if ($arq && (!$arq->isValid() || !in_array($ext, $ax['extensoes'], true))) { throw new TerrenoException('Arquivo inválido. Aceitos: ' . implode(', ', $ax['extensoes']) . '.'); }
+        if ($arq && $arq->getSize() > $ax['max_kb'] * 1024) { throw new TerrenoException('O arquivo excede ' . ($ax['max_kb'] / 1024) . ' MB.'); }
         $em = (string) ($in['emissao'] ?? ''); $val = (string) ($in['validade'] ?? '');
         $erros = [];
         if ($em !== '' && (!$this->dataValida($em) || $em > date('Y-m-d'))) { $erros[] = 'A emissão deve ser uma data válida, não futura.'; }
@@ -61,11 +61,14 @@ class SupFornecedorService extends SupBase
         $this->tx(function ($desfazer) use ($empId, $cli, $tipo, $in, $arq, $ext, $em, $val) {
             $this->empAcesso($empId); $this->cadastro($cli); $db = $this->db();
             $fi = $this->ficha($cli, true); if (!$fi) { throw new TerrenoException('Cadastre a qualificação do fornecedor antes de anexar documentos.'); }
-            $hash = hash_file('sha256', $arq->getRealPath());
-            $caminho = $arq->storeAs('empreendimentos/' . session('base') . '/fornecedores/' . $cli, bin2hex(random_bytes(10)) . '.' . $ext, 'local');
-            $desfazer(function () use ($caminho) { Storage::disk('local')->delete($caminho); });
+            $hash = ''; $caminho = '';   // arquivo opcional: sem ele fica só o registro (número, emissão, validade)
+            if ($arq) {
+                $hash = hash_file('sha256', $arq->getRealPath());
+                $caminho = $arq->storeAs('empreendimentos/' . session('base') . '/fornecedores/' . $cli, bin2hex(random_bytes(10)) . '.' . $ext, 'local');
+                $desfazer(function () use ($caminho) { Storage::disk('local')->delete($caminho); });
+            }
             $db->table('sup_forn_documentos')->where('fornecedor_cli', $cli)->where('tipo', $tipo)->update(['substituido' => 1]);
-            $id = (int) $db->table('sup_forn_documentos')->insertGetId(['fornecedor_cli' => $cli, 'tipo' => $tipo, 'numero' => $this->txt($in['numero'] ?? '', 60), 'emissao' => $em ?: null, 'validade' => $val ?: null, 'substituido' => 0, 'nome_arquivo' => mb_substr($this->nomeArquivo($arq), 0, 200), 'caminho' => $caminho, 'hash_sha256' => $hash, 'tamanho' => (int) $arq->getSize(), 'usuario_id' => auth()->id(), 'usuario' => $this->usuario()]);
+            $id = (int) $db->table('sup_forn_documentos')->insertGetId(['fornecedor_cli' => $cli, 'tipo' => $tipo, 'numero' => $this->txt($in['numero'] ?? '', 60), 'emissao' => $em ?: null, 'validade' => $val ?: null, 'substituido' => 0, 'nome_arquivo' => $arq ? mb_substr($this->nomeArquivo($arq), 0, 200) : '', 'caminho' => $caminho, 'hash_sha256' => $hash, 'tamanho' => $arq ? (int) $arq->getSize() : 0, 'usuario_id' => auth()->id(), 'usuario' => $this->usuario()]);
             $this->registrar($empId, 'FORNECEDOR: DOCUMENTO ANEXADO', null, ['fornecedor' => $fi->nome, 'tipo' => $tipo, 'validade' => $val, 'sha256' => $hash], null, null, null, 'FORNECEDOR', (int) $fi->id);
         });
     }

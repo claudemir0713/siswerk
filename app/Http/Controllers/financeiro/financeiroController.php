@@ -170,6 +170,14 @@ class financeiroController extends Controller
         $serie = serie::orderBY('Serie')->get();
         $banco = bancos::where('Banco','not like','%NÃO USAR%')->orderBy('Banco')->get();
 
+        // Filtro de autorização do diretor: descobre antes quais títulos servem (poucos) e filtra no SQL, sem trazer a lista toda
+        $filtroAut = (string) ($dateForm['autorizacao'] ?? '');
+        if($filtroAut !== '' && $request->transferencia != 'S'){
+            $critAut = \App\Services\Suprimentos\SupAutorizacao::titulosPorAutorizacao((new fluxo)->getConnection(), $filtroAut);
+            $filtros[] = [fn ($q) => $q->where(fn ($w) => $w->whereIn('fluxo.N', $critAut['ns'] ?: [0])->orWhereIn('fluxo.id_nfc', $critAut['nfc'] ?: [0]))];
+            session()->put('autorizacao', $filtroAut);
+        }
+
         if($request->transferencia!='S'){
             $fluxo = ConsultaFluxo::consultaFluxo($filtros);
         }else{

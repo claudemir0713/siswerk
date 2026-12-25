@@ -7,6 +7,7 @@ use App\Services\Suprimentos\SupAlcadaService;
 use App\Services\Suprimentos\SupAuditoriaService;
 use App\Services\Suprimentos\SupRelatorioService;
 use App\Services\Suprimentos\SupConsultaService;
+use App\Services\Suprimentos\SupContratoModelo;
 use App\Services\Suprimentos\SupContratoService;
 use App\Services\Suprimentos\SupFinanceiroService;
 use App\Services\Suprimentos\SupForaDoPlano;
@@ -172,7 +173,7 @@ class SuprimentosController extends Controller
     public function cotacaoDocumento(Request $r, SupCotacaoService $svc, $id, $cid, $fid)
     {
         return $this->executar(function () use ($r, $svc, $id, $cid, $fid) {
-            if (!$r->hasFile('arquivo')) { throw new TerrenoException('Selecione o arquivo.'); }
+            if (!$r->hasFile('arquivo')) { return ['message' => 'Nenhum arquivo anexado.']; }   // o documento da proposta é opcional
             $svc->anexarProposta((int) $id, (int) $cid, (int) $fid, $r->file('arquivo'));
             return ['message' => 'Documento anexado.'];
         });
@@ -255,6 +256,44 @@ class SuprimentosController extends Controller
         });
     }
 
+    public function modeloContrato(Request $r, SupContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc) { return $svc->carregar((string) $r->query('tipo', 'TODOS')); });
+    }
+
+    public function modeloContratoSalvar(Request $r, SupContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { $x = $svc->salvar((int) $id, (string) $r->input('tipo', 'TODOS'), (string) $r->input('conteudo', '')); return $x + ['message' => 'Modelo salvo (versão ' . $x['versao'] . '). Vale para as próximas minutas.']; });
+    }
+
+    public function modeloContratoRestaurar(Request $r, SupContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { $svc->restaurar((int) $id, (string) $r->input('tipo', 'TODOS')); return ['message' => 'Modelo próprio removido: volta a valer o modelo anterior da escolha.']; });
+    }
+
+    public function modeloContratoPrevia(Request $r, SupContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return $svc->previa((int) $id, (string) $r->input('conteudo', ''), $r->input('contrato_id') ? (int) $r->input('contrato_id') : null, (string) $r->input('tipo', 'TODOS')); });
+    }
+
+    /** Nome e documento de quem assina, para as linhas de assinatura do PDF. */
+    private function partesContrato(int $id, int $cid): array
+    {
+        try { return app(SupContratoModelo::class)->partes($id, $cid); } catch (\Throwable $e) { return []; }
+    }
+
+    public function contratoPrevia(Request $r, SupContratoService $svc, $id, $cid)
+    {
+        try {
+            abort_unless(SupPermissao::empresaValida(), 403);
+            $t = $svc->previa((int) $id, (int) $cid);
+        } catch (TerrenoException $e) {
+            abort($e->getCode() >= 400 ? $e->getCode() : 404);
+        }
+        if ($r->query('formato') === 'txt') { return response((string) $t, 200, ['Content-Type' => 'text/plain; charset=UTF-8']); }   // para mostrar na tela
+        return \App\Support\PdfSaida::contrato((string) $t, 'Prévia da minuta — contrato ' . (int) $cid, 'previa-contrato-' . (int) $cid . '.pdf', true, $this->partesContrato((int) $id, (int) $cid));
+    }
+
     public function contratoMinuta(Request $r, SupContratoService $svc, $id, $cid, $v)
     {
         try {
@@ -263,19 +302,19 @@ class SuprimentosController extends Controller
         } catch (TerrenoException $e) {
             abort($e->getCode() >= 400 ? $e->getCode() : 404);
         }
-        return response($t, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        if ($r->query('formato') === 'txt') { return response((string) $t, 200, ['Content-Type' => 'text/plain; charset=UTF-8']); }   // para mostrar na tela
+        return \App\Support\PdfSaida::contrato((string) $t, ($r->query('tipo') === 'ADITIVO' ? 'Termo de aditivo' : 'Minuta') . ' V' . (int) $v . ' — contrato ' . (int) $cid, 'minuta-contrato-' . (int) $cid . '-v' . (int) $v . '.pdf', false, $this->partesContrato((int) $id, (int) $cid));
     }
 
     public function contratoAssinatura(Request $r, SupContratoService $svc, $id, $aid)
     {
         return $this->executar(function () use ($r, $svc, $id, $aid) {
-            if (!$r->hasFile('arquivo')) { throw new TerrenoException('Selecione o arquivo assinado.'); }
             $svc->registrarAssinatura((int) $id, (int) $aid, $r->file('arquivo'), (string) $r->input('assinado_em'));
             return ['message' => 'Assinatura registrada.'];
         });
     }
 
-    public function contratoArquivo(SupContratoService $svc, $id, $aid)
+    public function contratoArquivo(Request $r, SupContratoService $svc, $id, $aid)
     {
         try {
             abort_unless(SupPermissao::empresaValida(), 403);
@@ -283,7 +322,16 @@ class SuprimentosController extends Controller
         } catch (TerrenoException $e) {
             abort($e->getCode() >= 400 ? $e->getCode() : 404);
         }
+        if ($r->query('ver')) { return \Illuminate\Support\Facades\Storage::disk('local')->response($d->caminho, $d->nome_arquivo); }   // ver no navegador (PDF/imagem)
         return \Illuminate\Support\Facades\Storage::disk('local')->download($d->caminho, $d->nome_arquivo);
+    }
+
+    public function contratoAnexar(Request $r, SupContratoService $svc, $id, $aid)
+    {
+        return $this->executar(function () use ($r, $svc, $id, $aid) {
+            $svc->anexarDocumentoAssinado((int) $id, (int) $aid, $r->file('arquivo'), (string) $r->input('motivo'));
+            return ['message' => $r->filled('motivo') ? 'Documento assinado substituído.' : 'Documento assinado anexado.'];
+        });
     }
 
     public function aditivoCriar(Request $r, SupContratoService $svc, $id, $cid)
@@ -301,6 +349,20 @@ class SuprimentosController extends Controller
     }
 
     /* ----------------------------------------------------------------- financeiro dos contratos */
+
+    public function medicaoEliminar(Request $r, SupFinanceiroService $svc, $id, $cid)
+    {
+        return $this->executar(function () use ($r, $svc, $id, $cid) {
+            return $svc->eliminarMedicao((int) $id, (int) $cid, $r->filled('ordem') ? (int) $r->input('ordem') : null, $r->all());
+        });
+    }
+
+    public function medicaoRegistrar(Request $r, SupFinanceiroService $svc, $id, $cid)
+    {
+        return $this->executar(function () use ($r, $svc, $id, $cid) {
+            return $svc->registrarMedicao((int) $id, (int) $cid, $r->all());
+        });
+    }
 
     public function parcelaLiberar(Request $r, SupFinanceiroService $svc, $id, $cid, $ordem)
     {
@@ -335,7 +397,6 @@ class SuprimentosController extends Controller
     public function fornDocumento(Request $r, SupFornecedorService $svc, $id, $cli)
     {
         return $this->executar(function () use ($r, $svc, $id, $cli) {
-            if (!$r->hasFile('arquivo')) { throw new TerrenoException('Selecione o arquivo.'); }
             $svc->anexarDocumento((int) $id, (int) $cli, (string) $r->input('tipo'), $r->all(), $r->file('arquivo'));
             return ['message' => 'Documento anexado.'];
         });
@@ -463,7 +524,7 @@ class SuprimentosController extends Controller
         } catch (\Throwable $e) {
             return response('<!DOCTYPE html><meta charset="utf-8"><body style="font-family:Arial;padding:30px"><h3>Não foi possível abrir o DANFE</h3><p>' . e($e->getMessage()) . '</p><p>Feche esta aba e leia o XML novamente.</p></body>', 422);
         }
-        return view('suprimentos.danfe', ['x' => $x]);
+        return \App\Support\PdfSaida::danfeXml($x);
     }
 
     private function notaEhManual(int $id, int $nid): bool
@@ -510,7 +571,7 @@ class SuprimentosController extends Controller
         } catch (\Throwable $e) {
             return response('<!DOCTYPE html><meta charset="utf-8"><body style="font-family:Arial;padding:30px"><h3>Não foi possível abrir o DANFE</h3><p>' . e($e->getMessage()) . '</p><p>Não foi possível montar o DANFE desta nota.</p></body>', 422);
         }
-        return view('suprimentos.danfe', ['x' => $x]);
+        return \App\Support\PdfSaida::danfeXml($x);
     }
 
     public function notaProdutoSugestao(Request $r, SupNotaService $svc, $id)

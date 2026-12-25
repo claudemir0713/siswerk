@@ -17,7 +17,7 @@ class MenuSuprimentosSeeder extends Seeder
     {
         menu::firstOrCreate(
             ['rota' => 'sup.index'],
-            ['ordem' => '03.0001', 'descricao' => 'Suprimentos e Contratos', 'tipo' => 'Link', 'icone' => 'fas fa-truck-loading']
+            ['ordem' => '03.0002', 'descricao' => 'Suprimentos e Contratos', 'tipo' => 'Link', 'icone' => 'fas fa-truck-loading']
         );
         menu::firstOrCreate(
             ['rota' => 'sup.permissoes'],

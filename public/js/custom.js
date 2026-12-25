@@ -114,7 +114,7 @@ jQuery(function($){
         return val.toLowerCase();
     }
 
-    $(".tabela-ordenavel th").click(function () {
+    $(document).on("click", ".tabela-ordenavel th", function () {
         const th = $(this);
         const tabela = th.closest("table");
         const tbody = tabela.find("tbody");

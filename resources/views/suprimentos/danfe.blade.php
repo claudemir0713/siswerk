@@ -36,47 +36,25 @@
 <meta charset="utf-8">
 <title>DANFE {{ $t($ide->nNF) }} - {{ $t($emit->xNome) }}</title>
 <style>
-    @page { size: A4; margin: 7mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #000; background: #5b6270; }
-    .barra { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px; background: #002A64; }
-    .barra button { font: 600 13px Arial; padding: 8px 18px; border: 0; border-radius: 8px; cursor: pointer; background: #FF751F; color: #fff; }
-    .barra button.sec { background: #fff; color: #002A64; }
-    .folha { width: 210mm; min-height: 297mm; margin: 14px auto; padding: 7mm; background: #fff; position: relative; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    td, th { border: 1px solid #000; padding: 1px 3px; vertical-align: top; overflow-wrap: break-word; }
-    .r { display: block; font-size: 5.8pt; text-transform: uppercase; }
-    .val { display: block; font-weight: 700; min-height: 11px; }
-    .n { text-align: right; }
-    .c { text-align: center; }
-    h2 { font-size: 7pt; margin: 5px 0 1px; text-transform: uppercase; }
-    .emit strong { font-size: 11pt; display: block; margin-bottom: 4px; }
-    .titulo strong { font-size: 15pt; display: block; }
-    .tipo { display: inline-block; border: 1px solid #000; font-size: 13pt; font-weight: 700; padding: 0 8px; }
-    .codigo svg { display: block; width: 100%; height: 13mm; margin: 2px 0; }
-    .chave { font-weight: 700; font-size: 7.8pt; text-align: center; white-space: nowrap; }
-    .itens th { font-size: 5.8pt; text-transform: uppercase; }
+    body { font-family: arial; font-size: 8.5pt; color: #000; }
+    .dn table { width: 100%; border-collapse: collapse; }
+    .dn td, .dn th { border: 1px solid #000; padding: 1px 3px; vertical-align: top; }
+    .r { font-size: 5.8pt; }
+    .val { font-weight: bold; }
+    .n { text-align: right; } .c { text-align: center; }
+    h2 { font-size: 7pt; margin: 5px 0 1px; }
+    .emit strong { font-size: 11pt; }
+    .titulo strong { font-size: 15pt; }
+    .tipo { border: 1px solid #000; font-size: 13pt; font-weight: bold; }
+    .chave { font-weight: bold; font-size: 7.8pt; text-align: center; }
+    .itens th { font-size: 5.8pt; }
     .itens td { font-size: 7pt; border-top: 0; border-bottom: 1px dotted #999; }
-    .itens thead { display: table-header-group; }
-    .itens tr { page-break-inside: avoid; }
-    .obs { height: auto; min-height: 28mm; font-size: 7pt; white-space: pre-wrap; }
+    .obs { font-size: 7pt; height: 28mm; }
     .corte { border-top: 1px dashed #000; margin: 5px 0; }
-    .marca { position: absolute; top: 42%; left: 0; right: 0; text-align: center; font-size: 40pt; font-weight: 800; color: rgba(200,0,0,.22); transform: rotate(-25deg); }
-    @media print {
-        body { background: #fff; }
-        .barra, .nao-imprimir { display: none; }
-        .folha { width: auto; min-height: 0; margin: 0; padding: 0; }
-    }
 </style>
 </head>
 <body>
-<div class="barra">
-    <button type="button" onclick="window.print()">Imprimir / salvar em PDF</button>
-    <button type="button" class="sec" onclick="window.close()">Fechar</button>
-</div>
-<div class="folha">
-    <div style="margin:0 0 6px;padding:4px 8px;background:#fff8e1;border:1px solid #f5d98a;font-size:8pt" class="nao-imprimir">Visualização gerada a partir do XML para conferir os dados. Não substitui o DANFE oficial nem a consulta da nota na Receita.</div>
-    @if ($marca)<div class="marca">{{ $marca }}</div>@endif
+<div class="dn">
 
     <table>
         <colgroup><col style="width:22%"><col style="width:60%"><col style="width:18%"></colgroup>
@@ -89,47 +67,47 @@
     <table>
         <colgroup><col style="width:39%"><col style="width:17%"><col style="width:44%"></colgroup>
         <tr>
-            <td class="emit" rowspan="2"><span class="r">Identificação do emitente</span><strong>{{ $t($emit->xNome) }}</strong>
+            <td class="emit" rowspan="2"><span class="r">Identificação do emitente</span><strong>{{ $t($emit->xNome) }}</strong><br>
                 {{ $rua($emit->enderEmit) }}<br>{{ $t($emit->enderEmit->xBairro) }} · CEP {{ $cep($emit->enderEmit->CEP) }}<br>{{ $t($emit->enderEmit->xMun) }} / {{ $t($emit->enderEmit->UF) }}@if ($t($emit->enderEmit->fone)) · Fone {{ $t($emit->enderEmit->fone) }}@endif</td>
-            <td class="c titulo" rowspan="2"><strong>DANFE</strong>Documento Auxiliar da Nota Fiscal Eletrônica<br><br>0 - Entrada<br>1 - Saída <span class="tipo">{{ $t($ide->tpNF) }}</span><br><br><b>Nº {{ $t($ide->nNF) }}<br>Série {{ $t($ide->serie) }}</b></td>
-            <td class="codigo">{!! \App\Services\Nfe\Code128::svg($chave) !!}</td>
+            <td class="c titulo" rowspan="2"><strong>DANFE</strong><br>Documento Auxiliar da Nota Fiscal Eletrônica<br><br>0 - Entrada<br>1 - Saída <span class="tipo">{{ $t($ide->tpNF) }}</span><br><br><b>Nº {{ $t($ide->nNF) }}<br>Série {{ $t($ide->serie) }}</b></td>
+            <td class="codigo"><barcode code="{{ $chave }}" type="C128C" height="0.9" size="0.75" /></td>
         </tr>
         <tr><td><span class="r">Chave de acesso</span><div class="chave">{{ trim(chunk_split($chave, 4, ' ')) }}</div>
             <div class="c" style="margin-top:4px">Consulta de autenticidade no portal nacional da NF-e<br>www.nfe.fazenda.gov.br/portal ou no site da Sefaz autorizadora</div></td></tr>
     </table>
     <table>
         <colgroup><col style="width:56%"><col style="width:44%"></colgroup>
-        <tr><td><span class="r">Natureza da operação</span><span class="val">{{ $t($ide->natOp) }}</span></td>
-            <td><span class="r">Protocolo de autorização de uso</span><span class="val c">{{ $t($prot->nProt ?? '') }} {{ $d($prot->dhRecbto ?? '', 'd/m/Y H:i:s') }}</span></td></tr>
+        <tr><td><span class="r">Natureza da operação</span><br><span class="val">{{ $t($ide->natOp) }}</span></td>
+            <td><span class="r">Protocolo de autorização de uso</span><br><span class="val c">{{ $t($prot->nProt ?? '') }} {{ $d($prot->dhRecbto ?? '', 'd/m/Y H:i:s') }}</span></td></tr>
     </table>
-    <table><tr><td><span class="r">Inscrição estadual</span><span class="val">{{ $t($emit->IE) }}</span></td>
-        <td><span class="r">Inscrição estadual do subst. tributário</span><span class="val">{{ $t($emit->IEST) }}</span></td>
-        <td><span class="r">CNPJ</span><span class="val">{{ $doc($emit) }}</span></td></tr></table>
+    <table><tr><td><span class="r">Inscrição estadual</span><br><span class="val">{{ $t($emit->IE) }}</span></td>
+        <td><span class="r">Inscrição estadual do subst. tributário</span><br><span class="val">{{ $t($emit->IEST) }}</span></td>
+        <td><span class="r">CNPJ</span><br><span class="val">{{ $doc($emit) }}</span></td></tr></table>
 
     <h2>Destinatário / remetente</h2>
     <table>
         <colgroup><col style="width:44%"><col style="width:20%"><col style="width:6%"><col style="width:16%"><col style="width:14%"></colgroup>
-        <tr><td colspan="3"><span class="r">Nome / razão social</span><span class="val">{{ $t($dest->xNome) }}</span></td>
-            <td><span class="r">CNPJ / CPF</span><span class="val">{{ $doc($dest) }}</span></td>
-            <td><span class="r">Data da emissão</span><span class="val c">{{ $d($ide->dhEmi) }}</span></td></tr>
-        <tr><td><span class="r">Endereço</span><span class="val">{{ $rua($dest->enderDest) }}</span></td>
-            <td colspan="2"><span class="r">Bairro / distrito</span><span class="val">{{ $t($dest->enderDest->xBairro) }}</span></td>
-            <td><span class="r">CEP</span><span class="val">{{ $cep($dest->enderDest->CEP) }}</span></td>
-            <td><span class="r">Data da saída/entrada</span><span class="val c">{{ $d($ide->dhSaiEnt) }}</span></td></tr>
-        <tr><td><span class="r">Município</span><span class="val">{{ $t($dest->enderDest->xMun) }}</span></td>
-            <td><span class="r">Fone / fax</span><span class="val">{{ $t($dest->enderDest->fone) }}</span></td>
-            <td><span class="r">UF</span><span class="val">{{ $t($dest->enderDest->UF) }}</span></td>
-            <td><span class="r">Inscrição estadual</span><span class="val">{{ $t($dest->IE) }}</span></td>
-            <td><span class="r">Hora da saída</span><span class="val c">{{ $d($ide->dhSaiEnt, 'H:i:s') }}</span></td></tr>
+        <tr><td colspan="3"><span class="r">Nome / razão social</span><br><span class="val">{{ $t($dest->xNome) }}</span></td>
+            <td><span class="r">CNPJ / CPF</span><br><span class="val">{{ $doc($dest) }}</span></td>
+            <td><span class="r">Data da emissão</span><br><span class="val c">{{ $d($ide->dhEmi) }}</span></td></tr>
+        <tr><td><span class="r">Endereço</span><br><span class="val">{{ $rua($dest->enderDest) }}</span></td>
+            <td colspan="2"><span class="r">Bairro / distrito</span><br><span class="val">{{ $t($dest->enderDest->xBairro) }}</span></td>
+            <td><span class="r">CEP</span><br><span class="val">{{ $cep($dest->enderDest->CEP) }}</span></td>
+            <td><span class="r">Data da saída/entrada</span><br><span class="val c">{{ $d($ide->dhSaiEnt) }}</span></td></tr>
+        <tr><td><span class="r">Município</span><br><span class="val">{{ $t($dest->enderDest->xMun) }}</span></td>
+            <td><span class="r">Fone / fax</span><br><span class="val">{{ $t($dest->enderDest->fone) }}</span></td>
+            <td><span class="r">UF</span><br><span class="val">{{ $t($dest->enderDest->UF) }}</span></td>
+            <td><span class="r">Inscrição estadual</span><br><span class="val">{{ $t($dest->IE) }}</span></td>
+            <td><span class="r">Hora da saída</span><br><span class="val c">{{ $d($ide->dhSaiEnt, 'H:i:s') }}</span></td></tr>
     </table>
 
     @if (isset($inf->cobr))
         <h2>Fatura / duplicatas</h2>
         <table>
-            @if (isset($inf->cobr->fat))<tr><td colspan="6"><span class="r">Fatura</span><span class="val">Nº {{ $t($inf->cobr->fat->nFat) }} · original {{ $v($inf->cobr->fat->vOrig) }} · desconto {{ $v($inf->cobr->fat->vDesc) }} · líquido {{ $v($inf->cobr->fat->vLiq) }}</span></td></tr>@endif
+            @if (isset($inf->cobr->fat))<tr><td colspan="6"><span class="r">Fatura</span><br><span class="val">Nº {{ $t($inf->cobr->fat->nFat) }} · original {{ $v($inf->cobr->fat->vOrig) }} · desconto {{ $v($inf->cobr->fat->vDesc) }} · líquido {{ $v($inf->cobr->fat->vLiq) }}</span></td></tr>@endif
             @php $dups = []; foreach ($inf->cobr->dup ?? [] as $dup) { $dups[] = $dup; } @endphp
             @foreach (array_chunk($dups, 6) as $linha)
-                <tr>@foreach ($linha as $dup)<td><span class="r">{{ $t($dup->nDup) }} · {{ $d($dup->dVenc) }}</span><span class="val n">{{ $v($dup->vDup) }}</span></td>@endforeach
+                <tr>@foreach ($linha as $dup)<td><span class="r">{{ $t($dup->nDup) }} · {{ $d($dup->dVenc) }}</span><br><span class="val n">{{ $v($dup->vDup) }}</span></td>@endforeach
                     @for ($i = count($linha); $i < 6; $i++)<td></td>@endfor</tr>
             @endforeach
         </table>
@@ -145,31 +123,31 @@
     @endphp
     <table>
         @foreach ($linhasImposto as $linha)
-            <tr>@foreach ($linha as $rotulo => $valor)<td><span class="r">{{ $rotulo }}</span><span class="val n">{{ $v($valor) }}</span></td>@endforeach</tr>
+            <tr>@foreach ($linha as $rotulo => $valor)<td><span class="r">{{ $rotulo }}</span><br><span class="val n">{{ $v($valor) }}</span></td>@endforeach</tr>
         @endforeach
-        <tr><td colspan="2"><span class="r">Base de cálculo IBS/CBS</span><span class="val n">{{ $ibs ? $v($ibs->vBCIBSCBS) : '' }}</span></td>
-            <td><span class="r">Valor do IBS</span><span class="val n">{{ $ibs ? $v($busca($ibs->gIBS, 'vIBS')) : '' }}</span></td>
-            <td><span class="r">Valor da CBS</span><span class="val n">{{ $ibs ? $v($busca($ibs->gCBS, 'vCBS')) : '' }}</span></td>
-            <td colspan="2"><span class="r">Valor total da nota</span><span class="val n" style="font-size:11pt">{{ $v($tot->vNF) }}</span></td></tr>
+        <tr><td colspan="2"><span class="r">Base de cálculo IBS/CBS</span><br><span class="val n">{{ $ibs ? $v($ibs->vBCIBSCBS) : '' }}</span></td>
+            <td><span class="r">Valor do IBS</span><br><span class="val n">{{ $ibs ? $v($busca($ibs->gIBS, 'vIBS')) : '' }}</span></td>
+            <td><span class="r">Valor da CBS</span><br><span class="val n">{{ $ibs ? $v($busca($ibs->gCBS, 'vCBS')) : '' }}</span></td>
+            <td colspan="2"><span class="r">Valor total da nota</span><br><span class="val n" style="font-size:11pt">{{ $v($tot->vNF) }}</span></td></tr>
     </table>
 
     <h2>Transportador / volumes transportados</h2>
     <table>
         <colgroup><col style="width:32%"><col style="width:20%"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:19%"></colgroup>
-        <tr><td><span class="r">Nome / razão social</span><span class="val">{{ $t($transp->transporta->xNome ?? '') }}</span></td>
-            <td><span class="r">Frete por conta</span><span class="val">{{ $fretes[$t($transp->modFrete)] ?? $t($transp->modFrete) }}</span></td>
-            <td><span class="r">Código ANTT</span><span class="val">{{ $t($transp->veicTransp->RNTC ?? '') }}</span></td>
-            <td><span class="r">Placa do veículo</span><span class="val">{{ $t($transp->veicTransp->placa ?? '') }}</span></td>
-            <td><span class="r">UF</span><span class="val">{{ $t($transp->veicTransp->UF ?? '') }}</span></td>
-            <td><span class="r">CNPJ / CPF</span><span class="val">{{ isset($transp->transporta) ? $doc($transp->transporta) : '' }}</span></td></tr>
-        <tr><td><span class="r">Endereço</span><span class="val">{{ $t($transp->transporta->xEnder ?? '') }}</span></td>
-            <td colspan="3"><span class="r">Município</span><span class="val">{{ $t($transp->transporta->xMun ?? '') }}</span></td>
-            <td><span class="r">UF</span><span class="val">{{ $t($transp->transporta->UF ?? '') }}</span></td>
-            <td><span class="r">Inscrição estadual</span><span class="val">{{ $t($transp->transporta->IE ?? '') }}</span></td></tr>
+        <tr><td><span class="r">Nome / razão social</span><br><span class="val">{{ $t($transp->transporta->xNome ?? '') }}</span></td>
+            <td><span class="r">Frete por conta</span><br><span class="val">{{ $fretes[$t($transp->modFrete)] ?? $t($transp->modFrete) }}</span></td>
+            <td><span class="r">Código ANTT</span><br><span class="val">{{ $t($transp->veicTransp->RNTC ?? '') }}</span></td>
+            <td><span class="r">Placa do veículo</span><br><span class="val">{{ $t($transp->veicTransp->placa ?? '') }}</span></td>
+            <td><span class="r">UF</span><br><span class="val">{{ $t($transp->veicTransp->UF ?? '') }}</span></td>
+            <td><span class="r">CNPJ / CPF</span><br><span class="val">{{ isset($transp->transporta) ? $doc($transp->transporta) : '' }}</span></td></tr>
+        <tr><td><span class="r">Endereço</span><br><span class="val">{{ $t($transp->transporta->xEnder ?? '') }}</span></td>
+            <td colspan="3"><span class="r">Município</span><br><span class="val">{{ $t($transp->transporta->xMun ?? '') }}</span></td>
+            <td><span class="r">UF</span><br><span class="val">{{ $t($transp->transporta->UF ?? '') }}</span></td>
+            <td><span class="r">Inscrição estadual</span><br><span class="val">{{ $t($transp->transporta->IE ?? '') }}</span></td></tr>
     </table>
     <table><tr>
         @foreach (['Quantidade' => 'qVol', 'Espécie' => 'esp', 'Marca' => 'marca', 'Numeração' => 'nVol', 'Peso bruto' => 'pesoB', 'Peso líquido' => 'pesoL'] as $rotulo => $campo)
-            <td><span class="r">{{ $rotulo }}</span><span class="val">{{ $volume ? (str_starts_with($campo, 'peso') && $t($volume->{$campo}) !== '' ? $v($volume->{$campo}, 3) : $t($volume->{$campo})) : '' }}</span></td>
+            <td><span class="r">{{ $rotulo }}</span><br><span class="val">{{ $volume ? (str_starts_with($campo, 'peso') && $t($volume->{$campo}) !== '' ? $v($volume->{$campo}, 3) : $t($volume->{$campo})) : '' }}</span></td>
         @endforeach
     </tr></table>
 

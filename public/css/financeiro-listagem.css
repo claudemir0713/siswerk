@@ -130,3 +130,49 @@
 #wfResumo { display: block !important; visibility: visible !important; margin: 0 0 24px !important; padding: 18px 16px 4px; background: #fff; border: 1px solid #dbe4ec; border-top: 0; border-radius: 0 0 12px 12px; }
 #wfResumo .wf-cards { display: grid !important; }
 #wfResumo .wf-card { display: block !important; box-shadow: 0 6px 18px rgba(24,63,96,.10); }
+
+/* ===== Filtros da tela (visual moderno) ===== */
+.financeiro-werk #collapseExample .card { border: 1px solid #e1e8f1; border-radius: 16px; background: #fff; box-shadow: 0 6px 22px rgba(24,63,96,.08); padding: 20px 22px 18px; }
+.financeiro-werk #collapseExample .row { margin-left: -8px; margin-right: -8px; }
+.financeiro-werk #collapseExample .row > [class*="col-"] { padding-left: 8px; padding-right: 8px; }
+.financeiro-werk #collapseExample .form-group { margin-bottom: 14px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #6b7a8c; }
+.financeiro-werk #collapseExample .form-group .form-control, .financeiro-werk #collapseExample .form-group select, .financeiro-werk #collapseExample .form-group input[type="text"], .financeiro-werk #collapseExample .form-group input[type="date"] {
+    display: block; width: 100%; height: 38px; margin-top: 5px; padding: 0 12px; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #1b2a3d;
+    background-color: #fff; border: 1px solid #d5deea; border-radius: 10px; box-shadow: none; transition: border-color .12s, box-shadow .12s; }
+.financeiro-werk #collapseExample .form-group .form-control:hover, .financeiro-werk #collapseExample .form-group select:hover { border-color: #aebfd3; }
+.financeiro-werk #collapseExample .form-group .form-control:focus, .financeiro-werk #collapseExample .form-group select:focus { outline: 0; border-color: #1769d8; box-shadow: 0 0 0 3px rgba(23,105,216,.14); }
+.financeiro-werk #collapseExample .chosen-container { margin-top: 5px; width: 100% !important; }
+.financeiro-werk #collapseExample .chosen-container-single .chosen-single { height: 38px; line-height: 36px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 10px; background: #fff; box-shadow: none; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #1b2a3d; }
+.financeiro-werk #collapseExample .chosen-container-single .chosen-single div { top: 0; }
+.financeiro-werk #collapseExample .chosen-container-active .chosen-single, .financeiro-werk #collapseExample .chosen-container-single .chosen-single:hover { border-color: #1769d8; }
+.financeiro-werk #collapseExample .chosen-container .chosen-drop { border-radius: 0 0 10px 10px; border-color: #1769d8; box-shadow: 0 10px 24px rgba(24,63,96,.15); }
+.financeiro-werk #collapseExample form > .btn-primary { margin-top: 4px; height: 38px; padding: 0 22px; border: 0; border-radius: 10px !important; font-size: 13px; font-weight: 700; background: linear-gradient(135deg, #14b8a6, #0d9488); box-shadow: 0 4px 12px rgba(13,148,136,.28); }
+.financeiro-werk #collapseExample form > .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+/* ===== Selo de autorização do diretor na grade (clicável) ===== */
+.financeiro-werk .aut-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 9px; border: 1px solid transparent; border-radius: 99px; font-size: 9px; font-weight: 800; letter-spacing: .2px; cursor: pointer; transition: transform .1s, box-shadow .1s; white-space: nowrap; }
+.financeiro-werk .aut-pill:hover { transform: translateY(-1px); box-shadow: 0 3px 9px rgba(24,63,96,.18); }
+.financeiro-werk .aut-APROVADA { background: #e3f7ea; color: #15803d; border-color: #b7e4c7; }
+.financeiro-werk .aut-PENDENTE { background: #fff3e0; color: #b45309; border-color: #f6d9a8; }
+.financeiro-werk .aut-VENCIDA, .financeiro-werk .aut-RECUSADA { background: #fde8e8; color: #b91c1c; border-color: #f3b4b4; }
+.financeiro-werk .aut-CANCELADA, .financeiro-werk .aut-SEM { background: #eceff3; color: #5b6b80; border-color: #d5dbe4; }
+.aut-det { text-align: left; font-size: 13px; color: #1b2a3d; }
+.aut-det .aut-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-weight: 800; font-size: 15px; }
+.aut-det .aut-top i { font-size: 22px; } .aut-det .aut-top small { display: block; font-weight: 600; font-size: 12px; opacity: .85; }
+.aut-det .aut-top.APROVADA { background: #e3f7ea; color: #15803d; } .aut-det .aut-top.PENDENTE { background: #fff3e0; color: #b45309; } .aut-det .aut-top.VENCIDA, .aut-det .aut-top.RECUSADA { background: #fde8e8; color: #b91c1c; } .aut-det .aut-top.CANCELADA, .aut-det .aut-top.SEM { background: #eceff3; color: #5b6b80; }
+.aut-det .aut-lin { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; padding: 4px 4px 8px; }
+.aut-det .aut-lin span { color: #7a8899; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; padding-top: 2px; }
+.aut-det .aut-aviso { margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: #fff4f4; border: 1px solid #f3c4c4; color: #b91c1c; font-size: 12px; }
+
+/* Popup da autorização do diretor */
+.aut-pop{border-radius:16px!important;padding:22px 22px 18px!important}
+.aut-pop .swal2-html-container{margin:6px 0 0!important;padding:0!important}
+.aut-pop .swal2-close{font-size:26px;color:#8a97a8}
+.aut-det .aut-lin{background:#f8fafc;border:1px solid #e6ebf1;border-radius:12px;padding:12px 14px;margin-top:2px;align-items:baseline}
+.aut-det .aut-lin div{font-weight:600;overflow-wrap:anywhere}
+.aut-det .aut-lin div b{display:inline-block;font-family:Consolas,monospace;letter-spacing:1px;background:#fff;border:1px dashed #b8c4d2;border-radius:6px;padding:1px 8px}
+.aut-acts{margin:18px 0 0!important;gap:10px;width:100%;justify-content:flex-end}
+.aut-bt{border:0;border-radius:10px;padding:10px 20px;font-size:14px;font-weight:700;cursor:pointer;transition:.12s}
+.aut-bt-p{background:#2f6fed;color:#fff}.aut-bt-p:hover{background:#1f5bd4}
+.aut-bt-s{background:#eef1f5;color:#44546a}.aut-bt-s:hover{background:#e0e5ec}
+.aut-bt:focus{outline:0;box-shadow:0 0 0 3px rgba(47,111,237,.25)}

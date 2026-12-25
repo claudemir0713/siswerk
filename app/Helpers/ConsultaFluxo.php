@@ -10,6 +10,7 @@ class ConsultaFluxo{
     {
         return DB::raw("
             CASE
+                WHEN fluxo.moeda_id IS NULL THEN NULL
                 WHEN fluxo.DataPagto IS NOT NULL AND fluxo.DataPagto < fluxo.DataVenc THEN
                     (
                         SELECT
@@ -103,7 +104,7 @@ class ConsultaFluxo{
         ->LeftJoin('serie','serie.Cod','fluxo.CodSerie')
         ->LeftJoin('moedas','moedas.id','fluxo.moeda_id')
         ->select([
-            'cli.Razao'
+            DB::raw('STRAIGHT_JOIN cli.Razao')   // fluxo primeiro: usa o índice do filtro em vez de varrer a tabela inteira
             ,'conta.Conta'
             ,'ca.Ca'
             ,'bancos.Banco'

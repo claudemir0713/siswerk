@@ -22,7 +22,7 @@ class MenuComprasSomenteSuprimentosSeeder extends Seeder
     public function run()
     {
         $c = DB::connection(config('database.default'));
-        $c->table('menu')->where('rota', 'sup.index')->update(['ordem' => '03.0001', 'updated_at' => now()]);
+        $c->table('menu')->where('rota', 'sup.index')->update(['ordem' => '03.0002', 'updated_at' => now()]);
         $c->table('menu')->whereIn('rota', self::OCULTAR)->whereNull('deleted_at')->update(['deleted_at' => now(), 'updated_at' => now()]);
     }
 }

@@ -17,7 +17,7 @@ class MenuAlmoxarifadoSeeder extends Seeder
     {
         menu::firstOrCreate(
             ['rota' => 'solicitacaoCompra.almoxarifado'],
-            ['ordem' => '03.0011', 'descricao' => 'Solicitar compra', 'tipo' => 'Link', 'icone' => 'fas fa-dolly-flatbed']
+            ['ordem' => '03.0001', 'descricao' => 'Solicitar compra', 'tipo' => 'Link', 'icone' => 'fas fa-dolly-flatbed']
         );
     }
 }

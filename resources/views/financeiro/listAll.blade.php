@@ -4,9 +4,9 @@
         $version_js = env('VERSAO_JS');
         $version_css = env('VERSAO_CSS');
     @endphp
-    @push('styles')<link href="{{ asset('css/financeiro-listagem.css?v='.$version_css.'-v6') }}" rel="stylesheet">@endpush
+    @push('styles')<link href="{{ asset('css/financeiro-listagem.css?v='.$version_css.'-v8-'.@filemtime(public_path('css/financeiro-listagem.css'))) }}" rel="stylesheet">@endpush
     @push('scripts')
-        <script src="{{ asset('js/projeto/financeiro.js?v='.$version_js.'-financeiro-cub-1') }}"></script>
+        <script src="{{ asset('js/projeto/financeiro.js?v='.$version_js.'-financeiro-cub-11-'.@filemtime(public_path('js/projeto/financeiro.js'))) }}"></script>
     @endpush
 
     <div class="financeiro-werk">
@@ -153,6 +153,18 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="form-group col-md-2">
+                        Autorização do diretor:
+                        <select id="autorizacao" name="autorizacao" title="Vale para títulos de notas de compra do Suprimentos">
+                            @php $aut = $dateForm['autorizacao'] ?? ''; @endphp
+                            <option value="">Todos</option>
+                            <option value="autorizados" {{ $aut == 'autorizados' ? 'selected' : '' }}>Autorizados</option>
+                            <option value="nao" {{ $aut == 'nao' ? 'selected' : '' }}>Não autorizados (todos)</option>
+                            <option value="aguardando" {{ $aut == 'aguardando' ? 'selected' : '' }}>Aguardando o diretor</option>
+                            <option value="recusados" {{ $aut == 'recusados' ? 'selected' : '' }}>Recusados / vencidos</option>
+                            <option value="sem" {{ $aut == 'sem' ? 'selected' : '' }}>Sem pedido de autorização</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="form-group col-md-2">
@@ -235,7 +247,12 @@
                 </button>
 
             </td>
-            <td width="5%" align="center"></td>
+            <td width="5%" align="center">
+                <button class="btn btn-outline-secondary btn-sm btn-block fonte-12 imprimeAutorizacoes" type="button"
+                    title="Imprimir as autorizações de pagamento dos títulos marcados (para anexar ao fechamento de caixa)" data-url="{{ route('sup.autorizacoes.imprimir.lote') }}">
+                    <span class="fas fa-file-signature"></span>
+                </button>
+            </td>
             <td width="5%" align="center"></td>
             <td width="5%" align="center"></td>
             <td width="5%" align="center"></td>
@@ -550,8 +567,11 @@
                         <td align="center">{{ substr((string) $item->Serie, 10) }} </td>
                         <td align="center">{{ $item->NF }}
                             @if (isset($autDigital[$item->N]))
-                                @php $ad = $autDigital[$item->N]; $adCor = ['APROVADA' => 'success', 'PENDENTE' => 'warning', 'VENCIDA' => 'danger', 'RECUSADA' => 'danger', 'CANCELADA' => 'secondary', 'SEM' => ($autExigida ? 'danger' : 'secondary')][$ad['situacao']] ?? 'secondary'; $adTxt = ['APROVADA' => 'Aut. digital', 'PENDENTE' => 'Aguarda aut.', 'VENCIDA' => 'Aut. vencida', 'RECUSADA' => 'Recusada', 'CANCELADA' => 'Sem aut.', 'SEM' => 'Sem aut.'][$ad['situacao']] ?? ''; @endphp
-                                <br><span class="badge badge-{{ $adCor }}" title="{{ $ad['situacao'] === 'APROVADA' ? 'Aprovado digitalmente por ' . $ad['por'] . ' em ' . ($ad['em'] ? \Carbon\Carbon::parse($ad['em'])->format('d/m/Y H:i') : '') . ' (código ' . $ad['codigo'] . ')' : 'Autorização digital de pagamento da NF ' . $ad['nota'] . ($autExigida ? ' - o pagamento está bloqueado sem aprovação' : '') }}">{!! $ad['situacao'] === 'APROVADA' ? '<i class="fas fa-check"></i> ' : '' !!}{{ $adTxt }}</span>
+                                @php $ad = $autDigital[$item->N]; $adCor = ['APROVADA' => 'success', 'PENDENTE' => 'warning', 'VENCIDA' => 'danger', 'RECUSADA' => 'danger', 'CANCELADA' => 'secondary', 'SEM' => ($autExigida ? 'danger' : 'secondary')][$ad['situacao']] ?? 'secondary'; $adTxt = ['APROVADA' => (($ad['via'] ?? '') === 'PAPEL' ? 'Aut. impressa' : 'Aut. digital'), 'PENDENTE' => (($ad['via'] ?? '') === 'PAPEL' ? 'Aguarda assinatura' : 'Aguarda aut.'), 'VENCIDA' => 'Aut. vencida', 'RECUSADA' => 'Recusada', 'CANCELADA' => 'Sem aut.', 'SEM' => 'Sem aut.'][$ad['situacao']] ?? ''; @endphp
+                                @php
+                                    $adDados = ['sit' => $ad['situacao'], 'nota' => $ad['nota'] ?? '', 'por' => $ad['por'] ?? '', 'em' => $ad['em'] ?? '', 'via' => $ad['via'] ?? '', 'cod' => $ad['codigo'] ?? '', 'exp' => $ad['expira_em'] ?? '', 'dest' => $ad['destinatario'] ?? '', 'mot' => $ad['motivo'] ?? '', 'sol' => $ad['sol_por'] ?? '', 'solem' => $ad['sol_em'] ?? '', 'emp' => $ad['emp_id'] ?? 0, 'nid' => $ad['nota_id'] ?? 0, 'exigida' => (bool) $autExigida, 'forn' => (string) $item->Razao, 'nf' => (string) $item->NF];
+                                @endphp
+                                <br><button type="button" class="aut-pill aut-{{ $ad['situacao'] }}" data-aut='@json($adDados, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)' title="Clique para ver a autorização">{!! ['APROVADA' => (($ad['via'] ?? '') === 'PAPEL' ? '<i class="fas fa-print"></i>' : '<i class="fas fa-check-circle"></i>'), 'PENDENTE' => '<i class="far fa-clock"></i>', 'VENCIDA' => '<i class="fas fa-hourglass-end"></i>', 'RECUSADA' => '<i class="fas fa-times-circle"></i>', 'CANCELADA' => '<i class="fas fa-ban"></i>', 'SEM' => '<i class="fas fa-exclamation-circle"></i>'][$ad['situacao']] ?? '' !!} {{ $adTxt }}</button>
                             @endif </td>
                         <td align="center">{{ $item->Dpl }} </td>
                         <td align="">{{ $item->Razao }} </td>

@@ -33,7 +33,7 @@ class MenuReorganizarSeeder extends Seeder
         'orc.permissoes'      => '09.008',
         // Comercial/Suprimentos/Execucao sairam de Cadastros: modulos vao para o grupo do seu assunto, permissoes para Administracao
         'com.index'           => '02.010',
-        'sup.index'           => '03.0001',
+        'sup.index'           => '03.0002',
         'exe.index'           => '01.506',
         'com.permissoes'      => '09.009',
         'sup.permissoes'      => '09.010',
@@ -41,7 +41,8 @@ class MenuReorganizarSeeder extends Seeder
         'auditoriaSincronizacao.index' => '09.012',
         'cbs.index'           => '04.020',
         'nfse.recebidas'      => '03.0041',
-        'solicitacaoCompra.almoxarifado' => '03.0011',
+        'solicitacaoCompra.almoxarifado' => '03.0001',
+        'sup.autorizacoes'    => '03.0003',
         'prod.grupoConta' => '01.0029',
     ];
 

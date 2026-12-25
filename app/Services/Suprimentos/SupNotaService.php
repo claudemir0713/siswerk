@@ -600,6 +600,7 @@ class SupNotaService extends SupBase
             $eCancel = $this->empAcesso($empId); $db = $this->db(); $ponte = FluxoPonte::de($db);
             if (mb_strlen(trim($motivo)) < 10) { throw new TerrenoException('O cancelamento exige motivo (mínimo de 10 caracteres).'); }
             $n = $this->nota($empId, $nid, true);
+            if ($n->origem === 'CONTRATO') { throw new TerrenoException('Esta nota foi gerada pela medição do contrato e é somente consulta: não pode ser alterada nem cancelada aqui.'); }
             if ($n->situacao !== 'LANCADA') { throw new TerrenoException('A nota já está cancelada.'); }
             $parc = $db->table('sup_nota_parcelas')->where('nota_id', $nid)->lockForUpdate()->get();
             $pagas = $ponte->baixados($parc->pluck('fluxo_n')->filter()->all(), ['N']);
@@ -680,7 +681,8 @@ class SupNotaService extends SupBase
         $its = $db->table('sup_nota_itens')->whereIn('nota_id', $ns->pluck('id')->all() ?: [0])->orderBy('id')->get()->groupBy('nota_id');
         $ps = $db->table('sup_nota_parcelas')->whereIn('nota_id', $ns->pluck('id')->all() ?: [0])->orderBy('ordem')->get()->groupBy('nota_id');
         $aut = SupAutorizacao::statusDasNotas($db, $ns->pluck('id')->all());
-        foreach ($ns as $n) { $n->itens = ($its[$n->id] ?? collect())->values()->all(); $n->parcelas = ($ps[$n->id] ?? collect())->values()->all(); $n->autorizacao = $aut[$n->id] ?? null; }
+        $cn = $db->table('sup_contratos')->whereIn('id', $ns->pluck('contrato_id')->filter()->all() ?: [0])->pluck('numero', 'id');
+        foreach ($ns as $n) { $n->contrato_numero = $n->contrato_id ? ($cn[$n->contrato_id] ?? null) : null; $n->fluxo_n = $n->contrato_id ? $db->table('sup_contrato_parcelas')->where('contrato_id', $n->contrato_id)->where('ordem', $n->parcela_ordem)->value('fluxo_n') : null; $n->itens = ($its[$n->id] ?? collect())->values()->all(); $n->parcelas = ($ps[$n->id] ?? collect())->values()->all(); $n->autorizacao = $aut[$n->id] ?? null; }
         return $ns->all();
     }
 }

@@ -409,7 +409,7 @@ class ComercialController extends Controller
         } catch (TerrenoException $e) {
             abort($e->getCode() >= 400 ? $e->getCode() : 404);
         }
-        return response($t, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
+        return \App\Support\PdfSaida::texto((string) $t, 'Minuta V' . (int) $v . ' — contrato ' . (int) $cid, 'minuta-contrato-' . (int) $cid . '-v' . (int) $v . '.pdf');
     }
     /* ----------------------------------------------------------------- indices e reajustes */
 

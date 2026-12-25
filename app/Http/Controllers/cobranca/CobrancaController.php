@@ -249,7 +249,7 @@ class CobrancaController extends Controller
             return response(base64_decode($b64), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="boleto-'.$t->id.'.pdf"']);
         }
 
-        return view('cobranca.imprimir', ['t' => $t, 'rotulo' => $this->fabrica->doTitulo($t)->rotulo()]);
+        return \App\Support\PdfSaida::html(view('cobranca.imprimir', ['t' => $t, 'rotulo' => $this->fabrica->doTitulo($t)->rotulo()])->render(), 'boleto-' . $t->id . '.pdf', '2ª via — boleto #' . $t->id);
     }
 
     /* ------------------------------ pendências e consulta ------------------------------ */

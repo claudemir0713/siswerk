@@ -48,7 +48,6 @@ class SupFinanceiroService extends SupBase
             $c = $this->contrato($empId, $cid);
             if (config('suprimentos.bloquear_pagamento_irregular')) { app(SupFornecedorService::class)->exigirApto($empId, (int) $c->fornecedor_cli, 'liberação de pagamento', $in['justificativa_irregular'] ?? null); }
             if ($c->situacao !== 'ATIVO') { throw new TerrenoException('Só parcela de contrato ativo é liberada (o contrato está ' . mb_strtolower(config('suprimentos.situacoes_contrato')[$c->situacao] ?? $c->situacao) . ').'); }
-            if (config('suprimentos.segregacao_aprovacao') && (int) $c->criado_por_id === $uid && !$adm) { throw new TerrenoException('Quem preparou o contrato não pode liberar seus pagamentos (segregação de funções).'); }
             $p = $db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->where('ordem', $ordem)->lockForUpdate()->first();
             if (!$p) { throw new TerrenoException('Parcela não encontrada.', 404); }
             if ($p->situacao !== 'PREVISTA' || $p->fluxo_n) { throw new TerrenoException('A parcela ' . $ordem . ' já foi liberada' . ($p->fluxo_n ? ' (título ' . $p->fluxo_n . ' no financeiro)' : '') . ': nada foi duplicado.'); }
@@ -56,6 +55,11 @@ class SupFinanceiroService extends SupBase
             if (!$p->aditivo_id && $ant) { throw new TerrenoException('Libere as parcelas anteriores antes (' . $ant . ' pendente(s) antes da parcela ' . $ordem . ').'); }
             $cond = trim((string) ($in['condicao_cumprida'] ?? ''));
             if (mb_strlen($cond) < 10) { throw new TerrenoException('Registre a condição cumprida que libera o pagamento (mínimo de 10 caracteres).'); }
+            $doc = $this->txt($in['documento_numero'] ?? '', 40); $docData = (string) ($in['documento_data'] ?? '');
+            if ($doc === '') { throw new TerrenoException('Informe o número do documento / nota fiscal da medição entregue.'); }
+            if (!$this->dataValida($docData)) { throw new TerrenoException('Informe a data do documento / nota fiscal.'); }
+            if ($docData > date('Y-m-d')) { throw new TerrenoException('A data do documento / nota fiscal não pode ser futura.'); }
+            $cond .= ' | Documento/NF nº ' . $doc . ' de ' . date('d/m/Y', strtotime($docData));
             $venc = (string) ($in['vencimento'] ?? $p->vencimento);
             if (!$this->dataValida($venc)) { throw new TerrenoException('Informe o vencimento do pagamento.'); }
             if (!app(SupAlcadaService::class)->podeAprovar($empId, 'PAGAMENTO', (float) $p->valor, $uid)) { throw new TerrenoException('Você não tem alçada "Liberação de pagamento" para ' . $this->money($p->valor) . '.'); }
@@ -75,6 +79,78 @@ class SupFinanceiroService extends SupBase
         });
     }
 
+    /**
+     * Contrato com pagamento por MEDIÇÃO (sem parcelas fixas): cada medição entregue, com documento/nota fiscal, vira uma
+     * parcela e é liberada na mesma operação (título no financeiro). O total medido nunca passa do valor do contrato.
+     */
+    public function registrarMedicao(int $empId, int $cid, array $in): array
+    {
+        $this->exigir('liberar_pagamento');
+        return $this->tx(function () use ($empId, $cid, $in) {
+            $eMed = $this->empAcesso($empId); $db = $this->db();
+            $c = $db->table('sup_contratos')->where('id', $cid)->where('emp_id', $empId)->lockForUpdate()->first();
+            if (!$c) { throw new TerrenoException('Contrato não encontrado.', 404); }
+            if ($c->situacao !== 'ATIVO') { throw new TerrenoException('Só contrato ativo recebe medição (o contrato está ' . mb_strtolower(config('suprimentos.situacoes_contrato')[$c->situacao] ?? $c->situacao) . ').'); }
+            if ($c->pagamento !== 'MEDICAO') { throw new TerrenoException('Este contrato paga por cronograma de parcelas: libere as parcelas na lista.'); }
+            $desc = $this->txt($in['descricao'] ?? '', 150); if (mb_strlen($desc) < 3) { throw new TerrenoException('Descreva a medição (ex.: Medição nº 1 — fundações).'); }
+            $v = $this->cents($this->num($in['valor'] ?? 0)); if ($v <= 0) { throw new TerrenoException('Informe o valor medido.'); }
+            $medido = $this->cents($db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->sum('valor')); $saldo = $this->cents($c->valor) - $medido;
+            if ($v > $saldo) { throw new TerrenoException('O valor medido (' . $this->money($this->reais($v)) . ') passa do saldo do contrato a medir (' . $this->money($this->reais(max(0, $saldo))) . ').'); }
+            $ordem = (int) $db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->max('ordem') + 1;
+            $sch = $db->getSchemaBuilder();   // a chave do título continua no razão do financeiro mesmo depois de eliminado: nunca reaproveita a ordem de uma medição eliminada
+            while (($sch->hasTable('int_fluxo_lancamentos') && $db->table('int_fluxo_lancamentos')->where('chave', 'SUP_PARCELA:SC' . $cid . '-' . $ordem)->exists()) || ($sch->hasTable('fin_pagar_parcelas') && $db->table('fin_pagar_parcelas')->where('chave', 'PP:SUP_PARCELA:SC' . $cid . '-' . $ordem)->exists())) { $ordem++; }
+            $db->table('sup_contrato_parcelas')->insert(['contrato_id' => $cid, 'ordem' => $ordem, 'descricao' => $desc, 'percentual' => round($v / max(1, $this->cents($c->valor)) * 100, 4), 'valor' => $this->reais($v), 'vencimento' => null, 'condicao' => 'Medição e entrega de documento/nota fiscal']);
+            $in['condicao_cumprida'] = $this->txt($in['condicao_cumprida'] ?? '', 400); if (mb_strlen($in['condicao_cumprida']) < 10) { $in['condicao_cumprida'] = 'Medição conferida: ' . $desc; }
+            $r = $this->liberarParcela($empId, $cid, $ordem, $in);
+            // nota de consulta: guarda o documento da medição, marcada como vinda do contrato (não gera título nem autorização: o título já foi lançado acima)
+            $docNum = mb_substr($this->txt($in['documento_numero'] ?? '', 40), 0, 20);
+            $nid = (int) $db->table('sup_notas')->insertGetId(['emp_id' => $empId, 'numero' => $docNum, 'fornecedor_cli' => (int) $c->fornecedor_cli, 'fornecedor_nome' => mb_substr((string) $c->fornecedor_nome, 0, 150), 'emissao' => (string) $in['documento_data'], 'entrada' => date('Y-m-d'),
+                'valor_produtos' => $this->reais($v), 'frete' => 0, 'outras_despesas' => 0, 'desconto' => 0, 'valor_total' => $this->reais($v), 'conta_id' => (int) $c->conta_id, 'ca_cod' => (int) $eMed->ca_cod, 'origem' => 'CONTRATO', 'situacao' => 'LANCADA', 'contrato_id' => $cid, 'parcela_ordem' => $ordem,
+                'observacao' => 'Nota gerada pela medição "' . $desc . '" do contrato ' . $c->numero . ' (parcela ' . $ordem . ', título ' . ($r['fluxo_n'] ?? '') . '). Somente consulta: não pode ser alterada nem cancelada por aqui.', 'versao' => 1, 'usuario_id' => (int) auth()->id(), 'usuario' => $this->usuario(), 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('sup_nota_itens')->insert(['nota_id' => $nid, 'descricao' => $desc, 'unidade' => 'SV', 'quantidade' => 1, 'vlr_unit' => $this->reais($v), 'valor_total' => $this->reais($v)]);
+            $this->registrar($empId, 'CONTRATO: NOTA DE CONSULTA DA MEDIÇÃO GERADA', null, ['nota' => $nid, 'numero' => $docNum, 'valor' => $this->reais($v), 'parcela' => $ordem], null, null, null, 'CONTRATO', $cid);
+            $r['message'] = 'Medição registrada. ' . $r['message']; $r['ordem'] = $ordem; $r['nota_id'] = $nid;
+            return $r;
+        });
+    }
+
+    /**
+     * Elimina uma medição (ou todas, com $ordem nulo) de contrato por medição: título no financeiro, parcela espelhada no Contas a Pagar,
+     * retenção, autorização de pagamento e a nota de consulta. Se algum título já foi baixado, nada é eliminado.
+     */
+    public function eliminarMedicao(int $empId, int $cid, ?int $ordem, array $in): array
+    {
+        $this->exigir('liberar_pagamento');
+        $motivo = $this->txt($in['motivo'] ?? '', 400);
+        if (mb_strlen($motivo) < 10) { throw new TerrenoException('Informe o motivo da eliminação (mínimo de 10 caracteres).'); }
+        return $this->tx(function ($desfazer) use ($empId, $cid, $ordem, $motivo) {
+            $e = $this->empAcesso($empId); $this->exigirOperavel($e); $db = $this->db(); $ponte = FluxoPonte::de($db);
+            $c = $db->table('sup_contratos')->where('id', $cid)->where('emp_id', $empId)->lockForUpdate()->first();
+            if (!$c) { throw new TerrenoException('Contrato não encontrado.', 404); }
+            if ($c->pagamento !== 'MEDICAO') { throw new TerrenoException('Só contrato por medição permite eliminar medições (as parcelas de um cronograma fazem parte do contrato).'); }
+            if (!in_array($c->situacao, ['ATIVO', 'ENCERRADO'], true)) { throw new TerrenoException('O contrato não está ativo.'); }
+            $q = $db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->orderBy('ordem'); if ($ordem) { $q->where('ordem', $ordem); }
+            $ps = $q->lockForUpdate()->get();
+            if ($ps->isEmpty()) { throw new TerrenoException('Não há medição para eliminar.'); }
+            $baixados = $ponte->baixados($ps->pluck('fluxo_n')->filter()->all(), ['N', 'DataPagto']);
+            foreach ($ps as $p) {
+                if ($p->situacao === 'PAGA' || ($p->fluxo_n && isset($baixados[$p->fluxo_n]))) { throw new TerrenoException('A medição ' . $p->ordem . ' (' . $p->descricao . ') tem título baixado no financeiro' . ($p->fluxo_n ? ' (#' . $p->fluxo_n . ')' : '') . ': não pode ser eliminada. Nada foi eliminado.'); }
+            }
+            if ($db->table('sup_retencoes')->where('contrato_id', $cid)->where('tipo', 'LIBERACAO')->exists() && $ps->where('retencao_valor', '>', 0)->count()) { throw new TerrenoException('Já houve liberação de retenção neste contrato: não é possível eliminar medições que retiveram valor.'); }
+            foreach ($ps as $p) {
+                if ($p->fluxo_n) { $ponte->excluir('SUP_PARCELA', $p->chave, (int) $p->fluxo_n, $desfazer, $empId); }
+                if ($p->chave) { app(FinPagarService::class)->cancelarEmTransacao($e, 'SUP_PARCELA', (string) $p->chave, $motivo, 'SupFinanceiroService::eliminarMedicao'); }
+                $db->table('sup_retencoes')->where('contrato_id', $cid)->where('parcela_ordem', $p->ordem)->where('tipo', 'RETENCAO')->delete();
+                if ($db->getSchemaBuilder()->hasTable('sup_autorizacoes')) { $db->table('sup_autorizacoes')->where('nota_id', SupAutorizacao::CONTRATO + (int) $p->id)->whereIn('situacao', ['PENDENTE', 'APROVADA'])->update(['situacao' => 'CANCELADA', 'motivo' => mb_substr('Medição eliminada: ' . $motivo, 0, 255), 'updated_at' => now()]); }
+                foreach ($db->table('sup_notas')->where('contrato_id', $cid)->where('parcela_ordem', $p->ordem)->where('origem', 'CONTRATO')->pluck('id') as $nid) { $db->table('sup_nota_itens')->where('nota_id', $nid)->delete(); $db->table('sup_notas')->where('id', $nid)->delete(); }
+                $db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->where('ordem', $p->ordem)->delete();
+                $this->registrar($empId, 'CONTRATO: MEDIÇÃO ELIMINADA', ['parcela' => $p->ordem, 'descricao' => $p->descricao, 'valor' => (float) $p->valor, 'fluxo' => $p->fluxo_n, 'situacao' => $p->situacao], null, $motivo, null, null, 'CONTRATO', $cid);
+            }
+            $n = $ps->count();
+            return ['message' => $n === 1 ? 'Medição ' . $ps[0]->ordem . ' eliminada (título, retenção, autorização e nota de consulta removidos).' : $n . ' medições eliminadas (títulos, retenções, autorizações e notas de consulta removidos).'];
+        });
+    }
+
     // ------------------------------------------------------------------ retenção
 
     public function saldoRetencao(int $cid): array
@@ -90,7 +166,6 @@ class SupFinanceiroService extends SupBase
         return $this->tx(function ($desfazer) use ($empId, $cid, $in) {
             $e = $this->empAcesso($empId); $this->exigirOperavel($e); $db = $this->db(); $uid = (int) auth()->id(); $adm = in_array($uid, config('suprimentos.administradores', []), true);
             $c = $this->contrato($empId, $cid);
-            if (config('suprimentos.segregacao_aprovacao') && (int) $c->criado_por_id === $uid && !$adm) { throw new TerrenoException('Quem preparou o contrato não pode liberar a retenção (segregação de funções).'); }
             $abertas = (int) $db->table('sup_contrato_parcelas')->where('contrato_id', $cid)->where('situacao', 'PREVISTA')->count();
             if ($c->situacao !== 'ENCERRADO' && !($c->situacao === 'ATIVO' && $abertas === 0)) { throw new TerrenoException('A retenção só é liberada com o contrato encerrado ou com todas as parcelas já liberadas.'); }
             $s = $this->saldoRetencao($cid); $v = round($this->num($in['valor'] ?? $s['saldo']), 2);
@@ -140,15 +215,19 @@ class SupFinanceiroService extends SupBase
     public function painel(int $empId): array
     {
         $db = $this->db();
-        $cs = $db->table('sup_contratos')->where('emp_id', $empId)->whereIn('situacao', ['ATIVO', 'ENCERRADO'])->orderBy('id')->get(['id', 'numero', 'fornecedor_nome', 'situacao', 'valor', 'retencao_pct']);
+        $cs = $db->table('sup_contratos')->where('emp_id', $empId)->whereIn('situacao', ['ATIVO', 'ENCERRADO'])->orderBy('id')->get(['id', 'numero', 'fornecedor_nome', 'situacao', 'valor', 'retencao_pct', 'pagamento']);
         $pa = $db->table('sup_contrato_parcelas')->whereIn('contrato_id', $cs->pluck('id')->all() ?: [0])->orderBy('ordem')->get()->groupBy('contrato_id');
+        // autorização de pagamento (diretor) de cada parcela/medição que já virou título
+        $idsAut = []; foreach ($pa as $lista) { foreach ($lista as $p) { if ($p->fluxo_n) { $idsAut[] = SupAutorizacao::CONTRATO + (int) $p->id; } } }
+        $stAut = $idsAut ? SupAutorizacao::statusDasNotas($db, $idsAut) : [];
+        foreach ($pa as $lista) { foreach ($lista as $p) { $p->autorizacao = $p->fluxo_n ? ($stAut[SupAutorizacao::CONTRATO + (int) $p->id] ?? null) : null; } }
         $out = []; $mes = []; $t = ['contratado' => 0.0, 'liberado' => 0.0, 'pago' => 0.0, 'a_pagar' => 0.0, 'previsto' => 0.0, 'retido' => 0.0];
         foreach ($cs as $c) {
             $ps = ($pa[$c->id] ?? collect())->values(); $r = $this->saldoRetencao((int) $c->id);
             $lib = (float) $ps->whereIn('situacao', ['LIBERADA', 'PAGA'])->sum('valor'); $pago = (float) $ps->where('situacao', 'PAGA')->sum('valor_pago'); $apagar = (float) $ps->where('situacao', 'LIBERADA')->sum('valor_liquido'); $prev = (float) $ps->where('situacao', 'PREVISTA')->sum('valor');
-            $out[] = ['id' => (int) $c->id, 'numero' => $c->numero, 'fornecedor' => $c->fornecedor_nome, 'situacao' => $c->situacao, 'valor' => (float) $c->valor, 'liberado' => round($lib, 2), 'pago' => round($pago, 2), 'a_pagar' => round($apagar, 2), 'previsto' => round($prev, 2), 'retencao' => $r, 'parcelas' => $ps->all()];
+            $out[] = ['id' => (int) $c->id, 'numero' => $c->numero, 'fornecedor' => $c->fornecedor_nome, 'situacao' => $c->situacao, 'valor' => (float) $c->valor, 'pagamento' => $c->pagamento, 'saldo_medir' => round(max(0, (float) $c->valor - (float) $ps->sum('valor')), 2), 'liberado' => round($lib, 2), 'pago' => round($pago, 2), 'a_pagar' => round($apagar, 2), 'previsto' => round($prev, 2), 'retencao' => $r, 'parcelas' => $ps->all()];
             $t['contratado'] += (float) $c->valor; $t['liberado'] += $lib; $t['pago'] += $pago; $t['a_pagar'] += $apagar; $t['previsto'] += $prev; $t['retido'] += $r['saldo'];
-            foreach ($ps as $p) { $k = substr((string) $p->vencimento, 0, 7); $mes[$k] = $mes[$k] ?? ['mes' => $k, 'previsto' => 0.0, 'a_pagar' => 0.0, 'pago' => 0.0]; if ($p->situacao === 'PREVISTA') { $mes[$k]['previsto'] += (float) $p->valor; } elseif ($p->situacao === 'LIBERADA') { $mes[$k]['a_pagar'] += (float) $p->valor_liquido; } else { $mes[$k]['pago'] += (float) $p->valor_pago; } }
+            foreach ($ps as $p) { if (!$p->vencimento) { continue; } $k = substr((string) $p->vencimento, 0, 7); $mes[$k] = $mes[$k] ?? ['mes' => $k, 'previsto' => 0.0, 'a_pagar' => 0.0, 'pago' => 0.0]; if ($p->situacao === 'PREVISTA') { $mes[$k]['previsto'] += (float) $p->valor; } elseif ($p->situacao === 'LIBERADA') { $mes[$k]['a_pagar'] += (float) $p->valor_liquido; } else { $mes[$k]['pago'] += (float) $p->valor_pago; } }
         }
         ksort($mes); foreach ($mes as $k => $m) { $mes[$k] = ['mes' => $m['mes'], 'previsto' => round($m['previsto'], 2), 'a_pagar' => round($m['a_pagar'], 2), 'pago' => round($m['pago'], 2)]; }
         return ['contratos' => $out, 'fluxo_mensal' => array_values($mes), 'totais' => array_map(function ($v) { return round($v, 2); }, $t), 'pedidos' => $this->pedidosFinanceiro($empId)];
