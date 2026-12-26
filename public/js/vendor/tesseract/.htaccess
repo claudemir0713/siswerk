@@ -1,0 +1,6 @@
+# o arquivo de idioma já vem compactado (.gz): o servidor não pode anunciá-lo como "Content-Encoding: gzip", senão o navegador o descompacta antes do OCR
+<IfModule mod_mime.c>
+    RemoveEncoding .gz
+    AddType application/octet-stream .gz
+    AddType application/javascript .js
+</IfModule>

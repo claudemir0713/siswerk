@@ -144,6 +144,34 @@ class financeiroController extends Controller
             $unidadesBusca = $unidadesBusca === null ? $ids : array_values(array_intersect($unidadesBusca, $ids));
             session()->put('unidade', $dateForm['unidade']);
         }
+        // contrato do Comercial (ex.: CTR-153-00001): todos os títulos dele, em qualquer data
+        if(!empty($dateForm['contrato']) && $con->getSchemaBuilder()->hasTable('com_contratos')){
+            $num = trim((string) $dateForm['contrato']);
+            $cts = $con->table('com_contratos')->where('numero', 'like', '%' . $num . '%')->get(['id', 'numero']);
+            $filtros = array_values(array_filter($filtros, fn ($f) => !in_array($f[0], ['DataCom', 'DataVenc', 'DataPagto'], true)));
+            $filtros[] = [function ($q) use ($cts) {
+                $q->where(function ($w) use ($cts) {
+                    if ($cts->isEmpty()) { $w->whereRaw('1 = 0'); return; }
+                    foreach ($cts as $ct) {
+                        // títulos gerados pelo contrato (C = parcelas e permuta, K = após as chaves) e os que citam o contrato (renegociações)
+                        $w->orWhere(fn ($x) => $x->where('fluxo.NF', (int) $ct->id)->where(fn ($d) => $d->where('fluxo.Dpl', 'like', 'C' . (int) $ct->id . '/%')->orWhere('fluxo.Dpl', 'like', 'K' . (int) $ct->id . '/%')))
+                          ->orWhere('fluxo.Obs', 'like', '%' . $ct->numero . '%');
+                    }
+                });
+            }];
+            session()->put('contrato', $num);
+        }
+        // tipo da parcela pelo sufixo do documento (padrão da tela financeira da unidade e do Comercial)
+        $tpParc = ['ENTRADA' => '^E[0-9]+$', 'REFORCO' => '^R[0-9]+$', 'MENSAL' => '^[0-9]+$', 'PERMUTA' => '^PMT-[ES]$', 'SINAL' => '^S[0-9]+$', 'CHAVES' => '^CH[0-9]+$', 'FINANCIAMENTO' => '^F[0-9]+$'];
+        if(!empty($dateForm['tipo_parcela']) && isset($tpParc[$dateForm['tipo_parcela']])){
+            $rx = $tpParc[$dateForm['tipo_parcela']];
+            $filtros[] = [function ($q) use ($rx) {
+                $q->where('fluxo.Dpl', 'like', '%/%')->whereRaw("UPPER(SUBSTRING_INDEX(fluxo.Dpl, '/', -1)) REGEXP ?", [$rx]);
+                // mensal = número puro: só títulos de venda (unidade ou contrato do Comercial), não qualquer duplicata numerada
+                if ($rx === '^[0-9]+$') { $q->where(fn ($w) => $w->whereNotNull('fluxo.id_reserva')->where('fluxo.id_reserva', '>', 0)->orWhere('fluxo.Dpl', 'REGEXP', '^[CK][0-9]+/')); }
+            }];
+            session()->put('tipo_parcela', $dateForm['tipo_parcela']);
+        }
         if($unidadesBusca !== null){
             $filtros = array_values(array_filter($filtros, fn ($f) => !in_array($f[0], ['DataCom', 'DataVenc', 'DataPagto'], true)));
             $filtros[] = [fn ($q) => $q->whereIn('fluxo.id_reserva', $unidadesBusca ?: [0])];
@@ -172,7 +200,12 @@ class financeiroController extends Controller
 
         // Filtro de autorização do diretor: descobre antes quais títulos servem (poucos) e filtra no SQL, sem trazer a lista toda
         $filtroAut = (string) ($dateForm['autorizacao'] ?? '');
-        if($filtroAut !== '' && $request->transferencia != 'S'){
+        if($filtroAut === 'naoenviados' && $request->transferencia != 'S'){
+            // débitos que nunca tiveram pedido de autorização (crédito não precisa de autorização)
+            $env = \App\Services\Suprimentos\SupAutorizacao::titulosEnviados((new fluxo)->getConnection());
+            $filtros[] = [fn ($q) => $q->where('fluxo.Valor', '<', 0)->whereNotIn('fluxo.N', $env['ns'] ?: [0])->where(fn ($w) => $w->whereNull('fluxo.id_nfc')->orWhereNotIn('fluxo.id_nfc', $env['nfc'] ?: [0]))];
+            session()->put('autorizacao', $filtroAut);
+        }elseif($filtroAut !== '' && $request->transferencia != 'S'){
             $critAut = \App\Services\Suprimentos\SupAutorizacao::titulosPorAutorizacao((new fluxo)->getConnection(), $filtroAut);
             $filtros[] = [fn ($q) => $q->where(fn ($w) => $w->whereIn('fluxo.N', $critAut['ns'] ?: [0])->orWhereIn('fluxo.id_nfc', $critAut['nfc'] ?: [0]))];
             session()->put('autorizacao', $filtroAut);
@@ -235,7 +268,8 @@ class financeiroController extends Controller
         };
         $autDigital = \App\Services\Suprimentos\SupAutorizacao::statusDosTitulos((new fluxo)->getConnection(), collect($fluxo)->pluck('N')->all());
         $autExigida = \App\Services\Suprimentos\SupAutorizacao::parametroLigado((new fluxo)->getConnection());
-        return view('financeiro.listAll',compact('dateForm','fluxo','cli','conta','Ca','serie','moedas','banco','pessoaSelecionada','titulosOutrasNfs','autDigital','autExigida'));
+        $anexosTitulo = \App\Services\Suprimentos\SupAnexos::dosTitulos((new fluxo)->getConnection(), collect($fluxo)->pluck('N')->all());
+        return view('financeiro.listAll',compact('dateForm','fluxo','cli','conta','Ca','serie','moedas','banco','pessoaSelecionada','titulosOutrasNfs','autDigital','autExigida','anexosTitulo'));
 
     }
 
@@ -330,8 +364,15 @@ class financeiroController extends Controller
         if (!$msgs) { return null; }
         return response()->json([
             'message' => 'Error', 'title' => 'Pagamento bloqueado', 'type' => 'error', 'acao' => '',
-            'html' => 'Falta a autorização digital do diretor para pagar:<br>' . implode('<br>', array_map('e', $msgs)) . '<br><br>Peça a autorização na nota (Suprimentos > Recebimento e notas) ou desligue o bloqueio em Suprimentos > Autorizações.',
+            'html' => 'Falta a autorização digital do diretor para pagar:<br>' . implode('<br>', array_map('e', $msgs)) . '<br><br>Peça a autorização na nota (Suprimentos > Recebimento e notas) ou, para lançamento feito direto no Financeiro, marque o título e use o botão de enviar para autorização (avião de papel). Para liberar sem autorização, desligue o bloqueio em Suprimentos > Autorizações.',
         ], 422);
+    }
+
+    /** Títulos marcados que a baixa recusaria por falta de autorização (para desabilitar o botão antes). */
+    public function baixaBloqueios(Request $request)
+    {
+        $msgs = \App\Services\Suprimentos\SupAutorizacao::bloqueios((new fluxo)->getConnection(), array_map('intval', (array) $request->N));
+        return response()->json(['bloqueios' => array_values($msgs ?: [])]);
     }
 
     public function cotacaoCub(Request $request)
@@ -345,7 +386,6 @@ class financeiroController extends Controller
     private function baixaPorCub(Request $request)
     {
         $request->validate(['N'=>'required|integer','DataPagto'=>'required|date','ValorPagto'=>'required|numeric|min:0.01','CodBancoMov'=>'required','CubAno'=>'required|integer','CubMes'=>'required|integer|min:1|max:12','CubValor'=>'required|numeric|min:0.0001','CubTratamento'=>'nullable|in:saldo,desconto']);
-        if($request->CubManual=='S' && trim((string)$request->CubMotivo)==''){return response()->json(['message'=>'Error','title'=>'Justificativa obrigatória','type'=>'error','html'=>'Informe o motivo da cotação manual.'],422);}
         try {
             return DB::transaction(function() use ($request) {
                 $titulo=fluxo::lockForUpdate()->findOrFail($request->N);
@@ -359,7 +399,15 @@ class financeiroController extends Controller
                 }
                 $valorPago=abs((float)$request->ValorPagto);
                 $cubPago=$valorPago/$cotacao;
-                if($cubPago>$cubOriginal+0.000001){throw new \Exception('O valor pago supera o saldo atualizado em CUB.');}
+                // atraso: o que passar do saldo atualizado em CUB é juros + encargos (gravado à parte)
+                $atrasado=$titulo->DataVenc && $request->DataPagto > substr((string)$titulo->DataVenc,0,10);
+                $saldoAtualizado=round($cubOriginal*$cotacao,2);
+                $jurosEncargos=0;
+                if($valorPago>$saldoAtualizado+0.004){
+                    if(!$atrasado){throw new \Exception('O valor pago supera o saldo atualizado em CUB (R$ '.number_format($saldoAtualizado,2,',','.').'). Juros e encargos só cabem em título vencido.');}
+                    $jurosEncargos=round($valorPago-$saldoAtualizado,2);$cubPago=$cubOriginal;
+                }
+                if(($cubOriginal-$cubPago)*$cotacao<0.005){$cubPago=$cubOriginal;}   // diferença de centavo não gera parcela de saldo
                 $saldoOriginal=max(0,$cubOriginal-$cubPago);
                 $tratamento=$request->CubTratamento?:'saldo';
                 $descontoCub=0;$descontoReais=0;
@@ -373,11 +421,20 @@ class financeiroController extends Controller
                 $obs=(string)$request->Obs;
                 if($descontoCub>0){$obs=trim($obs.' | Desconto CUB: '.number_format($descontoCub,6,',','.').' CUB / R$ '.number_format($descontoReais,2,',','.').' - Ref. '.str_pad($request->CubMes,2,'0',STR_PAD_LEFT).'/'.$request->CubAno);}
                 $titulo->Dpl=$request->Dpl;$titulo->Boleto=$request->Boleto;$titulo->Lanc=$request->Lanc;$titulo->Doc=$request->Doc;$titulo->Fornecedor=$request->Fornecedor;$titulo->CodCa=$request->CodCa;$titulo->Desp=$request->Desp;$titulo->DataPagto=$request->DataPagto;$titulo->DataVencBaixa=$request->DataPagto;$titulo->ValorPagto=$valorPago*$sinal;$titulo->ValorVenc=$valorPago*$sinal;$titulo->Obs=$obs;$titulo->CodBancoMov=$request->CodBancoMov;$titulo->DataConc=$request->DataConc;$titulo->valor_em_cub=$cubBaixado;$titulo->valor_cotacao=$cotacao;$titulo->save();
-                if($saldoCub>0){$novo=$titulo->replicate();$novo->Valor=($saldoCub*$cotacao)*$sinal;$novo->ValorVenc=$novo->Valor;$novo->DataPagto=null;$novo->ValorPagto=null;$novo->CodBancoMov=null;$novo->DataConc=null;$novo->Doc='Em Aberto';$novo->valor_em_cub=$saldoCub;$novo->valor_cotacao=$cotacao;$novo->save();}
+                // variação da moeda: CUB quitado x (cotação usada - cotação de origem do título)
+                $cotOrigem=$cubOriginal>0?abs((float)$titulo->Valor)/$cubOriginal:$cotacao;
+                $variacao=round($cubBaixado*($cotacao-$cotOrigem),2);
+                $sbF=$titulo->getConnection()->getSchemaBuilder();
+                $colsExtra=[];
+                if($sbF->hasColumn('fluxo','valor_correcao')){$colsExtra['valor_correcao']=$variacao;}
+                if($sbF->hasColumn('fluxo','valor_juros')){$colsExtra['valor_juros']=$jurosEncargos;}
+                if($colsExtra){$titulo->getConnection()->table('fluxo')->where('N',$titulo->N)->update($colsExtra);}
+                if($saldoCub>0){$novo=$titulo->replicate();$novo->valor_correcao=null;$novo->valor_juros=null;$novo->Valor=($saldoCub*$cotacao)*$sinal;$novo->ValorVenc=$novo->Valor;$novo->DataPagto=null;$novo->ValorPagto=null;$novo->CodBancoMov=null;$novo->DataConc=null;$novo->Doc='Em Aberto';$novo->valor_em_cub=$saldoCub;$novo->valor_cotacao=$cotacao;$novo->save();}
                 if($descontoCub>0){\Illuminate\Support\Facades\Log::info('Desconto na baixa por CUB',['N'=>$titulo->N,'desconto_cub'=>$descontoCub,'desconto_reais'=>$descontoReais,'usuario'=>auth()->id()]);}
                 if($request->CubManual=='S'){\Illuminate\Support\Facades\Log::info('Cotação CUB manual na baixa',['N'=>$titulo->N,'ano'=>$request->CubAno,'mes'=>$request->CubMes,'valor'=>$cotacao,'motivo'=>$request->CubMotivo,'usuario'=>auth()->id()]);}
+                $extraMsg=' Variação da moeda: R$ '.number_format($variacao,2,',','.').($jurosEncargos>0?' · Juros e encargos: R$ '.number_format($jurosEncargos,2,',','.'):'').'.';
                 $mensagem=$descontoCub>0?'Baixa concluída com desconto de '.number_format($descontoCub,6,',','.').' CUB (R$ '.number_format($descontoReais,2,',','.').').':($saldoCub>0?'Baixa parcial realizada e saldo em CUB gerado.':'Baixa integral em CUB realizada.');
-                return response()->json(['message'=>'Success','title'=>'Baixa por CUB concluída','type'=>'success','acao'=>'voltar','html'=>$mensagem,'tratamento'=>$tratamento,'desconto_cub'=>$descontoCub,'desconto_reais'=>$descontoReais,'saldo_cub'=>$saldoCub],200);
+                return response()->json(['message'=>'Success','title'=>'Baixa por CUB concluída','type'=>'success','acao'=>'voltar','html'=>$mensagem.$extraMsg,'tratamento'=>$tratamento,'desconto_cub'=>$descontoCub,'desconto_reais'=>$descontoReais,'saldo_cub'=>$saldoCub],200);
             });
         }catch(\Exception $e){\Illuminate\Support\Facades\Log::error('Erro na baixa por CUB',['N'=>$request->N,'erro'=>$e->getMessage()]);return response()->json(['message'=>'Error','title'=>'Baixa não realizada','type'=>'error','html'=>$e->getMessage()],422);}
     }
@@ -397,12 +454,17 @@ class financeiroController extends Controller
             if($fechamento && $fluxo->DataPagto && $fluxo->DataPagto <= $fechamento){
                 return response()->json(['message'=>'Error','title'=>'Período já encerrado!','type'=>'error','html'=>'Não é permitido estornar, reabra o período primeiro.'],422);
             }
-            // Só limpa os dados da baixa; o campo Valor nunca é alterado.
-            $anterior = $fluxo->only(['DataPagto','ValorPagto','CodBancoMov','DataConc']);
-            $fluxo->DataPagto   = null;
-            $fluxo->ValorPagto  = null;
-            $fluxo->CodBancoMov = null;
-            $fluxo->DataConc    = null;
+            // Devolve o título ao estado "em aberto", do mesmo jeito que o desfazer fatura (e que a baixa grava ao contrário):
+            // limpa pagamento, banco e conciliação, e volta ValorVenc = Valor, DataVencBaixa = DataVenc e Doc = 'Em Aberto'.
+            // O campo Valor nunca é alterado (se a baixa gerou parcela de saldo, ela continua como título separado).
+            $anterior = $fluxo->only(['DataPagto','ValorPagto','CodBancoMov','DataConc','ValorVenc','DataVencBaixa','Doc']);
+            $fluxo->DataPagto     = null;
+            $fluxo->ValorPagto    = null;
+            $fluxo->CodBancoMov   = null;
+            $fluxo->DataConc      = null;
+            $fluxo->ValorVenc     = $fluxo->Valor;
+            $fluxo->DataVencBaixa = $fluxo->DataVenc;
+            $fluxo->Doc           = 'Em Aberto';
             $fluxo->save();
             \Illuminate\Support\Facades\Log::info('Estorno de baixa',['N'=>$fluxo->N,'anterior'=>$anterior,'usuario'=>auth()->id()]);
         }catch(\Exception $e){
@@ -414,7 +476,7 @@ class financeiroController extends Controller
     public function baixa(Request $request)
     {
         if ($request->CodBancoMov && ($bloq = $this->bloqueioAutorizacao([$request->N]))) { return $bloq; }
-        if($request->BaixaCub=='S'){return $this->baixaPorCub($request);}
+        if($request->BaixaCub=='S' && $request->CodBancoMov){return $this->baixaPorCub($request);}   // sem banco: só edição dos dados, sem baixa
         $N = $request->N;
         $NovaParcela = $request->NovaParcela;
         $ValorPagto  = $request->ValorPagto;
@@ -478,6 +540,12 @@ class financeiroController extends Controller
             $fluxo->Cedente       	= $request->Cedente;
             $fluxo->CPFCedente      = $request->CPFCedente;
             $fluxo->save();
+            // título vencido pago acima do valor: a diferença é juros + encargos (coluna própria)
+            if($request->CodBancoMov && $fluxo->getConnection()->getSchemaBuilder()->hasColumn('fluxo','valor_juros')){
+                $atras = $request->DataPagto && $request->DataVenc && $request->DataPagto > $request->DataVenc;
+                $exc = round(abs((float)$request->ValorPagto) - abs((float)$request->Valor), 2);
+                $fluxo->getConnection()->table('fluxo')->where('N',$N)->update(['valor_juros' => ($atras && $exc > 0) ? $exc : 0]);
+            }
         }catch(\Exception $e){
             return response()->json([
                 'message'   => 'Error',

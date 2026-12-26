@@ -179,15 +179,16 @@ class ComReservaService extends ComBase
             $r = $this->reserva($empId, $rid, true);
             if ($r->situacao !== 'EM_ANALISE') { throw new TerrenoException('A reserva não está em análise cadastral.'); }
             if (!in_array($decisao, ['aprovar', 'reprovar'], true)) { throw new TerrenoException('Decisão inválida.'); }
-            $obs = trim((string) $obs);
+            $obs = trim((string) $obs); $obsAud = $obs;
             if (mb_strlen($obs) < 10) { throw new TerrenoException('Registre o parecer da análise (mínimo de 10 caracteres).'); }
             if ($decisao === 'aprovar') {
                 $falt = $this->db()->table('com_reserva_documentos')->where('reserva_id', $rid)->where('situacao', '<>', 'RECEBIDO')->pluck('tipo')->all();
-                if ($falt) { throw new TerrenoException(array_merge(['Documentos obrigatórios pendentes:'], array_map(function ($t) { return config('comercial.documentos_reserva')[$t] ?? $t; }, $falt))); }
+                // Só avisa (a tela já mostrou o aviso): documentos pendentes não impedem a aprovação, mas ficam registrados na auditoria.
+                if ($falt) { $obsAud = $obs . ' [Aprovada com documentos pendentes: ' . implode('; ', array_map(function ($t) { return config('comercial.documentos_reserva')[$t] ?? $t; }, $falt)) . ']'; }
             }
             $apr = $decisao === 'aprovar';
             $this->db()->table('com_reservas')->where('id', $rid)->update(['situacao' => $apr ? 'APROVADA' : 'ATIVA', 'analise' => $apr ? 'APROVADA' : 'REPROVADA', 'analise_obs' => $obs, 'analise_por_id' => auth()->id(), 'analise_em' => now(), 'versao' => (int) $r->versao + 1, 'updated_at' => now()]);
-            $this->registrar($empId, $apr ? 'ANÁLISE CADASTRAL APROVADA' : 'ANÁLISE CADASTRAL REPROVADA', ['situacao' => 'EM_ANALISE'], ['situacao' => $apr ? 'APROVADA' : 'ATIVA'], $obs, null, null, 'RESERVA', $rid);
+            $this->registrar($empId, $apr ? 'ANÁLISE CADASTRAL APROVADA' : 'ANÁLISE CADASTRAL REPROVADA', ['situacao' => 'EM_ANALISE'], ['situacao' => $apr ? 'APROVADA' : 'ATIVA'], $obsAud, null, null, 'RESERVA', $rid);
         });
     }
 

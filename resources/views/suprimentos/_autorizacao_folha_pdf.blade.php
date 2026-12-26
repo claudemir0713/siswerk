@@ -9,7 +9,7 @@
     $so = $det['solicitacoes'][0]['s'] ?? null;
 @endphp
 <div class="f{{ $compacto ? ' q4' : '' }}">
-    <table class="cab"><tr><td class="sc"><h1>AUTORIZAÇÃO DE PAGAMENTO</h1><div class="sub">{{ $det['emp']->codigo ?? '' }} {{ $det['emp']->nome ?? '' }}</div></td><td class="sc num">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Contrato de serviço' : 'Nota fiscal de compra' }}<br><b>{{ \App\Services\Suprimentos\SupAutorizacao::rotuloNota($nota) }}</b></td></tr></table>
+    <table class="cab"><tr><td class="sc"><h1>AUTORIZAÇÃO DE PAGAMENTO</h1><div class="sub">{{ $det['emp']->codigo ?? '' }} {{ $det['emp']->nome ?? '' }}</div></td><td class="sc num">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Contrato de serviço' : (($nota->origem ?? '') === 'CUPOM' ? 'Cupom fiscal' : 'Nota fiscal de compra') }}<br><b>{{ \App\Services\Suprimentos\SupAutorizacao::rotuloNota($nota) }}</b></td></tr></table>
 
     <table>
         <tr><td colspan="2"><span class="r">Fornecedor</span><br><span class="v">{{ $nota->fornecedor_nome }}</span></td><td><span class="r">Emissão</span><br><span class="v">{{ $d($nota->emissao) }}</span></td><td><span class="r">Entrada</span><br><span class="v">{{ $d($nota->entrada) }}</span></td></tr>
@@ -19,9 +19,9 @@
 
     @php $nIt = count($det['itens']); $lim = 15; @endphp
     @if ($compacto)
-        <table><tr><td><span class="r">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Serviço medido' : 'Itens da nota' }}</span><br><span class="v">{{ $nIt }} {{ $nIt === 1 ? 'item' : 'itens' }} · total R$ {{ $m($nota->valor_total) }}</span></td></tr></table>
+        <table><tr><td><span class="r">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Serviço medido' : (($nota->origem ?? '') === 'CUPOM' ? 'Itens do cupom' : 'Itens da nota') }}</span><br><span class="v">{{ $nIt }} {{ $nIt === 1 ? 'item' : 'itens' }} · total R$ {{ $m($nota->valor_total) }}</span></td></tr></table>
     @else
-    <div class="t">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Serviço medido' : 'Itens da nota' }}</div>
+    <div class="t">{{ ($nota->origem ?? '') === 'CONTRATO' ? 'Serviço medido' : (($nota->origem ?? '') === 'CUPOM' ? 'Itens do cupom' : 'Itens da nota') }}</div>
     <table>
         <tr><th>Descrição</th><th class="d">Qtd.</th><th class="d">Unitário</th><th class="d">Total</th></tr>
         @foreach ($det['itens'] as $it)

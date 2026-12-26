@@ -138,20 +138,28 @@ jQuery(function($){
         th.addClass("col-ordenada");
 
         // ordenar linhas
-        const linhas = tbody.find("tr").get();
+        // agrupa cada linha principal com as linhas de observação que vêm logo depois
+        const grupos = [];
+        tbody.children("tr").each(function () {
+            if ($(this).hasClass("linha-observacao-financeiro") && grupos.length) {
+                grupos[grupos.length - 1].extras.push(this);
+            } else {
+                grupos.push({ main: this, extras: [] });
+            }
+        });
 
-        linhas.sort(function (a, b) {
-            const A = parseValue($(a).children().eq(colIndex).text());
-            const B = parseValue($(b).children().eq(colIndex).text());
-            console.log(asc,A,B);
+        grupos.sort(function (a, b) {
+            const A = parseValue($(a.main).children().eq(colIndex).text());
+            const B = parseValue($(b.main).children().eq(colIndex).text());
 
             if (A < B) return asc ? -1 : 1;
             if (A > B) return asc ? 1 : -1;
             return 0;
         });
 
-        $.each(linhas, function (_, row) {
-            tbody.append(row);
+        $.each(grupos, function (_, g) {
+            tbody.append(g.main);
+            $.each(g.extras, function (_, ex) { tbody.append(ex); });
         });
     });
 

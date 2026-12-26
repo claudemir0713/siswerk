@@ -159,7 +159,6 @@ class ComCrmService extends ComBase
             $db = $this->db();
             $o = $db->table('com_oportunidades')->where('id', $opId)->where('emp_id', $empId)->lockForUpdate()->first();
             if (!$o) { throw new TerrenoException('Oportunidade não encontrada.', 404); }
-            if (isset($in['versao']) && (int) $in['versao'] !== (int) $o->versao) { throw new TerrenoException('A oportunidade foi movida por outra pessoa. Atualize o funil e tente novamente.', 409); }
             if ($o->etapa === $etapa) { throw new TerrenoException('A oportunidade já está nesta etapa.'); }
             if ($manual && in_array($o->etapa, ['PROPOSTA', 'RESERVA', 'CONTRATO', 'GANHO'], true)) { throw new TerrenoException('A oportunidade está em "' . $cfg['funil'][$o->etapa] . '" e só sai dessa etapa pelo fluxo próprio (cancelamento, expiração ou distrato).'); }
             $dados = ['etapa' => $etapa, 'versao' => (int) $o->versao + 1, 'updated_at' => now()];

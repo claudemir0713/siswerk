@@ -27,12 +27,16 @@ class ComTabelaService extends ComBase
     }
 
     /** Tabela publicada e dentro da vigencia (hoje) para o empreendimento e a finalidade. */
-    public function vigente(int $empId, string $finalidade = 'VENDA')
+    /** Tabela publicada e vigente. Sem finalidade informada, aceita qualquer uma (preferindo Venda direta, depois Lançamento e Estoque). */
+    public function vigente(int $empId, ?string $finalidade = null)
     {
         $h = date('Y-m-d');
-        return $this->db()->table('com_tabelas')->where('emp_id', $empId)->where('finalidade', $finalidade)->where('situacao', 'PUBLICADA')
+        $q = $this->db()->table('com_tabelas')->where('emp_id', $empId)->where('situacao', 'PUBLICADA')
             ->where(function ($w) use ($h) { $w->whereNull('vigencia_ini')->orWhere('vigencia_ini', '<=', $h); })
-            ->where(function ($w) use ($h) { $w->whereNull('vigencia_fim')->orWhere('vigencia_fim', '>=', $h); })->orderByDesc('versao')->first();
+            ->where(function ($w) use ($h) { $w->whereNull('vigencia_fim')->orWhere('vigencia_fim', '>=', $h); });
+        if ($finalidade !== null) { $q->where('finalidade', $finalidade); }
+        else { $q->orderByRaw("FIELD(finalidade, 'VENDA', 'LANCAMENTO', 'ESTOQUE')"); }
+        return $q->orderByDesc('versao')->first();
     }
 
     private function parametros(array $in, $base = null, $emp = null): array

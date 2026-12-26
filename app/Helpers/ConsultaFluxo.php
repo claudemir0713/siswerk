@@ -96,6 +96,8 @@ class ConsultaFluxo{
     public static function consultaFluxo($filtros){
         // unidade do título e NF-e ABI autorizada da unidade (a tabela só existe nas bases que já têm a nota)
         $temNfeabi = (new fluxo)->getConnection()->getSchemaBuilder()->hasTable('nfeabi_notas');
+        $sbFluxo = (new fluxo)->getConnection()->getSchemaBuilder();
+        $temJuros = $sbFluxo->hasColumn('fluxo', 'valor_juros'); $temCorr = $sbFluxo->hasColumn('fluxo', 'valor_correcao');
         $fluxo = fluxo::where($filtros)
         ->Join('cli','cli.Cod','fluxo.Fornecedor')
         ->Join('conta','conta.Cod','fluxo.Desp')
@@ -135,6 +137,8 @@ class ConsultaFluxo{
             ,self::sqlQtdMoeda()
 
             ,'fluxo.valor_em_cub'
+            ,$temJuros ? 'fluxo.valor_juros' : DB::raw('null as valor_juros')
+            ,$temCorr ? 'fluxo.valor_correcao' : DB::raw('null as valor_correcao')
             ,'Conta.Cod as CodConta'
             ,'Ca.Cod as CodCa'
             ,'Cli.Cnpj'

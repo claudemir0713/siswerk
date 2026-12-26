@@ -107,11 +107,16 @@ class ComPropostaService extends ComBase
 
         $parc = []; $ord = 1;
         $add = function ($tipo, $venc, $c, $ind = null) use (&$parc, &$ord) { if ($c > 0) { $parc[] = ['tipo' => $tipo, 'ordem' => $ord++, 'vencimento' => $venc, 'valor' => $c / 100, 'centavos' => $c, 'indice' => $ind]; } };
+        // parcelas que vencem a partir da data das chaves (inclusive a própria parcela das chaves) passam a ser corrigidas pelo índice "após as chaves"
+        $indDe = function ($venc) use ($indAte, $indApos, $chaves) {
+            $ind = ($chaves && $venc && $venc >= $chaves) ? $indApos : $indAte;
+            return $ind !== '' && $ind !== 'Sem correção' ? $ind : null;
+        };
         $add('SINAL', $hoje, $sinC);
         $add('ENTRADA', $primeiro, $entC - $sinC, $indAte !== 'Sem correção' ? $indAte : null);
-        foreach ($this->ratear($menC, $mens) as $i => $c) { $add('MENSAL', $this->addMeses($primeiro, $car + $i + 1), $c, $indAte !== 'Sem correção' ? $indAte : null); }
-        foreach ($this->ratear($refC, $refQtd) as $i => $c) { $add('REFORCO', $this->addMeses($primeiro, $refPer * ($i + 1)), $c, $indAte !== 'Sem correção' ? $indAte : null); }
-        $add('CHAVES', $chaves ?: null, $chvC, $indAte !== 'Sem correção' ? $indAte : null);
+        foreach ($this->ratear($menC, $mens) as $i => $c) { $add('MENSAL', $this->addMeses($primeiro, $car + $i + 1), $c, $indDe($this->addMeses($primeiro, $car + $i + 1))); }
+        foreach ($this->ratear($refC, $refQtd) as $i => $c) { $add('REFORCO', $this->addMeses($primeiro, $refPer * ($i + 1)), $c, $indDe($this->addMeses($primeiro, $refPer * ($i + 1)))); }
+        $add('CHAVES', $chaves ?: null, $chvC, $indDe($chaves ?: null));
         $add('FINANCIAMENTO', $chaves ?: null, $finC);
         $add('PERMUTA', null, $perC);
         $soma = array_sum(array_column($parc, 'centavos'));
@@ -186,6 +191,7 @@ class ComPropostaService extends ComBase
                 $vistos[$lid] = $papel; $leadIds[] = $lid;
             }
             if (!in_array('COMPRADOR', $vistos, true)) { throw new TerrenoException('Informe ao menos um participante como comprador.'); }
+            if (!$ant) { $this->exigirNaoDuplicada($empId, (int) $r['unidade']['id'], $r, array_keys($vistos)); }
             $dados = ['unidade_id' => $r['unidade']['id'], 'tabela_id' => $r['tabela_id'], 'oportunidade_id' => !empty($in['oportunidade_id']) ? (int) $in['oportunidade_id'] : null, 'situacao' => 'CALCULADA', 'validade' => $r['validade'], 'data_chaves' => $r['data_chaves'], 'primeiro_vencimento' => $r['primeiro_vencimento'],
                 'preco_tabela' => $r['preco_tabela'], 'preco_proposto' => $r['preco_proposto'], 'desconto_valor' => $r['desconto_valor'], 'desconto_pct' => $r['desconto_pct'], 'custo_estimado' => $r['custo_estimado'], 'margem_antes' => $r['margem_antes'], 'margem_depois' => $r['margem_depois'],
                 'entrada_pct' => $r['entrada_pct'], 'sinal_valor' => $r['sinal_valor'], 'mensais_qtd' => $r['mensais_qtd'], 'reforcos_qtd' => $r['reforcos_qtd'], 'reforco_periodo' => $r['reforco_periodo'], 'reforcos_pct' => $r['reforcos_pct'], 'chaves_pct' => $r['chaves_pct'],
@@ -224,10 +230,12 @@ class ComPropostaService extends ComBase
         return $erros;
     }
 
-    public function enviar(int $empId, int $pid): void
+    /** Envia a proposta. Devolve avisos (ex.: documentos ausentes) que não bloqueiam o envio. */
+    public function enviar(int $empId, int $pid): array
     {
         $this->exigir('propor');
-        $this->tx(function () use ($empId, $pid) {
+        $avisos = [];
+        $this->tx(function () use ($empId, $pid, &$avisos) {
             $e = $this->empAcesso($empId, true);
             $this->exigirOperavel($e);
             $db = $this->db();
@@ -235,7 +243,7 @@ class ComPropostaService extends ComBase
             if (!in_array($p->situacao, ['RASCUNHO', 'CALCULADA'], true)) { throw new TerrenoException('Só propostas em rascunho ou calculadas podem ser enviadas.'); }
             app(ComPermutaService::class)->exigirAprovadas($empId, $pid, (float) $p->permuta_valor);
             $doc = $this->documentos($pid);
-            if ($doc) { throw new TerrenoException(array_merge(['Documentos mínimos ausentes:'], $doc)); }
+            if ($doc) { $avisos = $doc; }  // alerta discreto, não bloqueia o envio
             // revalida agora: tabela vigente, preco, unidade e alcadas (a proposta fica presa a versao vigente na emissao)
             $in = (array) $p; $in['preco_proposto'] = $p->preco_proposto; $in['validade'] = $p->validade;
             $r = $this->calcular($empId, $in);
@@ -250,12 +258,14 @@ class ComPropostaService extends ComBase
             if ($linha && $linha->situacao === 'DISPONIVEL') { app(ComUnidadeService::class)->transicao($empId, (int) $p->unidade_id, 'EM_PROPOSTA', 'Proposta ' . $p->numero, 'FLUXO:proposta', ['DISPONIVEL']); }
             $sol = $this->usuario();
             foreach ($r['necessidades'] as $n) { $db->table('com_aprovacoes')->insert(['entidade' => 'PROPOSTA', 'entidade_id' => $pid, 'emp_id' => $empId, 'tipo_operacao' => $n['tipo'], 'valor_referencia' => $n['referencia'], 'valor_proposto' => $n['proposto'], 'excesso' => $n['excesso'], 'situacao' => 'PENDENTE', 'solicitante_id' => auth()->id(), 'solicitante' => $sol, 'created_at' => now(), 'updated_at' => now()]); }
-            $nova = $r['necessidades'] ? 'EM_APROVACAO' : 'APROVADA';
+            // sem alçadas a proposta fica ENVIADA e espera a aprovação (ou recusa) de quem tem permissão; com alçadas, EM_APROVACAO
+            $nova = $r['necessidades'] ? 'EM_APROVACAO' : 'ENVIADA';
             $hash = $this->hashProposta($pid);
             $db->table('com_propostas')->where('id', $pid)->update(['situacao' => $nova, 'hash_conteudo' => $hash, 'enviada_em' => now(), 'aprovada_em' => $nova === 'APROVADA' ? now() : null, 'versao' => (int) $p->versao + 1, 'updated_at' => now()]);
             if ($p->oportunidade_id) { $this->avancarOportunidade($empId, (int) $p->oportunidade_id, 'PROPOSTA'); }
-            $this->registrar($empId, $nova === 'APROVADA' ? 'PROPOSTA ENVIADA E APROVADA (SEM ALÇADA)' : 'PROPOSTA ENVIADA PARA APROVAÇÃO', null, ['tabela' => 'V' . $r['tabela_versao'], 'preco' => $r['preco_proposto'], 'alcadas' => array_column($r['necessidades'], 'tipo'), 'sha256' => $hash], null, null, null, 'PROPOSTA', $pid);
+            $this->registrar($empId, $nova === 'ENVIADA' ? 'PROPOSTA ENVIADA (AGUARDA APROVAÇÃO)' : 'PROPOSTA ENVIADA PARA APROVAÇÃO (ALÇADAS)', null, ['tabela' => 'V' . $r['tabela_versao'], 'preco' => $r['preco_proposto'], 'alcadas' => array_column($r['necessidades'], 'tipo'), 'sha256' => $hash], null, null, null, 'PROPOSTA', $pid);
         });
+        return $avisos;
     }
 
     public function hashProposta(int $pid): string
@@ -297,6 +307,101 @@ class ComPropostaService extends ComBase
                 $db->table('com_propostas')->where('id', $p->id)->update(['situacao' => 'APROVADA', 'aprovada_em' => now(), 'versao' => (int) $p->versao + 1, 'updated_at' => now()]);
                 $this->registrar($empId, 'PROPOSTA APROVADA', null, ['alcadas' => $db->table('com_aprovacoes')->where('entidade', 'PROPOSTA')->where('entidade_id', $p->id)->count()], null, null, null, 'PROPOSTA', (int) $p->id);
             }
+        });
+    }
+
+    /** Decisão final da proposta enviada sem alçadas: aprovar (segue para reserva e contrato) ou recusar (libera a unidade). */
+    public function decidirFinal(int $empId, int $pid, string $decisao, ?string $just): void
+    {
+        $this->exigir('aprovar_proposta');
+        $this->tx(function () use ($empId, $pid, $decisao, $just) {
+            $this->empAcesso($empId);
+            $db = $this->db();
+            $p = $this->proposta($empId, $pid, true);
+            if ($p->situacao !== 'ENVIADA') { throw new TerrenoException('Só propostas enviadas e sem alçadas pendentes podem ser aprovadas ou recusadas aqui. Situação atual: ' . mb_strtolower(config('comercial.situacoes_proposta')[$p->situacao] ?? $p->situacao) . '.'); }
+            if (!in_array($decisao, ['aprovar', 'recusar'], true)) { throw new TerrenoException('Decisão inválida.'); }
+            $just = trim((string) $just);
+            if ($decisao === 'recusar' && mb_strlen($just) < 10) { throw new TerrenoException('Informe o motivo da recusa (mínimo de 10 caracteres).'); }
+            $uid = (int) auth()->id();
+            if (config('comercial.segregacao_aprovacao') && (int) $p->criado_por_id === $uid && !in_array($uid, config('comercial.administradores', []), true)) { throw new TerrenoException('Quem preparou a proposta não pode aprová-la (segregação de funções).'); }
+            if ($db->table('com_aprovacoes')->where('entidade', 'PROPOSTA')->where('entidade_id', $pid)->where('situacao', 'PENDENTE')->exists()) { throw new TerrenoException('Há alçadas pendentes: decida cada uma na lista de alçadas.'); }
+            if ($this->hashProposta($pid) !== $p->hash_conteudo) { throw new TerrenoException('O conteúdo da proposta mudou depois do envio. Cancele e crie nova proposta.'); }
+            if ($decisao === 'aprovar') {
+                $db->table('com_propostas')->where('id', $pid)->update(['situacao' => 'APROVADA', 'aprovada_em' => now(), 'versao' => (int) $p->versao + 1, 'updated_at' => now()]);
+                $this->registrar($empId, 'PROPOSTA APROVADA', ['situacao' => 'ENVIADA'], ['situacao' => 'APROVADA'], $just !== '' ? $just : null, null, null, 'PROPOSTA', $pid);
+            } else {
+                $db->table('com_propostas')->where('id', $pid)->update(['situacao' => 'RECUSADA', 'motivo' => $just, 'versao' => (int) $p->versao + 1, 'updated_at' => now()]);
+                $this->liberarUnidade($empId, (int) $p->unidade_id, $pid);
+                $this->registrar($empId, 'PROPOSTA RECUSADA', ['situacao' => 'ENVIADA'], ['situacao' => 'RECUSADA'], $just, null, null, 'PROPOSTA', $pid);
+            }
+        });
+    }
+
+    /** Barra uma proposta nova idêntica a outra ainda aberta (rascunho/calculada) da mesma unidade e dos mesmos compradores: evita gravar duas vezes sem querer. */
+    private function exigirNaoDuplicada(int $empId, int $unidadeId, array $r, array $leadIds): void
+    {
+        $num = ['preco_proposto', 'entrada_pct', 'sinal_valor', 'mensais_qtd', 'reforcos_qtd', 'reforco_periodo', 'reforcos_pct', 'chaves_pct', 'financiamento_valor', 'permuta_valor', 'carencia_meses', 'juros_apos_pct', 'comissao_pct'];
+        $txt = ['indice_ate', 'indice_apos', 'data_chaves'];
+        $assina = function ($f, array $leads) use ($num, $txt) {
+            $a = [];
+            foreach ($num as $k) { $a[$k] = number_format((float) ($f[$k] ?? 0), 4, '.', ''); }
+            foreach ($txt as $k) { $a[$k] = (string) ($f[$k] ?? ''); }
+            sort($leads);
+            return md5(json_encode([$a, $leads]));
+        };
+        $nova = $assina($r, $leadIds);
+        $db = $this->db();
+        foreach ($db->table('com_propostas')->where('emp_id', $empId)->where('unidade_id', $unidadeId)->whereIn('situacao', ['RASCUNHO', 'CALCULADA'])->get() as $o) {
+            $leads = $db->table('com_proposta_participantes')->where('proposta_id', $o->id)->pluck('lead_id')->map(function ($x) { return (int) $x; })->all();
+            if ($assina((array) $o, $leads) === $nova) { throw new TerrenoException('Já existe a proposta ' . $o->numero . ' com as mesmas condições para esta unidade e este comprador. Abra-a (ou use Alterar) em vez de criar outra.', 409); }
+        }
+    }
+
+    /** Proposta a que uma solicitação de alçada pertence. */
+    public function propostaDaAprovacao(int $empId, int $aprovacaoId): int
+    {
+        return (int) $this->db()->table('com_aprovacoes')->where('id', $aprovacaoId)->where('emp_id', $empId)->where('entidade', 'PROPOSTA')->value('entidade_id');
+    }
+
+    /**
+     * Proposta aprovada = cliente vai comprar: reserva a unidade na hora (vencimento padrão), sem passo manual.
+     * Só roda se a proposta está APROVADA e quem aprovou pode reservar; qualquer falha vira aviso e a aprovação continua valendo.
+     * Devolve ['reserva' => número|null, 'avisos' => [...]].
+     */
+    public function reservarAposAprovacao(int $empId, int $pid): array
+    {
+        $db = $this->db();
+        $p = $db->table('com_propostas')->where('id', $pid)->where('emp_id', $empId)->first(['situacao']);
+        if (!$p || $p->situacao !== 'APROVADA') { return ['reserva' => null, 'avisos' => []]; }
+        if (!ComPermissao::pode('reservar')) { return ['reserva' => null, 'avisos' => ['Sem permissão para reservar: use o botão "Reservar unidade" da proposta.']]; }
+        try {
+            $rid = app(ComReservaService::class)->criar($empId, ['proposta_id' => $pid]);
+            return ['reserva' => (string) $db->table('com_reservas')->where('id', $rid)->value('numero'), 'reserva_id' => $rid, 'avisos' => []];
+        } catch (TerrenoException $e) {
+            $msg = $e->erros(); array_unshift($msg, 'A proposta foi aprovada, mas a unidade não pôde ser reservada agora:');
+            return ['reserva' => null, 'avisos' => $msg];
+        }
+    }
+
+    /** Exclui de vez uma proposta criada sem querer. Só vale para propostas que não seguram a unidade nem têm reserva, contrato ou permuta. */
+    public function excluir(int $empId, int $pid): void
+    {
+        $this->exigir('propor');
+        $this->tx(function () use ($empId, $pid) {
+            $this->empAcesso($empId);
+            $db = $this->db();
+            $p = $this->proposta($empId, $pid, true);
+            if (!in_array($p->situacao, ['RASCUNHO', 'CALCULADA', 'CANCELADA', 'RECUSADA', 'EXPIRADA'], true)) { throw new TerrenoException('A proposta está ' . mb_strtolower(config('comercial.situacoes_proposta')[$p->situacao] ?? $p->situacao) . '. Cancele a proposta antes de excluí-la.'); }
+            foreach (['com_reservas' => 'reserva', 'com_contratos' => 'contrato', 'com_permutas' => 'permuta'] as $t => $nome) {
+                if ($db->table($t)->where('proposta_id', $pid)->exists()) { throw new TerrenoException('A proposta tem ' . $nome . ' vinculada e não pode ser excluída.'); }
+            }
+            $db->table('com_proposta_parcelas')->where('proposta_id', $pid)->delete();
+            $db->table('com_proposta_participantes')->where('proposta_id', $pid)->delete();
+            $db->table('com_aprovacoes')->where('entidade', 'PROPOSTA')->where('entidade_id', $pid)->delete();
+            $db->table('com_oportunidades')->where('proposta_id', $pid)->update(['proposta_id' => null]);
+            $db->table('com_propostas')->where('id', $pid)->delete();
+            $this->liberarUnidade($empId, (int) $p->unidade_id, $pid);
+            $this->registrar($empId, 'PROPOSTA EXCLUÍDA', ['numero' => $p->numero, 'situacao' => $p->situacao, 'preco' => (float) $p->preco_proposto], null, null, null, null, 'PROPOSTA', $pid);
         });
     }
 

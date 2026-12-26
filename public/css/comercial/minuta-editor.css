@@ -1,0 +1,24 @@
+/* Conteúdo do editor rico da minuta (CKEditor): imita o PDF do contrato para a pessoa ver o resultado enquanto escreve. */
+body.minuta-ed{font-family:"DejaVu Sans",Arial,Helvetica,sans-serif;font-size:13px;color:#1b2a3d;line-height:1.55;margin:18px 28px;background:#fff}
+.minuta-ed h1{font-size:19px;font-weight:bold;color:#0f2a4d;text-align:center;margin:6px 0 4px;padding:10px 0 6px;border-top:3px solid #0f2a4d}
+.minuta-ed p.subtitulo{text-align:center;color:#6b7a8c;font-size:12px;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #0f2a4d}
+.minuta-ed h2{background:#0f2a4d;color:#fff;font-size:13px;font-weight:bold;letter-spacing:.3px;padding:6px 10px;margin:20px 0 8px}
+.minuta-ed h3{font-size:13.5px;font-weight:bold;color:#0f2a4d;margin:18px 0 6px;padding:0 0 3px 9px;border-left:4px solid #c8a24a;border-bottom:1px solid #c9d4e2}
+.minuta-ed h4{font-size:13px;font-weight:bold;color:#0f2a4d;margin:14px 0 4px}
+.minuta-ed p{margin:0 0 7px;text-align:justify}
+.minuta-ed ul,.minuta-ed ol{margin:0 0 8px;padding-left:26px}
+.minuta-ed li{margin:0 0 3px}
+.minuta-ed blockquote{margin:4px 0 8px 20px;padding-left:10px;border-left:2px solid #c9d4e2;color:#334155;font-style:normal}
+.minuta-ed table{width:100%;border-collapse:collapse;margin:4px 0 10px}
+.minuta-ed table td,.minuta-ed table th{border:1px solid #c9d4e2;padding:5px 8px;font-size:12px;vertical-align:top}
+.minuta-ed table th{background:#0f2a4d;color:#fff;text-align:left}
+.minuta-ed table td p,.minuta-ed table th p{margin:0 0 2px;text-align:left}
+.minuta-ed table.q td:first-child{width:180px;background:#eef2f8;color:#0f2a4d;font-weight:bold}
+.minuta-ed table.f tr.tot td{background:#e6ecf5;font-weight:bold;color:#0f2a4d}
+.minuta-ed table.assinaturas{margin-top:40px;border-collapse:separate;border-spacing:24px 0}
+.minuta-ed table.assinaturas td{border:none;border-top:1px solid #1b2a3d;text-align:center;padding-top:5px}
+.minuta-ed table.assinaturas td p{text-align:center}
+.minuta-ed ul.partes{list-style:none;padding-left:0}
+.minuta-ed ul.partes li{border:1px solid #c9d4e2;border-left:4px solid #0f2a4d;background:#f8fafd;padding:6px 12px;margin:0 0 6px}
+.minuta-ed .destaque{background:#fff7e0;border:1px solid #e2c26b;border-left:4px solid #c8a24a;padding:8px 12px 2px;margin:4px 0 10px}
+.minuta-ed p.destaque{padding:6px 12px}

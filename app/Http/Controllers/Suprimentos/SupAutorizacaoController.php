@@ -81,8 +81,12 @@ class SupAutorizacaoController extends Controller
             $regs = $q->limit(400)->get();
             // Notas em lote (sem montar o DANFE de cada uma): sup_notas de uma vez e, do cadastro antigo, só nfc + fornecedor.
             $ids = $regs->pluck('nota_id')->map(fn ($v) => (int) $v)->unique();
-            $novas = $ids->filter(fn ($v) => !SupAutorizacao::ehLegado($v) && !SupAutorizacao::ehContrato($v))->values()->all();
+            $novas = $ids->filter(fn ($v) => !SupAutorizacao::ehLegado($v) && !SupAutorizacao::ehContrato($v) && !SupAutorizacao::ehManual($v))->values()->all();
             $notas = $novas ? $db->table('sup_notas')->whereIn('id', $novas)->get()->keyBy('id')->all() : [];
+            foreach ($ids->filter(fn ($v) => SupAutorizacao::ehManual($v)) as $v) {   // títulos lançados direto no Financeiro
+                $nt = SupAutorizacao::nota($db, (int) ($regs->firstWhere('nota_id', $v)->emp_id ?? 0), $v);
+                if ($nt) { $notas[$v] = $nt; }
+            }
             foreach ($ids->filter(fn ($v) => SupAutorizacao::ehContrato($v)) as $v) {   // medições/parcelas de contrato
                 $nc = SupAutorizacao::nota($db, 0, $v);
                 if ($nc) { $notas[$v] = $nc; }
@@ -178,6 +182,69 @@ class SupAutorizacaoController extends Controller
             $texto = 'Olá, ' . $u->name . '. Há ' . count($res['notas']) . ' nota(s) de compra aguardando a sua autorização de pagamento. Veja o DANFE, o pedido, o orçamento e a solicitação e aprove: ' . $link;
             return ['link' => $link, 'texto' => $texto, 'notas' => $res['notas'], 'email' => $email, 'diretor' => $u->name];
         });
+    }
+
+    /**
+     * Títulos marcados no Financeiro (fluxo.N) -> [empreendimento, ids de nota da autorização]. Resolve cada título para a nota do plano, a
+     * medição de contrato, a nota do cadastro antigo ou, se foi lançado direto no Financeiro, para o próprio título (MANUAL + N).
+     * @return array{0: int, 1: int[]}
+     */
+    private function resolverTitulos($db, array $ns): array
+    {
+        $ns = array_slice(array_values(array_unique(array_filter(array_map('intval', $ns)))), 0, 60);
+        if (!$ns) { throw new TerrenoException('Marque na grade os títulos que vão para autorização.'); }
+        if (!SupAutorizacao::disponivel($db)) { throw new TerrenoException('As tabelas de autorização ainda não foram criadas nesta empresa.'); }
+        $ids = [];
+        $emps = [];
+        $semEmp = [];   // título => rótulo, dos que não acharam empreendimento pelo centro de custo
+        foreach ($ns as $n) {
+            $f = $db->table('fluxo')->where('N', $n)->first();
+            if (!$f) { throw new TerrenoException('Título ' . $n . ' não encontrado.', 404); }
+            $rot = 'Título ' . (trim((string) $f->Dpl) !== '' ? $f->Dpl : $n);
+            if ((float) $f->Valor >= 0) { throw new TerrenoException($rot . ' é um crédito: só débitos (pagamentos) precisam de autorização.'); }
+            if (!empty($f->DataPagto)) { throw new TerrenoException($rot . ' já está baixado.'); }
+            $nid = null; $emp = null;
+            $pl = $db->table('sup_nota_parcelas as p')->join('sup_notas as nt', 'nt.id', '=', 'p.nota_id')->where('p.fluxo_n', $n)->where('nt.situacao', 'LANCADA')->first(['nt.id', 'nt.emp_id']);
+            if ($pl) { $nid = (int) $pl->id; $emp = (int) $pl->emp_id; }
+            if (!$nid) {
+                $ct = $db->table('sup_contrato_parcelas as p')->join('sup_contratos as c', 'c.id', '=', 'p.contrato_id')->where('p.fluxo_n', $n)->first(['p.id', 'c.emp_id']);
+                if ($ct) { $nid = SupAutorizacao::CONTRATO + (int) $ct->id; $emp = (int) $ct->emp_id; }
+            }
+            if (!$nid) {
+                $e = $f->CodCa ? $db->table('emp_empreendimentos')->where('ca_cod', $f->CodCa)->value('id') : null;
+                if (!$e) { $semEmp[$n] = $rot; continue; }   // centro de custo sem empreendimento: usa o empreendimento dos demais títulos marcados
+                $emp = (int) $e;
+                $nid = (!empty($f->id_nfc) && SupAutorizacao::nota($db, $emp, SupAutorizacao::LEGADO + (int) $f->id_nfc)) ? SupAutorizacao::LEGADO + (int) $f->id_nfc : SupAutorizacao::MANUAL + $n;
+            }
+            abort_unless(SupPermissao::podeEmp($emp), 403, 'Você não tem permissão neste empreendimento.');
+            $emps[$emp] = true; $ids[$nid] = true;
+        }
+        if ($semEmp) {
+            // sem empreendimento pelo centro de custo: usa o dos outros títulos marcados ou, se não houver, o primeiro empreendimento que a pessoa pode acessar
+            $emp = $emps ? (int) array_key_first($emps) : 0;
+            if (!$emp) {
+                foreach ($db->table('emp_empreendimentos')->orderBy('id')->pluck('id') as $eid) { if (SupPermissao::podeEmp((int) $eid)) { $emp = (int) $eid; break; } }
+            }
+            if (!$emp) { throw new TerrenoException('Não há empreendimento liberado para você nesta empresa.'); }
+            $emps[$emp] = true;
+            foreach (array_keys($semEmp) as $n) { $ids[SupAutorizacao::MANUAL + (int) $n] = true; }
+        }
+        if (count($emps) > 1) { throw new TerrenoException('Os títulos marcados são de empreendimentos diferentes. Marque os de um empreendimento por vez.'); }
+        return [(int) array_key_first($emps), array_keys($ids)];
+    }
+
+    /** Pedido de autorização a partir do Financeiro: título(s) marcado(s) -> link ao diretor (via=link) ou folha para assinar (via=papel). */
+    public function solicitarTitulos(Request $r)
+    {
+        $res = $this->json(function () use ($r) {
+            SupPermissao::exigir('solicitar_autorizacao');
+            [$emp, $ids] = $this->resolverTitulos($this->db(), (array) $r->input('ns', []));
+            return ['emp' => $emp, 'ids' => $ids];
+        });
+        $d = $res->getData(true);
+        if (empty($d['ok'])) { return $res; }
+        $r->merge(['nota_ids' => $d['ids']]);
+        return $r->input('via') === 'papel' ? $this->imprimirAssinar($r, $d['emp']) : $this->solicitar($r, $d['emp']);
     }
 
     /** Autorização por impressão: registra as notas como autorizadas em papel e devolve o endereço do PDF com as folhas para o diretor assinar. */
@@ -348,6 +415,7 @@ class SupAutorizacaoController extends Controller
         if ($velhas) {
             foreach ($db->table('sup_autorizacoes')->whereIn('nota_id', $velhas)->get(['nota_id', 'emp_id']) as $l) { $notas[(int) $l->nota_id] = (int) $l->emp_id; }
         }
+        foreach ($db->table('sup_autorizacoes')->whereIn('nota_id', array_map(fn ($v) => SupAutorizacao::MANUAL + $v, $ns))->get(['nota_id', 'emp_id']) as $l) { $notas[(int) $l->nota_id] = (int) $l->emp_id; }   // títulos lançados direto no Financeiro
         $folhas = [];
         foreach ($notas as $nid => $emp) {
             if (!SupPermissao::podeEmp($emp)) { continue; }
@@ -356,6 +424,17 @@ class SupAutorizacaoController extends Controller
             $ult = $db->table('sup_autorizacoes')->where('nota_id', $nota->id)->whereIn('situacao', ['APROVADA', 'PENDENTE', 'RECUSADA'])->orderByRaw("FIELD(situacao,'APROVADA','PENDENTE','RECUSADA')")->orderByDesc('id')->first();
             $folhas[] = ['nota' => $nota, 'det' => SupAutorizacao::detalhe($db, $nota), 'aut' => $ult];
         }
+        // cupons fiscais enviados pelo celular e já lançados: mesma folha, sem pedido nem solicitação
+        try {
+            if (\Illuminate\Support\Facades\Schema::connection($db->getName())->hasTable('sup_cupons')) {
+                foreach ($db->table('sup_cupons')->whereIn('fluxo_n', $ns)->where('situacao', 'LANCADO')->orderBy('fluxo_n')->get() as $cp) {
+                    if (isset($notas[SupAutorizacao::MANUAL + (int) $cp->fluxo_n])) { continue; }   // o título já saiu com a folha do pedido de autorização
+                    if (!SupPermissao::podeEmp((int) $cp->emp_id)) { continue; }
+                    $f = SupAutorizacao::cupomFolha($db, $cp);
+                    if ($f) { $folhas[] = $f; }
+                }
+            }
+        } catch (\Throwable $e) { report($e); }
         if (!$folhas) { return $this->paginaErro('Os títulos marcados não são de notas de compra nem de medições/parcelas de contrato do Suprimentos (lançamentos manuais, ou notas ainda não lançadas, não têm folha de autorização). Marque outros títulos e tente de novo.', 404); }
         return $this->autorizacaoPdf($folhas, 'autorizacoes-de-pagamento.pdf', 'Autorizações de pagamento (' . count($folhas) . ')');
     }

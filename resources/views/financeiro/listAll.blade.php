@@ -4,9 +4,9 @@
         $version_js = env('VERSAO_JS');
         $version_css = env('VERSAO_CSS');
     @endphp
-    @push('styles')<link href="{{ asset('css/financeiro-listagem.css?v='.$version_css.'-v8-'.@filemtime(public_path('css/financeiro-listagem.css'))) }}" rel="stylesheet">@endpush
+    @push('styles')<link href="{{ asset('css/financeiro-listagem.css?v='.$version_css.'-v35-'.@filemtime(public_path('css/financeiro-listagem.css'))) }}" rel="stylesheet">@endpush
     @push('scripts')
-        <script src="{{ asset('js/projeto/financeiro.js?v='.$version_js.'-financeiro-cub-11-'.@filemtime(public_path('js/projeto/financeiro.js'))) }}"></script>
+        <script src="{{ asset('js/projeto/financeiro.js?v='.$version_js.'-financeiro-cub-20-'.@filemtime(public_path('js/projeto/financeiro.js'))) }}"></script>
     @endpush
 
     <div class="financeiro-werk">
@@ -142,6 +142,19 @@
                         <input type="text" class="form-control" id="unidade" name="unidade" autocomplete="off"
                             value="{{ $dateForm['unidade'] ?? '' }}">
                     </div>
+                    <div class="form-group col-md-2" title="Traz todos os títulos do contrato do Comercial (parcelas, permuta, renegociações e entrega das chaves), em qualquer data">
+                        Contrato:
+                        <input type="text" class="form-control" id="contrato" name="contrato" autocomplete="off" placeholder="CTR-153-00001"
+                            value="{{ $dateForm['contrato'] ?? '' }}">
+                    </div>
+                    <div class="form-group col-md-2" title="Tipo da parcela pelo documento: entrada (E), reforço (R), mensal (número), permuta (PMT-E / PMT-S), sinal (S), chaves (CH), financiamento (F)">
+                        Tipo da parcela:
+                        <select id="tipo_parcela" name="tipo_parcela">
+                            @foreach (['' => 'Todos', 'ENTRADA' => 'Entrada', 'REFORCO' => 'Reforço', 'MENSAL' => 'Mensal', 'PERMUTA' => 'Permuta', 'SINAL' => 'Sinal', 'CHAVES' => 'Chaves', 'FINANCIAMENTO' => 'Financiamento'] as $k => $v)
+                                <option value="{{ $k }}" {{ ($dateForm['tipo_parcela'] ?? '') === $k ? 'selected' : '' }}>{{ $v }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="form-group col-md-2">
                         Moeda:
                         <select id="moeda" name="moeda">
@@ -163,6 +176,7 @@
                             <option value="aguardando" {{ $aut == 'aguardando' ? 'selected' : '' }}>Aguardando o diretor</option>
                             <option value="recusados" {{ $aut == 'recusados' ? 'selected' : '' }}>Recusados / vencidos</option>
                             <option value="sem" {{ $aut == 'sem' ? 'selected' : '' }}>Sem pedido de autorização</option>
+                            <option value="naoenviados" {{ $aut == 'naoenviados' ? 'selected' : '' }}>Ainda não enviados para autorização</option>
                         </select>
                     </div>
                 </div>
@@ -257,14 +271,18 @@
             <td width="5%" align="center"></td>
             <td width="5%" align="center"></td>
             <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
-            <td width="5%" align="center"></td>
+            <td width="5%" align="center">
+                <button class="btn btn-outline-primary btn-sm btn-block fonte-12 enviaAutorizacao" type="button"
+                    title="Enviar os títulos marcados para autorização do diretor (link/e-mail ou folha para assinar)"
+                    data-url="{{ route('sup.autorizacoes.titulos') }}" data-dir="{{ url('/suprimentos/0/autorizacoes/diretores') }}">
+                    <span class="fas fa-paper-plane"></span>
+                </button>
+            </td>
+            <td class="td-ampliar">
+                <button type="button" id="btnAmpliarGrade" class="fin-ampliar-btn" title="Ampliar / reduzir a grade">
+                    <i class="fas fa-expand-arrows-alt"></i> <span>Ampliar grade</span>
+                </button>
+            </td>
         </tr>
     </table>
 
@@ -429,7 +447,7 @@
     </div>
 @endif
 
-    <div class="scroll">
+    <div class="scroll" id="gradeFinanceiro">
         <table class="table table-bordered table-condensed fonte-9 tabela-ordenavel">
             <thead>
                 <tr>
@@ -459,6 +477,7 @@
             @php
                 $D_juros = 0;
                 $C_juros = 0;
+                $T_jurosEnc = 0; $T_correcao = 0;   // juros/encargos e correção da moeda gravados na baixa
                 $D_descontos = 0;
                 $C_descontos = 0;
                 $D_aberto = 0;
@@ -492,6 +511,8 @@
                         } else {
                             $fonte = '';
                             $C_juros += $item->juros;
+                            $T_jurosEnc += abs((float) ($item->valor_juros ?? 0));
+                            $T_correcao += (float) ($item->valor_correcao ?? 0);
                             $C_descontos += $item->descontos;
                             $C_emissao += $item->Valor;
                             $C_baixa += $item->ValorPagto;
@@ -539,13 +560,21 @@
                                 </a>
                             </td>
                             <td align="center">
-                                <a class="" href="#">
-                                    <button class="btn btn-outline-danger delete btn-sm btn-block fonte-8" type="submit"
-                                        route="/financeiro/destroy" id="{{ $item->N }}" origem="financeiro"
-                                        title="Eliminar" {{ $item->ValorPagto != 0 ? 'disabled' : '' }}>
-                                        <span class="far fa-trash-alt"></span>
+                                @if ($item->ValorPagto != 0 || $item->DataPagto)
+                                    {{-- título já baixado: no lugar da lixeira (que não vale para baixado) fica o estorno direto na grade --}}
+                                    <button class="btn btn-outline-warning btn-sm btn-block fonte-8 estornaBaixa" type="button"
+                                        N="{{ $item->N }}" title="Estornar a baixa (limpa pagamento, banco e conciliação; o valor do título não muda)">
+                                        <span class="fas fa-undo"></span>
                                     </button>
-                                </a>
+                                @else
+                                    <a class="" href="#">
+                                        <button class="btn btn-outline-danger delete btn-sm btn-block fonte-8" type="submit"
+                                            route="/financeiro/destroy" id="{{ $item->N }}" origem="financeiro"
+                                            title="Eliminar">
+                                            <span class="far fa-trash-alt"></span>
+                                        </button>
+                                    </a>
+                                @endif
                             </td>
                         @else
                             <td align="center" colspan="3">
@@ -572,11 +601,14 @@
                                     $adDados = ['sit' => $ad['situacao'], 'nota' => $ad['nota'] ?? '', 'por' => $ad['por'] ?? '', 'em' => $ad['em'] ?? '', 'via' => $ad['via'] ?? '', 'cod' => $ad['codigo'] ?? '', 'exp' => $ad['expira_em'] ?? '', 'dest' => $ad['destinatario'] ?? '', 'mot' => $ad['motivo'] ?? '', 'sol' => $ad['sol_por'] ?? '', 'solem' => $ad['sol_em'] ?? '', 'emp' => $ad['emp_id'] ?? 0, 'nid' => $ad['nota_id'] ?? 0, 'exigida' => (bool) $autExigida, 'forn' => (string) $item->Razao, 'nf' => (string) $item->NF];
                                 @endphp
                                 <br><button type="button" class="aut-pill aut-{{ $ad['situacao'] }}" data-aut='@json($adDados, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)' title="Clique para ver a autorização">{!! ['APROVADA' => (($ad['via'] ?? '') === 'PAPEL' ? '<i class="fas fa-print"></i>' : '<i class="fas fa-check-circle"></i>'), 'PENDENTE' => '<i class="far fa-clock"></i>', 'VENCIDA' => '<i class="fas fa-hourglass-end"></i>', 'RECUSADA' => '<i class="fas fa-times-circle"></i>', 'CANCELADA' => '<i class="fas fa-ban"></i>', 'SEM' => '<i class="fas fa-exclamation-circle"></i>'][$ad['situacao']] ?? '' !!} {{ $adTxt }}</button>
+                            @endif
+                            @if (!empty($anexosTitulo[$item->N]))
+                                <br><button type="button" class="anx-pill" data-anx='@json($anexosTitulo[$item->N], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG)' data-anx-tit="{{ $item->Dpl }} · {{ $item->Razao }}" title="Ver os anexos para conferir"><i class="fas fa-paperclip"></i> Anexos ({{ count($anexosTitulo[$item->N]) }})</button>
                             @endif </td>
                         <td align="center">{{ $item->Dpl }} </td>
-                        <td align="">{{ $item->Razao }} </td>
-                        <td align="">{{ $item->Conta }} </td>
-                        <td align="">{{ $item->Ca }} </td>
+                        <td align="" class="cel-corta" title="{{ $item->Razao }}">{{ $item->Razao }}</td>
+                        <td align="" class="cel-corta" title="{{ $item->Conta }}">{{ $item->Conta }}</td>
+                        <td align="" class="cel-corta" title="{{ $item->Ca }}">{{ $item->Ca }}</td>
                         <td align="center">{{ $item->unidade }} </td>
                         <td align="center" class="text-nowrap">{{ $item->nfeabi }} </td>
                         <td align="center">{{ date('d/m/Y', strtotime($item->DataCom)) }} </td>
@@ -680,7 +712,12 @@
                     <div class="wf-mini"><span>Pagas</span><strong class="{{ $wfZero($D_baixa) }}">{{ $wfMoney($D_baixa) }}</strong></div>
                 </div>
                 <div class="wf-divider"></div>
-                <div class="wf-metric"><span>Acréscimos</span><strong class="{{ $wfZero($wfAcrescimos) }}">{{ $wfMoney($wfAcrescimos) }}</strong></div>
+                @php $wfOutros = round($wfAcrescimos - $T_jurosEnc - $T_correcao, 2); @endphp
+                <div class="wf-metric"><span>Juros e encargos</span><strong class="{{ $wfZero($T_jurosEnc) }}">{{ $wfMoney($T_jurosEnc) }}</strong></div>
+                <div class="wf-metric"><span>Correção da moeda</span><strong class="{{ $wfZero($T_correcao) }}">{{ $wfMoney($T_correcao) }}</strong></div>
+                @if (abs($wfOutros) >= 0.01)
+                    <div class="wf-metric"><span>Outros acréscimos</span><strong class="{{ $wfZero($wfOutros) }}">{{ $wfMoney($wfOutros) }}</strong></div>
+                @endif
                 <div class="wf-metric"><span>Descontos</span><strong class="{{ $wfZero($wfDescontos) }}">{{ $wfMoney($wfDescontos) }}</strong></div>
             </article>
 

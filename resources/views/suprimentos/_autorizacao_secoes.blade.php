@@ -9,7 +9,7 @@
             <div class="conteudo">
                 @if ($temXml)<a class="btn sec" target="_blank" rel="noopener" href="{{ $urlDanfe }}">Abrir o DANFE em outra aba</a> <span class="sub">Chave {{ $n->chave_acesso }}</span>
                 @elseif ($semXml)<a class="btn sec" target="_blank" rel="noopener" href="{{ $urlDanfe }}">Abrir o DANFE de conferência em outra aba</a> <span class="sub">{{ !empty($n->legado) ? 'Nota do cadastro antigo' : 'Nota lançada manualmente' }}, sem XML: o DANFE é montado com os dados lançados.</span>
-                @else<div class="sub">{{ !empty($ehContrato) ? 'Medição/parcela de contrato: o documento é o contrato do fornecedor (o número da nota fiscal da medição está na descrição do serviço).' : 'Não há DANFE para esta nota.' }}</div>@endif
+                @else<div class="sub">{{ !empty($ehContrato) ? 'Medição/parcela de contrato: o documento é o contrato do fornecedor (o número da nota fiscal da medição está na descrição do serviço).' : (($n->origem ?? '') === 'TITULO' ? 'Título lançado direto no Financeiro: não tem nota fiscal do Suprimentos. Confira a observação e os dados do lançamento.' : 'Não há DANFE para esta nota.') }}</div>@endif
             </div>
         </details>
 

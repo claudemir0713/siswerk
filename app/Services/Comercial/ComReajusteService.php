@@ -32,7 +32,7 @@ class ComReajusteService extends ComBase
     /** Sugestão de regra a partir do contrato (índices e juros da proposta). */
     public function regraPadrao($c): array
     {
-        return ['indice_ate' => $c->indice_ate && $c->indice_ate !== 'Sem correção' ? $c->indice_ate : null, 'competencia_base' => $this->mes($this->db()->table('com_propostas')->where('id', $c->proposta_id)->value('created_at') ?: date('Y-m-d')), 'periodicidade' => 'MENSAL', 'defasagem_meses' => 0, 'dia_aplicacao' => 1,
+        return ['indice_ate' => $c->indice_ate && $c->indice_ate !== 'Sem correção' ? $c->indice_ate : null, 'competencia_base' => !empty($c->competencia_base) ? (string) $c->competencia_base : $this->mes($this->db()->table('com_propostas')->where('id', $c->proposta_id)->value('created_at') ?: date('Y-m-d')), 'periodicidade' => 'MENSAL', 'defasagem_meses' => 0, 'dia_aplicacao' => 1,
             'proporcionalidade' => 'NENHUMA', 'arredondamento' => 'CENTAVOS', 'indice_pendente' => 'BLOQUEAR', 'indice_apos' => $c->indice_apos && $c->indice_apos !== 'Sem correção' ? $c->indice_apos : null, 'juros_pct' => (float) $c->juros_apos_pct, 'juros_base' => 'MENSAL', 'juros_modalidade' => null,
             'saldo_sujeito' => 'PARCELAS_ABRANGIDAS', 'defasagem2_meses' => 0, 'multa_pct' => 0, 'mora_pct_mes' => 0,
             'piso_zero' => 0, 'transicao_pos_chaves' => 'VENCIMENTO', 'janela_fase2' => 'DEFASADA', 'mora_modalidade' => 'SIMPLES', 'corrige_futuras' => 0];
@@ -278,7 +278,7 @@ class ComReajusteService extends ComBase
             $rgs = $idsReneg ? $db->table('com_renegociacoes')->whereIn('id', $idsReneg)->pluck('data_base', 'id')->all() : [];
             $ams = $this->amortizacoesDe($recs->pluck('id')->all());
             foreach ($recs as $rec) {
-                $rec->reneg_base = $rec->reneg_id && isset($rgs[$rec->reneg_id]) ? $this->mes((string) $rgs[$rec->reneg_id]) : null; $rec->amortizacoes = $ams[(int) $rec->id] ?? [];
+                $rec->reneg_base = $rec->reneg_id && isset($rgs[$rec->reneg_id]) ? $this->mes((string) $rgs[$rec->reneg_id]) : (!empty($rec->base_correcao) ? (string) $rec->base_correcao : null);   // após as chaves: recomeça no mês da entrega, pelo índice da própria parcela $rec->amortizacoes = $ams[(int) $rec->id] ?? [];
                 $l = $this->calcularParcela($regra, $c, $rec, $evento, $dataRef, $permiteUltimo && !$definitivo && $regra->indice_pendente === 'SIMULAR_ULTIMO');
                 $l['recebivel_id'] = (int) $rec->id; $linhas[] = $l;
                 foreach ($l['pendencias'] as $p) { $pend[$p] = true; }

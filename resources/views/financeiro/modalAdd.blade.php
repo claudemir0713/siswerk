@@ -1,6 +1,6 @@
 {{-- modal localiza produto --}}
-<div class="modal fade" id="modalAddFinanceiro" tabindex="-1" role="dialog" aria-labelledby="modalAddFinanceiro" aria-hidden="true" data-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered modal-xl" style="width:1900px;" role="document">
+<div class="modal fade schmitt-sem-financeiro schmitt-managed-modal" id="modalAddFinanceiro" tabindex="-1" role="dialog" aria-labelledby="modalAddFinanceiro" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title"><i class="fas fa-hand-holding-usd"></i> Financeiro - Novo</h5>
@@ -74,7 +74,7 @@
                         <div class="row">
                             <div class="form-group col-md-3">
                                 Valor total*:
-                                <input class="form-control direita" type="number" id="maValorTotal" name="maValorTotal">
+                                <input class="form-control direita" type="text" inputmode="decimal" data-money="2" autocomplete="off" id="maValorTotal" name="maValorTotal" placeholder="0,00">
                             </div>
                             <div class="form-group col-md-3">
                                 Condição:
@@ -114,7 +114,7 @@
                                 </div>
                                 <div class="form-group col-md-2 mensal1" style="display: none">
                                     Qtd*:
-                                    <input class="form-control fonte-10" type="text" id="maQtd" name="maQtd">
+                                    <input class="form-control fonte-10 direita" type="text" inputmode="numeric" autocomplete="off" id="maQtd" name="maQtd">
                                 </div>
                                 <div class="form-group col-md-2">
                                     Dpl*:
@@ -122,7 +122,7 @@
                                 </div>
                                 <div class="form-group col-md-3">
                                     Valor Parcela*:
-                                    <input class="form-control fonte-10 direita" type="number" id="maValor" name="maValor">
+                                    <input class="form-control fonte-10 direita" type="text" inputmode="decimal" data-money="2" autocomplete="off" id="maValor" name="maValor" placeholder="0,00">
                                 </div>
                                 <div class="form-group col-md-3">
                                     Vencimento*:

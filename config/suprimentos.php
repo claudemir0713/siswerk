@@ -121,6 +121,8 @@ return [
         'relatorios'         => 'Gerar e exportar relatórios do módulo',
         'receber'            => 'Registrar o recebimento de mercadoria, cancelar recebimentos e encerrar pedidos',
         'lancar_nota'        => 'Lançar nota fiscal de compra, manual ou por XML (gera os títulos a pagar no financeiro)',
+        'gerar_link_cupom'   => 'Gerar o link do celular para o funcionário da obra enviar a foto do cupom fiscal (sem login, com prazo)',
+        'conferir_cupom'     => 'Conferir os cupons enviados pelo celular: ver a foto, escolher fornecedor e conta e lançar o título a pagar, ou recusar',
         'cancelar_nota'      => 'Cancelar nota fiscal lançada (só sem parcela paga)',
         'lancar_item_fora_pedido' => 'Lançar na nota fiscal itens que não estão no pedido (ligados a um produto do cadastro, que pode ser criado na hora)',
         'solicitar_autorizacao' => 'Pedir a autorização de pagamento de uma nota ao diretor (link online ou e-mail) e imprimir a autorização',

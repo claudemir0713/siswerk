@@ -237,6 +237,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('auditoria-sincronizacao/lote/previa', [\App\Http\Controllers\auditoria\auditoriaSincronizacaoController::class, 'previaLote'])->name('auditoriaSincronizacao.lote.previa');
         Route::post('auditoria-sincronizacao/lote/gerar', [\App\Http\Controllers\auditoria\auditoriaSincronizacaoController::class, 'gerarLote'])->middleware('throttle:10,1')->name('auditoriaSincronizacao.lote.gerar');
         Route::patch('conta/edit/{id}', [contaController::class, 'edit'])->name('conta.edit');
+        Route::post('conta/alternar', [contaController::class, 'alternar'])->middleware('throttle:120,1')->name('conta.alternar');
         Route::post('conta/destroy', [contaController::class, 'destroy'])->name('conta.destroy');
     });
     /********************************** serie ***************************************************************/
@@ -430,6 +431,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('financeiro/imprimeRecibo/{N}', [financeiroController::class, 'imprimeRecibo'])->name('financeiro.imprimeRecibo');
 
         Route::post('financeiro/baixaVarios', [financeiroController::class, 'baixaVarios'])->name('financeiro.baixaVarios');
+        Route::post('financeiro/baixaBloqueios', [financeiroController::class, 'baixaBloqueios'])->name('financeiro.baixaBloqueios');
         Route::post('financeiro/buscaDespesa', [financeiroController::class, 'buscaDespesa'])->name('financeiro.buscaDespesa');
         Route::post('financeiro/geraFatura', [financeiroController::class, 'geraFatura'])->name('financeiro.geraFatura');
         Route::post('financeiro/consultaChp', [financeiroController::class, 'consultaChp'])->name('financeiro.consultaChp');
@@ -939,6 +941,10 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'comercial'], function () {
     Route::get('/legado/unidades/{uid}', [$c, 'legadoUnidade'])->whereNumber('uid')->middleware('throttle:60,1')->name('com.legado.unidade');
     Route::post('/legado/importar', [$c, 'legadoImportar'])->middleware('throttle:6,1')->name('com.legado.importar');
     Route::post('/legado/titulos', [$c, 'legadoTitulos'])->middleware('throttle:6,1')->name('com.legado.titulos');
+    Route::get('/{id}/legado/contratos', [$c, 'legadoContratosAnalisar'])->whereNumber('id')->middleware('throttle:20,1')->name('com.legado.contratos');
+    Route::get('/{id}/legado/contratos/conferir', [$c, 'legadoContratosConferir'])->whereNumber('id')->middleware('throttle:10,1')->name('com.legado.contratos.conferir');
+    Route::post('/{id}/legado/contratos/gerar', [$c, 'legadoContratosGerar'])->whereNumber('id')->middleware('throttle:6,1')->name('com.legado.contratos.gerar');
+    Route::post('/{id}/legado/contratos/{cid}/desfazer', [$c, 'legadoContratoDesfazer'])->whereNumber(['id', 'cid'])->middleware('throttle:20,1')->name('com.legado.contratos.desfazer');
     Route::get('/permissoes', [$c, 'permissoes'])->name('com.permissoes');
     Route::get('/permissoes/dados', [$c, 'permissoesDados'])->middleware('throttle:60,1')->name('com.permissoes.dados');
     Route::post('/permissoes', [$c, 'permissoesSalvar'])->middleware('throttle:30,1')->name('com.permissoes.salvar');
@@ -966,6 +972,11 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'comercial'], function () {
     Route::post('/{id}/simular', [$c, 'simular'])->whereNumber('id')->middleware('throttle:120,1')->name('com.simular');
     Route::post('/{id}/propostas', [$c, 'propostaSalvar'])->whereNumber('id')->middleware('throttle:30,1')->name('com.proposta');
     Route::post('/{id}/propostas/{pid}/acao', [$c, 'propostaAcao'])->whereNumber(['id', 'pid'])->middleware('throttle:30,1')->name('com.proposta.acao');
+    Route::get('/{id}/propostas/{pid}/documento', [$c, 'propostaDocumento'])->whereNumber(['id', 'pid'])->middleware('throttle:60,1')->name('com.proposta.documento');
+    Route::get('/{id}/proposta-modelo', [$c, 'propostaModelo'])->whereNumber('id')->middleware('throttle:60,1')->name('com.proposta.modelo');
+    Route::post('/{id}/proposta-modelo', [$c, 'propostaModeloSalvar'])->whereNumber('id')->middleware('throttle:20,1')->name('com.proposta.modelo.salvar');
+    Route::post('/{id}/proposta-modelo/restaurar', [$c, 'propostaModeloRestaurar'])->whereNumber('id')->middleware('throttle:20,1')->name('com.proposta.modelo.restaurar');
+    Route::post('/{id}/proposta-modelo/previa', [$c, 'propostaModeloPrevia'])->whereNumber('id')->middleware('throttle:60,1')->name('com.proposta.modelo.previa');
     Route::post('/{id}/aprovacoes/{aid}/decidir', [$c, 'propostaDecidir'])->whereNumber(['id', 'aid'])->middleware('throttle:30,1')->name('com.aprovacao.decidir');
     Route::post('/{id}/alcadas', [$c, 'alcadaSalvar'])->whereNumber('id')->middleware('throttle:30,1')->name('com.alcada');
     Route::delete('/{id}/alcadas/{aid}', [$c, 'alcadaExcluir'])->whereNumber(['id', 'aid'])->middleware('throttle:30,1')->name('com.alcada.excluir');
@@ -976,6 +987,16 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'comercial'], function () {
     Route::post('/{id}/contratos', [$c, 'contratoCriar'])->whereNumber('id')->middleware('throttle:30,1')->name('com.contrato');
     Route::post('/{id}/contratos/{cid}/acao', [$c, 'contratoAcao'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.contrato.acao');
     Route::get('/{id}/contratos/{cid}/minuta/{v}', [$c, 'contratoMinuta'])->whereNumber(['id', 'cid', 'v'])->middleware('throttle:60,1')->name('com.contrato.minuta');
+    Route::get('/{id}/indice-valor', [$c, 'indiceConsulta'])->whereNumber('id')->middleware('throttle:120,1')->name('com.indice.consulta');
+    Route::get('/{id}/contratos/{cid}/minuta-texto', [$c, 'contratoMinutaTexto'])->whereNumber(['id', 'cid'])->middleware('throttle:60,1')->name('com.contrato.minuta.texto');
+    Route::get('/{id}/contrato-modelo', [$c, 'contratoModelo'])->whereNumber('id')->middleware('throttle:60,1')->name('com.contrato.modelo');
+    Route::post('/{id}/contrato-modelo', [$c, 'contratoModeloSalvar'])->whereNumber('id')->middleware('throttle:20,1')->name('com.contrato.modelo.salvar');
+    Route::post('/{id}/contrato-modelo/restaurar', [$c, 'contratoModeloRestaurar'])->whereNumber('id')->middleware('throttle:20,1')->name('com.contrato.modelo.restaurar');
+    Route::post('/{id}/contrato-modelo/previa', [$c, 'contratoModeloPrevia'])->whereNumber('id')->middleware('throttle:60,1')->name('com.contrato.modelo.previa');
+    Route::post('/{id}/contrato-modelo/previa-pdf', [$c, 'contratoModeloPreviaPdf'])->whereNumber('id')->middleware('throttle:30,1')->name('com.contrato.modelo.previa.pdf');
+    Route::post('/{id}/contratos/{cid}/minuta-previa', [$c, 'contratoMinutaPreviaPdf'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.contrato.minuta.previa');
+    Route::post('/{id}/contrato-modelo/importar', [$c, 'contratoModeloImportar'])->whereNumber('id')->middleware('throttle:10,1')->name('com.contrato.modelo.importar');
+    Route::post('/{id}/contratos/{cid}/assinaturas-todas', [$c, 'assinaturaTodas'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.assinatura.todas');
     Route::post('/{id}/assinaturas/{aid}', [$c, 'assinaturaRegistrar'])->whereNumber(['id', 'aid'])->middleware('throttle:30,1')->name('com.assinatura');
     Route::get('/{id}/assinaturas/{aid}/arquivo', [$c, 'assinaturaArquivo'])->whereNumber(['id', 'aid'])->middleware('throttle:60,1')->name('com.assinatura.arquivo');
     Route::post('/{id}/indices', [$c, 'indiceSalvar'])->whereNumber('id')->middleware('throttle:30,1')->name('com.indice');
@@ -983,6 +1004,7 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'comercial'], function () {
     Route::post('/{id}/indices/{iid}/importar', [$c, 'indiceImportar'])->whereNumber(['id', 'iid'])->middleware('throttle:10,1')->name('com.indice.importar');
     Route::post('/{id}/contratos/{cid}/reajuste/regra', [$c, 'reajusteRegra'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.reajuste.regra');
     Route::post('/{id}/contratos/{cid}/reajuste/validar', [$c, 'reajusteValidar'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.reajuste.validar');
+    Route::post('/{id}/contratos/{cid}/entrega-chaves', [$c, 'entregaChaves'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.entrega.chaves');
     Route::post('/{id}/contratos/{cid}/reajuste/evento', [$c, 'reajusteEvento'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.reajuste.evento');
     Route::post('/{id}/contratos/{cid}/reajuste/calcular', [$c, 'reajusteCalcular'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('com.reajuste.calcular');
     Route::get('/{id}/reajuste/memoria/{mid}', [$c, 'reajusteMemoria'])->whereNumber(['id', 'mid'])->middleware('throttle:60,1')->name('com.reajuste.memoria');
@@ -1012,6 +1034,11 @@ Route::get('/autorizar/{token}', [\App\Http\Controllers\Suprimentos\SupAutorizac
 Route::post('/autorizar/{token}/decidir-lote', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDecidirLote'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:10,1')->name('autorizar.lote');
 Route::post('/autorizar/{token}/{aid}/decidir', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDecidir'])->where('token', '[A-Za-z0-9_.-]+')->whereNumber('aid')->middleware('throttle:20,1')->name('autorizar.decidir');
 Route::get('/autorizar/{token}/{aid}/danfe', [\App\Http\Controllers\Suprimentos\SupAutorizacaoController::class, 'publicoDanfe'])->where('token', '[A-Za-z0-9_.-]+')->whereNumber('aid')->middleware('throttle:30,1')->name('autorizar.danfe');
+// Cupom fiscal pelo celular (funcionário da obra): abre SEM login; o acesso vem do segredo do link (só o SHA-256 fica gravado), com prazo.
+Route::get('/cupom/{token}', [\App\Http\Controllers\Suprimentos\SupCupomController::class, 'publico'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:60,1')->name('cupom.link');
+Route::post('/cupom/{token}/chave', [\App\Http\Controllers\Suprimentos\SupCupomController::class, 'publicoChave'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:60,1')->name('cupom.chave');
+Route::post('/cupom/{token}/cnpj', [\App\Http\Controllers\Suprimentos\SupCupomController::class, 'publicoCnpj'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:30,1')->name('cupom.cnpj');
+Route::post('/cupom/{token}/enviar', [\App\Http\Controllers\Suprimentos\SupCupomController::class, 'publicoEnviar'])->where('token', '[A-Za-z0-9_.-]+')->middleware('throttle:15,1')->name('cupom.enviar');
 
 Route::group(['middleware' => ['auth'], 'prefix' => 'suprimentos'], function () {
     $aut = \App\Http\Controllers\Suprimentos\SupAutorizacaoController::class;
@@ -1020,6 +1047,7 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'suprimentos'], function () 
     Route::get('/autorizacoes/{aid}/detalhe', [$aut, 'detalhe'])->whereNumber('aid')->middleware('throttle:120,1')->name('sup.autorizacoes.detalhe');
     Route::post('/autorizacoes/parametro', [$aut, 'parametro'])->middleware('throttle:20,1')->name('sup.autorizacoes.parametro');
     Route::post('/autorizacoes/imprimir-lote', [$aut, 'imprimirLote'])->middleware('throttle:20,1')->name('sup.autorizacoes.imprimir.lote');
+    Route::post('/autorizacoes/titulos', [$aut, 'solicitarTitulos'])->middleware('throttle:20,1')->name('sup.autorizacoes.titulos');
     Route::post('/autorizacoes/decidir-lote', [$aut, 'decidirLote'])->middleware('throttle:10,1')->name('sup.autorizacoes.lote');
     Route::post('/autorizacoes/{aid}/decidir', [$aut, 'decidir'])->whereNumber('aid')->middleware('throttle:30,1')->name('sup.autorizacoes.decidir');
     Route::post('/autorizacoes/{aid}/reenviar', [$aut, 'reenviar'])->whereNumber('aid')->middleware('throttle:20,1')->name('sup.autorizacoes.reenviar');
@@ -1027,6 +1055,17 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'suprimentos'], function () 
     Route::get('/{id}/autorizacoes/diretores', [$aut, 'diretores'])->whereNumber('id')->middleware('throttle:60,1')->name('sup.autorizacoes.diretores');
     Route::post('/{id}/autorizacoes/impressa', [$aut, 'imprimirAssinar'])->whereNumber('id')->middleware('throttle:20,1')->name('sup.autorizacoes.impressa');
     Route::post('/autorizacoes/{aid}/assinada', [$aut, 'assinada'])->whereNumber('aid')->middleware('throttle:30,1')->name('sup.autorizacoes.assinada');
+    $cup = \App\Http\Controllers\Suprimentos\SupCupomController::class;
+    Route::post('/{id}/cupons/link', [$cup, 'gerarLink'])->whereNumber('id')->middleware('throttle:20,1')->name('sup.cupons.link');
+    Route::post('/{id}/cupons/link/cancelar', [$cup, 'cancelarLinks'])->whereNumber('id')->middleware('throttle:20,1')->name('sup.cupons.link.cancelar');
+    Route::get('/{id}/cupons', [$cup, 'listar'])->whereNumber('id')->middleware('throttle:120,1')->name('sup.cupons');
+    Route::get('/{id}/cupons/fornecedores', [$cup, 'fornecedores'])->whereNumber('id')->middleware('throttle:120,1')->name('sup.cupons.fornecedores');
+    Route::post('/{id}/cupons/eliminar', [$cup, 'eliminar'])->whereNumber('id')->middleware('throttle:30,1')->name('sup.cupons.eliminar');
+    Route::get('/{id}/cupons/{cid}/cadastro', [$cup, 'cadastro'])->whereNumber(['id', 'cid'])->middleware('throttle:60,1')->name('sup.cupons.cadastro');
+    Route::post('/{id}/cupons/{cid}/fornecedor', [$cup, 'cadastrarFornecedor'])->whereNumber(['id', 'cid'])->middleware('throttle:20,1')->name('sup.cupons.fornecedor');
+    Route::get('/{id}/cupons/{cid}/foto', [$cup, 'foto'])->whereNumber(['id', 'cid'])->middleware('throttle:120,1')->name('sup.cupons.foto');
+    Route::post('/{id}/cupons/{cid}/lancar', [$cup, 'lancar'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('sup.cupons.lancar');
+    Route::post('/{id}/cupons/{cid}/recusar', [$cup, 'recusar'])->whereNumber(['id', 'cid'])->middleware('throttle:30,1')->name('sup.cupons.recusar');
     Route::get('/{id}/autorizacoes/folhas', [$aut, 'folhas'])->whereNumber('id')->middleware('throttle:30,1')->name('sup.autorizacoes.folhas');
     Route::post('/{id}/autorizacoes', [$aut, 'solicitar'])->whereNumber('id')->middleware('throttle:20,1')->name('sup.autorizacoes.solicitar');
     Route::get('/{id}/notas/{nid}/autorizacao', [$aut, 'imprimir'])->whereNumber(['id', 'nid'])->middleware('throttle:60,1')->name('sup.nota.autorizacao');
@@ -1163,6 +1202,9 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'nfeabi'], function () {
     Route::get('/unidade/{id}', [$c, 'unidade'])->whereNumber('id')->name('nfeabi.unidade');
     Route::post('/unidade/{id}', [$c, 'gerar'])->whereNumber('id')->middleware('throttle:30,1')->name('nfeabi.gerar');
     Route::post('/unidade/{id}/pendencia', [$c, 'pendencia'])->whereNumber('id')->name('nfeabi.pendencia');
+    Route::get('/contrato/{id}', [$c, 'contrato'])->whereNumber('id')->name('nfeabi.contrato');
+    Route::post('/contrato/{id}', [$c, 'gerarContrato'])->whereNumber('id')->middleware('throttle:30,1')->name('nfeabi.contrato.gerar');
+    Route::post('/contrato/{id}/pendencia', [$c, 'pendenciaContrato'])->whereNumber('id')->name('nfeabi.contrato.pendencia');
     Route::post('/notas/{id}/enviar', [$c, 'enviar'])->whereNumber('id')->middleware('throttle:60,1,nfeabi-enviar')->name('nfeabi.enviar');
     Route::get('/recebimentos', [$c, 'pendentesPagamento'])->name('nfeabi.pendentesPagamento');
     Route::get('/notas/{id}/recebimentos', [$c, 'recebimentos'])->whereNumber('id')->name('nfeabi.recebimentos');

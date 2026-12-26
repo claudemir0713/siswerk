@@ -133,6 +133,9 @@ $(document).ready(function () {
                         fv          = juros + Valor
                         TmultaJuros = multa_juros + Valor
                         Tcub        = valor_em_cub * vlr_cub
+                        window.schmittEnc = {valor: Valor, multa: Tmulta - Valor, juros: fv - Valor, atrasado: tempoAplicacao > 0, venc: val.DataVenc};
+                        var Ttotal = (Tcub > 0 ? Tcub : Valor) + (Number(multa_juros) || 0) * (Tcub > 0 && Valor ? Tcub / Valor : 1);
+                        $(document).find('.mTTotal').html(formCurrency.format(Ttotal).replaceAll('R$',''));
 
                         Tmulta      = formCurrency.format(Tmulta).replaceAll('R$','')
                         fv          = formCurrency.format(fv).replaceAll('R$','')
@@ -213,24 +216,25 @@ $(document).ready(function () {
             })
         })
     /**********************estorno da baixa*********************************************/
-        $(document).on('click','#mEstornar',function(){
-            let N = $('#mN').val();
+        // vale para o botão do modal (#mEstornar) e para o botão direto na grade (.estornaBaixa)
+        function estornarBaixa(N, fecharModal){
             Swal.fire({
                 title: 'Estornar baixa?',
-                html: 'Serão limpos: data de pagamento, valor pago, banco e conciliação. O valor do título não será alterado.',
+                html: 'O título volta para <b>em aberto</b>: serão limpos a data de pagamento, o valor pago, o banco, a conciliação e o identificador. O valor do título não será alterado.',
                 type: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Estornar',
                 cancelButtonText: 'Cancelar'
             }).then((r) => {
                 if(!r.value) return;
+                Swal.fire({title:'Estornando...',type:'info',allowOutsideClick:false,showConfirmButton:false,onOpen:function(){Swal.showLoading();}});
                 $.ajax({
                     data : {N:N},
                     type : 'POST',
                     dataType : 'JSON',
                     url : url+'/financeiro/estorna',
                     success: function(result){
-                        $('#modalEditaFinanceiro').modal('hide');
+                        if(fecharModal){ $('#modalEditaFinanceiro').modal('hide'); }
                         Swal.fire({title:result.title,type:result.type,html:result.html,timer:result.timer}).then(() => { fluxoAtualizar(); });
                     },
                     error:function(x){
@@ -239,13 +243,17 @@ $(document).ready(function () {
                     }
                 });
             });
-        })
+        }
+        $(document).on('click','#mEstornar',function(){ estornarBaixa($('#mN').val(), true); })
+        $(document).on('click','.estornaBaixa',function(){ estornarBaixa($(this).attr('N'), false); })
 
     /**********************mValorPagto**************************************************/
-        $(document).on('click','.atmValorPagto',function(){
+        $(document).on('click','.atmValorPagto',function(e){
+            e.preventDefault();
             let valor = $(this).html();
             valor = valor.replace(/[^0-9.,]/g, '');
-            $(document).find('#mValorPagto').val(valor);
+            $('.atmValorPagto').closest('tr').removeClass('sch-sel'); $(this).closest('tr').addClass('sch-sel');
+            $(document).find('#mValorPagto').val(valor).trigger('change');   // recalcula variação da moeda e juros/encargos
         })
 
     /**********************mDataPagto**************************************************/
@@ -282,17 +290,18 @@ $(document).ready(function () {
             // a pergunta sobre a diferença é feita ao clicar em Salvar (ver #mSalvar)
         })
 
-    /*************************Enter avança para o próximo campo no modal de baixa*****/
-        $(document).on('keydown','#modalEditaFinanceiro input',function(e){
+    /*************************Enter avança para o próximo campo nos modais do Financeiro*****/
+        var MODAIS_ENTER = '#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaSelecionados';
+        $(document).on('keydown', MODAIS_ENTER.split(',').map(function(m){ return m+' input,'+m+' select'; }).join(','), function(e){
             if(e.key!=='Enter' || e.shiftKey || e.ctrlKey || e.altKey) return;
-            let $atual = $(this);
+            let $atual = $(this), $modal = $atual.closest('.modal');
             if($atual.closest('.chosen-container').length || $atual.is('[type=hidden],[type=checkbox],[type=submit],[type=button]')) return;
             e.preventDefault();
             // dispara o change (ex.: valor da baixa) antes de sair do campo
             $atual.trigger('change');
             setTimeout(function(){
                 if($('.swal2-container').length && $('.swal2-container').is(':visible')) return; // aviso aberto: não avança
-                let campos = $('#modalEditaFinanceiro').find('input,select,textarea,#mSalvar').filter(function(){
+                let campos = $modal.find('input,select,textarea,#mSalvar,#maAddParcela,#maSalvar,#tSalvar,#mbvSalvar').filter(function(){
                     let $t = $(this);
                     if($t.closest('.chosen-container').length) return false;
                     if($t.is('[type=hidden],[type=checkbox],[readonly],:disabled')) return false;
@@ -309,20 +318,35 @@ $(document).ready(function () {
                 }
             },0);
         });
+        // ao abrir o modal, o cursor já fica no primeiro campo
+        $(document).on('shown.bs.modal','#modalAddFinanceiro',function(){ $('#maTipo').focus(); });
+        $(document).on('shown.bs.modal','#modalTransf',function(){ $('#tCodBancoMovD').next('.chosen-container').length ? $('#tCodBancoMovD').trigger('chosen:activate') : $('#tCodBancoMovD').focus(); });
 
     /*************************Baixa Fluxo******************************************/
         $(document).on('click','#mSalvar',function(event){
             var $btn=$(document).find('#mSalvar');
             var cubAtivo=$('#mUsarBaixaCub').is(':checked') || $('#mBaixaCub').val()==='S';
+            // sem banco = só alterar os dados do título (sem baixa): segue o salvamento normal, fora do modo CUB
+            if(cubAtivo && !$('#mCodBancoMov').val()){ $('#mBaixaCub').val('N'); cubAtivo=false; }
             if(cubAtivo && !$btn.data('schmittCubConfirmado')){
                 event.preventDefault();event.stopImmediatePropagation();
                 $('#mBaixaCub').val('S');schmittRecalculaCub();
                 var pago=parseBRNumber($('#mValorPagto').val()),cot=parseBRNumber($('#mCubValor').val()),orig=parseBRNumber($('#mCubOriginalCard').text().replace('CUB','')),baix=parseBRNumber($('#mCubBaixadoCard').text().replace('CUB','')),saldo=parseBRNumber($('#mCubSaldoCard').text().replace('CUB',''));
                 if(!pago){Swal({title:'Informe o valor da baixa',type:'warning'});return false;}
-                if(!$('#mCodBancoMov').val()){Swal({title:'Selecione o banco',type:'warning'});return false;}
-                var descontoReais=saldo*cot;
-                var html='<div style="text-align:left;line-height:1.65"><div><b>Valor recebido:</b> R$ '+schmittCubFmt(pago,2)+'</div><div><b>Referência:</b> '+String($('#mCubMes').val()).padStart(2,'0')+'/'+$('#mCubAno').val()+'</div><div><b>Cotação:</b> R$ '+schmittCubFmt(cot,4)+'</div><div><b>CUB original:</b> '+schmittCubFmt(orig,6)+'</div><div><b>CUB liquidado:</b> '+schmittCubFmt(baix,6)+'</div><div><b>Diferença:</b> '+schmittCubFmt(saldo,6)+' CUB (R$ '+schmittCubFmt(descontoReais,2)+')</div><hr><label style="display:block;margin:8px 0"><input type="radio" name="schmittCubTratamento" value="saldo" checked> <b>Gerar nova parcela</b> com o saldo em CUB</label><label style="display:block;margin:8px 0"><input type="radio" name="schmittCubTratamento" value="desconto"> <b>Lançar a diferença como desconto</b> e quitar o título</label></div>';
-                Swal({title:'Confirmar baixa em CUB?',html:html,type:'question',showCancelButton:true,confirmButtonColor:'#28a745',cancelButtonColor:'#dc3545',confirmButtonText:'Confirmar baixa',cancelButtonText:'Voltar e corrigir',preConfirm:function(){var escolha=$('input[name="schmittCubTratamento"]:checked').val();if(!escolha){Swal.showValidationMessage('Selecione como tratar a diferença.');return false;}return escolha;}}).then(function(result){if(result.value){$('#mCubTratamento').val(result.value);$btn.data('schmittCubConfirmado',true).trigger('click');}});
+                var descontoReais=saldo*cot, integral=saldo*cot<0.005;
+                var tC=window.schmittTituloCub||{}, E=window.schmittEnc||{}, atu=Math.round(orig*cot*100)/100, cotOrig=orig?Number(tC.valor||0)/orig:cot;
+                var varMoeda=Math.round(baix*(cot-cotOrig)*100)/100, jur=(E.atrasado&&pago>atu)?Math.round((pago-atu)*100)/100:0;
+                var lin=function(r,v,c){return '<div class="scb-l'+(c?' '+c:'')+'"><span>'+r+'</span><b>'+v+'</b></div>';};
+                var html='<div class="scb">'
+                    +'<div class="scb-g"><div class="scb-h">Título</div>'+lin('Valor original','R$ '+schmittCubFmt(tC.valor||0,2))+lin('Em CUB',schmittCubFmt(orig,6)+' CUB')+lin('Cotação usada ('+String($('#mCubMes').val()).padStart(2,'0')+'/'+$('#mCubAno').val()+')','R$ '+schmittCubFmt(cot,2))+lin('Valor atualizado','R$ '+schmittCubFmt(atu,2),'f')+'</div>'
+                    +'<div class="scb-g"><div class="scb-h">O que será gravado</div>'+lin('Variação da moeda','R$ '+schmittCubFmt(varMoeda,2),varMoeda<0?'neg':'')+lin('Juros e encargos','R$ '+schmittCubFmt(jur,2),jur>0?'jur':'')+lin('Valor recebido','R$ '+schmittCubFmt(pago,2),'tot')+'</div>'
+                    +(integral?'<div class="scb-ok">✓ O título fica <b>quitado</b>. Nenhuma parcela nova será criada.</div>'
+                        :'<div class="scb-falta">Faltam <b>'+schmittCubFmt(saldo,6)+' CUB</b> (R$ '+schmittCubFmt(descontoReais,2)+') para quitar. O que fazer com essa diferença?</div>'
+                        +'<label class="scb-op"><input type="radio" name="schmittCubTratamento" value="saldo" checked><span><b>Gerar nova parcela</b> com o saldo em CUB</span></label>'
+                        +'<label class="scb-op"><input type="radio" name="schmittCubTratamento" value="desconto"><span><b>Dar desconto</b> da diferença e quitar o título</span></label>')
+                    +'</div>';
+                if(!$('#scbCss').length){$('<style id="scbCss">.scb{text-align:left;font-size:13px}.scb-g{border:1px solid #e1e8f0;border-radius:12px;overflow:hidden;margin-bottom:10px}.scb-h{padding:7px 12px;background:#f4f8fd;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#3b4d63}.scb-l{display:flex;justify-content:space-between;gap:10px;padding:7px 12px;border-top:1px solid #eef2f7}.scb-l span{color:#5f7088}.scb-l b{color:#16263a;white-space:nowrap}.scb-l.f b{color:#14589f}.scb-l.neg b{color:#b7354a}.scb-l.jur{background:#fff8ec}.scb-l.jur b{color:#a5610a}.scb-l.tot{background:#effaf4}.scb-l.tot b{color:#1d7a4c;font-size:14.5px}.scb-ok{padding:10px 12px;border-radius:10px;background:#effaf4;border:1px solid #bfe6d0;color:#1d7a4c}.scb-falta{padding:10px 12px;border-radius:10px;background:#fff8ec;border:1px solid #f3d8a8;color:#7a4f0a;margin-bottom:8px}.scb-op{display:flex;gap:8px;align-items:center;padding:9px 12px;margin:6px 0;border:1px solid #dfe6ef;border-radius:10px;cursor:pointer;font-weight:500}.scb-op:hover{background:#f7fbff}</style>').appendTo('head');}
+                Swal({title:'Confirmar baixa',html:html,type:integral?'success':'question',showCancelButton:true,confirmButtonColor:'#28a745',cancelButtonColor:'#6c757d',confirmButtonText:'Confirmar baixa',cancelButtonText:'Voltar e corrigir',width:560,preConfirm:function(){if(integral)return 'saldo';var escolha=$('input[name="schmittCubTratamento"]:checked').val();if(!escolha){Swal.showValidationMessage('Selecione como tratar a diferença.');return false;}return escolha;}}).then(function(result){if(result.value){$('#mCubTratamento').val(result.value);$btn.data('schmittCubConfirmado',true).trigger('click');}});
                 return false;
             }
             $btn.removeData('schmittCubConfirmado');
@@ -1405,12 +1429,29 @@ $(document).ready(function () {
 
     /**************************baixa Selecionados***********************************/
         $(document).on('click','.baixaSelecionados',function(){
-            let somaValor = 0
-            $('input:checkbox:checked').each(function(){
-                valor = parseFloat($(this).attr('idvlr'));
+            let somaValor = 0, qtd = 0
+            $('input.checkboxVlr:checked').each(function(){
+                let valor = parseFloat($(this).attr('idvlr'));
+                if(isNaN(valor)) return;
                 somaValor = somaValor+valor
+                qtd++
             })
             $(document).find('#mbvValor').val(somaValor.toFixed(2));
+            $('#mbvQtd').text(qtd);
+            $('#mbvTotalTxt').text(Math.abs(somaValor).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
+            var $btn = $('#mbvSalvar'), $av = $('#mbvBloqAviso');
+            if(!$av.length){ $av = $('<div id="mbvBloqAviso" class="mbv-bloq-aviso" style="display:none"></div>'); $btn.closest('.modal-footer, .row, div').first().before($av); }
+            var ns = []; $('input.checkboxVlr:checked').each(function(){ ns.push($(this).val()); });
+            $av.hide().empty(); $btn.prop('disabled', true).addClass('disabled');
+            $.ajax({ url: '/financeiro/baixaBloqueios', type: 'POST', data: { N: ns, _token: $('meta[name="csrf-token"]').attr('content') }, semSalvando: true })
+            .done(function(r){
+                var b = (r && r.bloqueios) || [];
+                if(b.length){
+                    $av.html('<b><i class="fas fa-lock"></i> Baixa bloqueada: falta autorização do diretor</b><ul>' + b.map(function(m){ return '<li>' + $('<div>').text(m).html() + '</li>'; }).join('') + '</ul>').show();
+                    $btn.prop('disabled', true).addClass('disabled');
+                } else { $btn.prop('disabled', false).removeClass('disabled'); }
+            })
+            .fail(function(){ $btn.prop('disabled', false).removeClass('disabled'); });
             $('#modalBaixaSelecionados').modal('show');
         })
 
@@ -1651,20 +1692,26 @@ function gerarParcelas() {
 
 /************************* Memória de cálculo e CUB (baixa) *************************/
 function schmittCubFmt(n,d){return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});}
-function schmittBuscaCub(){return $.ajax({url:url+'/financeiro/cotacaoCub',type:'POST',dataType:'JSON',data:{ano:$('#mCubAno').val(),mes:$('#mCubMes').val()},success:function(r){$('#mCubValor').val(schmittCubFmt(r.valor,4));$('#mCubAno').val(r.ano);$('#mCubMes').val(r.mes);schmittRecalculaCub();},error:function(x){Swal({title:'Cotação não encontrada',html:(x.responseJSON&&x.responseJSON.html)||'Verifique ano e mês.',type:'error'});}});}
+function schmittBuscaCub(){return $.ajax({url:url+'/financeiro/cotacaoCub',type:'POST',dataType:'JSON',data:{ano:$('#mCubAno').val(),mes:$('#mCubMes').val()},success:function(r){$('#mCubValor').val(schmittCubFmt(r.valor,4));$('#mCubAno').val(r.ano);$('#mCubMes').val(r.mes);schmittAtualizaValorCub();},error:function(x){Swal({title:'Cotação não encontrada',html:(x.responseJSON&&x.responseJSON.html)||'Verifique ano e mês.',type:'error'});}});}
 function schmittRecalculaCub(){
     if($('#mBaixaCub').val()!=='S')return;
     var t=window.schmittTituloCub||{},orig=Number(t.cub||0),cot=parseBRNumber($('#mCubValor').val()),pago=parseBRNumber($('#mValorPagto').val());
     if(!orig&&t.valor&&t.cotacao)orig=t.valor/t.cotacao;
-    var baix=cot?pago/cot:0,saldo=Math.max(0,orig-baix),integral=saldo<=.000001;
+    var atu=Math.round(orig*cot*100)/100, enc=Math.max(0,Math.round((pago-atu)*100)/100);
+    var baix=cot?Math.min(orig,pago/cot):0,saldo=Math.max(0,orig-baix),integral=saldo*cot<0.005;   // centavo de diferença não gera parcela
     if(integral){saldo=0;baix=orig}
+    var cotOrig=orig?Number(t.valor||0)/orig:cot, varMoeda=Math.round(baix*(cot-cotOrig)*100)/100;
     $('#mCubOriginalCard').text(schmittCubFmt(orig,6)+' CUB');
     $('#mCubCotacaoCard').text('R$ '+schmittCubFmt(cot,4));
     $('#mCubBaixadoCard').text(schmittCubFmt(baix,6)+' CUB');
     $('#mCubSaldoCard').text(schmittCubFmt(saldo,6)+' CUB');
     $('#mNovaParcela').val(integral?'N':'S');
     $('#mStatusCub').text(integral?'BAIXA INTEGRAL':'BAIXA PARCIAL');
-    $('#mCubResumo').html(integral?'O valor informado liquida o saldo em CUB. Nenhuma parcela será criada.':'Será criada nova parcela com <b>'+schmittCubFmt(saldo,6)+' CUB</b>. A diferença não será lançada como juros.');
+    var atrasado=window.schmittEnc&&window.schmittEnc.atrasado;
+    var jur=enc>0&&atrasado?enc:0, E=window.schmittEnc||{}, fEnc=E.valor?atu/E.valor:1, devido=atrasado?Math.round(((E.multa||0)+(E.juros||0))*fEnc*100)/100:0;
+    var extra='<div class="sch-mov"><div class="sch-mov-it var"><small>Variação da moeda</small><b class="'+(varMoeda<0?'neg':'')+'">R$ '+schmittCubFmt(varMoeda,2)+'</b></div><div class="sch-mov-it jur'+(jur>0?' on':'')+'"><small>Juros e encargos</small><b>R$ '+schmittCubFmt(jur,2)+'</b>'+(devido>0?'<em>Devidos no período: R$ '+schmittCubFmt(devido,2)+'</em>':'')+'</div><div class="sch-mov-it tot"><small>Total recebido</small><b>R$ '+schmittCubFmt(pago,2)+'</b></div></div>';
+    if(enc>0&&!atrasado){$('#mCubResumo').html('<b style="color:#b7354a">O valor passa do saldo atualizado (R$ '+schmittCubFmt(atu,2)+'). Juros e encargos só cabem em título vencido.</b>'+extra);return;}
+    $('#mCubResumo').html((integral?'O valor informado liquida o saldo em CUB. Nenhuma parcela será criada.':'Será criada nova parcela com <b>'+schmittCubFmt(saldo,6)+' CUB</b>.')+extra);
 }
 function schmittDefinePeriodoCubAtual(){var d=new Date();$('#mCubAno').val(d.getFullYear());$('#mCubMes').val(d.getMonth()+1);}
 $(document).on('change','#mUsarBaixaCub',function(){
@@ -1677,7 +1724,23 @@ $(document).on('change','#mUsarBaixaCub',function(){
 });
 $(document).on('change','#mCubAno,#mCubMes',function(){if($('#mBaixaCub').val()==='S'&&!$('#mCubManual').is(':checked'))schmittBuscaCub();});
 $(document).on('change','#mCubManual',function(){var a=$(this).is(':checked');$('#mCubValor').prop('readonly',!a);$('#mCubMotivoBox').toggle(a);if(!a)schmittBuscaCub();});
-$(document).on('input change','#mCubValor,#mValorPagto',schmittRecalculaCub);
+/* Cotação alterada (mês/ano ou manual): o valor a receber passa a ser saldo em CUB x cotação usada, e a baixa sugere esse valor. */
+function schmittAtualizaValorCub(){
+    if($('#mBaixaCub').val()!=='S')return;
+    var t=window.schmittTituloCub||{},orig=Number(t.cub||0),cot=parseBRNumber($('#mCubValor').val());
+    if(!orig&&t.valor&&t.cotacao)orig=t.valor/t.cotacao;
+    if(orig&&cot){
+        var atu=Math.round(orig*cot*100)/100, txt=schmittCubFmt(atu,2);
+        $('.mTCub').html(txt);
+        var e=window.schmittEnc||{}, f=e.valor?atu/e.valor:1;
+        if(e.atrasado){ $('.mTMulta').html(schmittCubFmt(atu+(e.multa||0)*f,2)); $('.mTJuros').html(schmittCubFmt(atu+(e.juros||0)*f,2)); $('.mTMultaJuros').html(schmittCubFmt(atu+((e.multa||0)+(e.juros||0))*f,2)); }
+        $('.mTTotal').html(schmittCubFmt(atu+(e.atrasado?((e.multa||0)+(e.juros||0))*f:0),2));   // variação da moeda + multa + juros
+        $('#mValorPagto').val(e.atrasado?schmittCubFmt(atu+((e.multa||0)+(e.juros||0))*f,2):txt);   // vencido: sugere CUB + multa + juros
+    }
+    schmittRecalculaCub();
+}
+$(document).on('input change','#mCubValor',schmittAtualizaValorCub);
+$(document).on('input change','#mValorPagto',schmittRecalculaCub);
 $(document).on('shown.bs.modal','#modalEditaFinanceiro',function(){if(!$('#mCubTratamento').length){$('<input>',{type:'hidden',id:'mCubTratamento',value:'saldo'}).appendTo('#modalEditaFinanceiro .modal-body');}else{$('#mCubTratamento').val('saldo');}});
     })(window.jQuery);
 })(0);
@@ -1709,11 +1772,29 @@ $(document).on('click', '.imprimeAutorizacoes', function () {
     var ns = [];
     $('.checkboxVlr:checked').each(function () { ns.push($(this).attr('n')); });
     if (!ns.length) { Swal.fire({title: 'Marque os títulos', text: 'Marque na grade os títulos cujas autorizações você quer imprimir. Vale para notas de compra do Suprimentos.', icon: 'info', type: 'info', confirmButtonText: 'Ok'}); return; }
-    // formulário próprio, fora de qualquer outro <form>, que abre em outra aba (esta tela não recarrega nem mostra "Salvando...")
-    var $f = $('<form method="post" target="_blank" data-sem-salvando style="display:none"></form>').attr('action', $(this).data('url')).appendTo('body');
-    $f.append($('<input type="hidden" name="_token">').val($('meta[name="csrf-token"]').attr('content')));
-    ns.forEach(function (n) { $f.append($('<input type="hidden" name="ns[]">').val(n)); });
-    $f[0].submit(); $f.remove();
+    var url = $(this).data('url');
+    function enviar(por) {
+        // formulário próprio, fora de qualquer outro <form>, que abre em outra aba (esta tela não recarrega nem mostra "Salvando...")
+        var $f = $('<form method="post" target="_blank" data-sem-salvando style="display:none"></form>').attr('action', url + (url.indexOf('?') < 0 ? '?' : '&') + 'por=' + por).appendTo('body');
+        $f.append($('<input type="hidden" name="_token">').val($('meta[name="csrf-token"]').attr('content')));
+        ns.forEach(function (n) { $f.append($('<input type="hidden" name="ns[]">').val(n)); });
+        $f[0].submit(); $f.remove();
+    }
+    if (ns.length < 2) { enviar(1); return; }
+    // mesma escolha "por página" da tela de autorizações do Suprimentos (cartões com a miniatura da folha)
+    var cartoes = $.map([[1, 'Folha inteira', 'Uma autorização por página'], [2, '2 por página', 'Duas autorizações, uma sobre a outra'], [4, '4 por página', 'Quatro autorizações, em grade']], function (o) {
+        return '<label' + (o[0] === 4 ? ' class="on"' : '') + '><input type="radio" name="autPor" value="' + o[0] + '"' + (o[0] === 4 ? ' checked' : '') + '><span class="pg pg' + o[0] + '">' + new Array(o[0] + 1).join('<i></i>') + '</span><b>' + o[1] + '</b><small>' + o[2] + '</small></label>';
+    }).join('');
+    Swal.fire({
+        title: ns.length + ' autorizações marcadas', type: 'question',
+        html: '<div class="aut-ok-tit" style="text-align:left">Autorizações por página</div><div class="aut-pgs" id="autPgs">' + cartoes + '</div>',
+        showCancelButton: true, confirmButtonText: 'Abrir para imprimir', cancelButtonText: 'Cancelar', width: 520,
+        onOpen: function () { $('#autPgs').on('change', 'input', function () { $('#autPgs label').removeClass('on').has('input:checked').addClass('on'); }); },
+        preConfirm: function () { return $('#autPgs input:checked').val() || '4'; }
+    }).then(function (r) {
+        var v = r && typeof r === 'object' ? r.value : r;
+        if (v) enviar(v);
+    });
 });
 
 /* Atualiza a lista sem recarregar a página: busca o resultado por AJAX e troca só a grade, o resumo e a barra de botões */
@@ -1740,11 +1821,12 @@ $(document).on('click', '.imprimeAutorizacoes', function () {
         if (!opts.manterModais) { fechaModais(); }
         if (req) { req.abort(); }
         var url = $f.attr('action') + '?' + $f.serialize(), $res = $f.closest('.financeiro-werk').find('#collapseExample').nextAll(), $btn = $f.find('button[type=submit]'), rol = $f.closest('.financeiro-werk').find('.scroll').scrollTop();
-        $res.css({opacity: .45, pointerEvents: 'none', transition: 'opacity .15s'});
+        $res.css({opacity: .7, pointerEvents: 'none', transition: 'opacity .15s'});
+        $f.closest('.financeiro-werk').addClass('fin-atualizando');
         if (opts.botao !== false) { $btn.prop('disabled', true).data('h', $btn.html()).html('<span class="fas fa-spinner fa-spin"></span> Atualizando...'); }
         req = $.ajax({url: url, type: 'GET', dataType: 'html'}).done(function (html) { trocar(html, url, rol); if (opts.fechaFiltros) { $('#collapseExample').collapse('hide'); } })
             .fail(function (x, st) { if (st !== 'abort') { Swal.fire({title: 'Atenção', text: 'Não foi possível atualizar a lista. Tente novamente.', icon: 'error', type: 'error', confirmButtonText: 'Entendi'}); $res.css({opacity: 1, pointerEvents: ''}); } })
-            .always(function () { $btn.prop('disabled', false).html($btn.data('h') || '<span class="fas fa-play"></span> Filtrar'); req = null; });
+            .always(function () { $('.financeiro-werk').removeClass('fin-atualizando'); $btn.prop('disabled', false).html($btn.data('h') || '<span class="fas fa-play"></span> Filtrar'); req = null; });
     };
     $(document).on('submit', 'form#fluxo', function (e) {
         var f = this, dest = $(f).find('#Destino').val();
@@ -1753,3 +1835,118 @@ $(document).on('click', '.imprimeAutorizacoes', function () {
         window.fluxoAtualizar({fechaFiltros: true});   // depois de filtrar, recolhe os filtros para dar espaço à lista
     });
 })();
+
+/* Anexos do título (foto do cupom, DANFE, XML) para conferir sem sair da grade */
+(function () {
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.anx-pill'); if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        var l = []; try { l = JSON.parse(b.getAttribute('data-anx') || '[]'); } catch (x) {}
+        var tt = String(b.getAttribute('data-anx-tit') || 'Anexos'), pp = tt.split(' · '), tdoc = pp.shift(), tforn = pp.join(' · ');
+        function icone(a) { var t = String(a.tipo || '').toLowerCase(); return a.img ? ['fa-image', 'img'] : (t.indexOf('xml') >= 0 ? ['fa-file-code', 'xml'] : (t.indexOf('danfe') >= 0 || t.indexOf('pdf') >= 0 ? ['fa-file-pdf', 'pdf'] : ['fa-file-alt', 'doc'])); }
+        var h = '<div class="anx-cab"><span class="anx-cab-doc">' + esc(tdoc) + '</span>' + (tforn ? '<span class="anx-cab-forn">' + esc(tforn) + '</span>' : '') + '<span class="anx-cab-qtd"><i class="fas fa-paperclip"></i> ' + l.length + (l.length === 1 ? ' anexo' : ' anexos') + '</span></div><div class="anx-det">' + l.map(function (a) {
+            var ic = icone(a);
+            var bar = '<a class="anx-top" target="_blank" rel="noopener" href="' + esc(a.url) + '" title="Abrir em outra aba"><span class="anx-ico anx-' + ic[1] + '"><i class="fas ' + ic[0] + '"></i></span><div class="anx-nome"><b>' + esc(a.tipo) + '</b><small>' + (a.img ? 'Imagem' : 'Documento') + ' · clique para abrir</small></div><i class="fas fa-external-link-alt anx-seta"></i></a>';
+            return '<div class="anx-it">' + bar + (a.img ? '<a target="_blank" rel="noopener" href="' + esc(a.url) + '"><img src="' + esc(a.url) + '" alt="' + esc(a.tipo) + '" onerror="this.outerHTML=\'<div class=anx-erro>Não foi possível carregar a imagem (confira sua permissão para conferir cupons).</div>\'"></a>' : '') + '</div>';
+        }).join('') + '</div>';
+        Swal.fire({title: '', html: h, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Fechar', showCloseButton: true, width: 640, customClass: 'aut-pop anx-pop', buttonsStyling: false, cancelButtonClass: 'aut-bt aut-bt-s'});
+    }, true);
+})();
+
+/* Ampliar / reduzir a grade financeira (no proprio lugar) */
+(function () {
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('#btnAmpliarGrade');
+        var el = document.getElementById('gradeFinanceiro');
+        if (!b || !el) return;
+        var ativo = el.classList.toggle('ampliada');
+        b.querySelector('span').textContent = ativo ? 'Reduzir grade' : 'Ampliar grade';
+        if (ativo) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+})();
+
+
+
+/* Enviar para autorização do diretor os títulos marcados (notas, medições e lançamentos feitos direto no Financeiro) */
+$(document).on('click', '.enviaAutorizacao', function () {
+    var $bt = $(this), ns = [], total = 0;
+    $('.checkboxVlr:checked').each(function () { ns.push($(this).attr('n')); total += Math.abs(parseFloat($(this).attr('idvlr')) || 0); });
+    function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+    function brl(v) { return Number(v || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}); }
+    function erro(t) { Swal.fire({title: 'Atenção', html: t, icon: 'warning', type: 'warning', confirmButtonText: 'Entendi'}); }
+    function msgErro(x) { var j = x && x.responseJSON; return j && j.erros ? j.erros.map(esc).join('<br>') : (j && j.message ? esc(j.message) : 'Não foi possível concluir. Tente novamente.'); }
+    if (!ns.length) { erro('Marque na grade os títulos que vão para a autorização do diretor.'); return; }
+    Swal.fire({title: 'Carregando...', type: 'info', allowOutsideClick: false, showConfirmButton: false, onOpen: function () { Swal.showLoading(); }});
+    $.getJSON($bt.data('dir')).done(function (r) {
+        var dirs = r.diretores || [];
+        if (!dirs.length) { Swal.close(); erro('Nenhum usuário tem a permissão <b>autorizar pagamento</b> nesta empresa. Libere em Suprimentos > Permissões.'); return; }
+        var opts = dirs.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + (u.email ? ' — ' + esc(u.email) : ' — sem e-mail') + '</option>'; }).join('');
+        var h = '<div class="fa-aut">' +
+            '<div class="fa-resumo"><div><span>Títulos marcados</span><b>' + ns.length + '</b></div><div><span>Valor total</span><b>' + brl(total) + '</b></div></div>' +
+            '<div class="fa-modo"><label class="on"><input type="radio" name="faModo" value="link" checked><i class="fas fa-paper-plane"></i><span><b>Enviar ao diretor</b><small>Link e e-mail: ele aprova com a senha</small></span></label>' +
+            '<label><input type="radio" name="faModo" value="papel"><i class="fas fa-print"></i><span><b>Imprimir para assinar</b><small>Folha em PDF, assinada no papel</small></span></label></div>' +
+            '<div class="fa-campo"><label id="faDirRot">Diretor que autoriza</label><select id="faDir">' + opts + '</select></div>' +
+            '<div class="fa-linha" id="faOpc"><div class="fa-campo"><label>Validade (dias)</label><input id="faDias" value="7" inputmode="numeric"></div>' +
+            '<label class="fa-mail"><input type="checkbox" id="faMail" checked> <i class="far fa-envelope"></i> Enviar também por e-mail</label></div>' +
+            '<div class="fa-dica" id="faDica"><i class="fas fa-info-circle"></i> Vale para nota do Suprimentos, medição de contrato e lançamento feito direto no Financeiro. O diretor vê os dados do título e aprova ou recusa.</div></div>';
+        Swal.fire({title: 'Enviar para autorização', type: 'question', html: h, showCancelButton: true, confirmButtonText: 'Gerar link', cancelButtonText: 'Cancelar', width: 560, customClass: 'aut-pop fa-pop', buttonsStyling: false, confirmButtonClass: 'aut-bt aut-bt-p', cancelButtonClass: 'aut-bt aut-bt-s', focusConfirm: false,
+            onOpen: function () {
+                $('.fa-modo').on('change', 'input', function () {
+                    var papel = $('input[name=faModo]:checked').val() === 'papel';
+                    $('.fa-modo label').removeClass('on').has('input:checked').addClass('on');
+                    $('#faOpc').toggle(!papel); $('#faDirRot').text(papel ? 'Diretor que vai assinar' : 'Diretor que autoriza');
+                    $('.swal2-confirm').text(papel ? 'Gerar folha para imprimir' : 'Gerar link');
+                });
+            },
+            preConfirm: function () {
+                var papel = $('input[name=faModo]:checked').val() === 'papel';
+                Swal.showLoading();
+                return $.ajax({url: $bt.data('url'), type: 'POST', dataType: 'json', data: {ns: ns, diretor_id: $('#faDir').val(), via: papel ? 'papel' : 'link', dias: $('#faDias').val() || 7, enviar_email: $('#faMail').is(':checked') ? 1 : 0}})
+                    .then(function (res) { return res; }, function (x) { Swal.showValidationMessage(msgErro(x).replace(/<br>/g, ' ')); });
+            }
+        }).then(function (r) {
+            var res = r && r.value; if (!res) return;
+            if (typeof window.fluxoAtualizar === 'function') { window.fluxoAtualizar({manterModais: true, botao: false}); }
+            if (res.url) {
+                Swal.fire({title: 'Folha pronta', type: 'success', html: '<div class="fa-ok"><div><b>' + res.qtd + ' título(s) aguardando a folha assinada</b><small>Diretor que assina: ' + esc(res.diretor) + '</small></div></div>' +
+                    '<a class="aut-bt aut-bt-p" target="_blank" rel="noopener" href="' + esc(res.url) + (res.qtd > 1 ? '&por=4' : '') + '" style="display:inline-block;text-decoration:none;margin-top:14px"><i class="fas fa-print"></i> Abrir a folha para imprimir</a>',
+                    showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Fechar', customClass: 'aut-pop fa-pop', buttonsStyling: false, cancelButtonClass: 'aut-bt aut-bt-s', width: 460});
+                return;
+            }
+            var wa = 'https://wa.me/?text=' + encodeURIComponent(res.texto || '');
+            Swal.fire({title: 'Link de autorização gerado', type: 'success', html: (res.email ? '<div class="fa-dica" style="margin-bottom:10px;' + (res.email.ok ? '' : 'background:#fff4f4;border-color:#f3c4c4;color:#b91c1c') + '"><i class="fas fa-envelope"></i> ' + esc(res.email.msg) + '</div>' : '') +
+                '<div class="fa-para">Para <b>' + esc(res.diretor) + '</b> · ' + (res.notas || []).length + ' título(s)</div><input id="faLink" class="fa-link" readonly value="' + esc(res.link) + '" onclick="this.select()">' +
+                '<div class="fa-btns"><button type="button" class="aut-bt aut-bt-p" id="faCopiar"><i class="far fa-copy"></i> Copiar link</button><a class="aut-bt aut-bt-s" target="_blank" rel="noopener" href="' + wa + '" style="text-decoration:none"><i class="fab fa-whatsapp"></i> WhatsApp</a></div>',
+                showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Fechar', customClass: 'aut-pop fa-pop', buttonsStyling: false, cancelButtonClass: 'aut-bt aut-bt-s', width: 520,
+                onOpen: function () { $('#faCopiar').on('click', function () { var t = document.getElementById('faLink'); t.select(); try { document.execCommand('copy'); $(this).html('<i class="fas fa-check"></i> Copiado'); } catch (e) {} }); }});
+        });
+    }).fail(function (x) { Swal.close(); erro(msgErro(x)); });
+});
+
+
+/* Máscara de valor (1.234,56) nos campos marcados com data-money: o campo mostra o formato BR e alinha à direita,
+   mas .val() devolve o número com ponto (1234.56) e .val(1234.5) mostra formatado, então o resto do script não muda. */
+(function ($) {
+    function casas(el) { return parseInt(el.getAttribute('data-money'), 10) || 2; }
+    function bruto(el) {
+        var t = String(el.value || '').replace(/\./g, '').replace(',', '.'), n = Number(t);
+        return (t === '' || isNaN(n) || n === 0) ? '' : n.toFixed(casas(el));
+    }
+    var hook = $.valHooks.text || ($.valHooks.text = {}), oldGet = hook.get, oldSet = hook.set;
+    hook.get = function (el, nome) { return el.getAttribute && el.getAttribute('data-money') ? bruto(el) : (oldGet ? oldGet(el, nome) : undefined); };
+    hook.set = function (el, val) {
+        if (!(el.getAttribute && el.getAttribute('data-money'))) { return oldSet ? oldSet(el, val) : undefined; }
+        var t = val == null ? '' : String(val).trim();
+        if (t === '') { el.value = ''; return true; }
+        var n = t.indexOf(',') >= 0 ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
+        el.value = isNaN(n) ? '' : n.toLocaleString('pt-BR', {minimumFractionDigits: casas(el), maximumFractionDigits: casas(el)});
+        return true;
+    };
+    $(function () {
+        if (typeof window.attachMoneyMask !== 'function') { return; }
+        $('input[data-money]').each(function () { var vazio = !this.value; window.attachMoneyMask($(this), {decimals: casas(this)}); if (vazio) { this.value = ''; } });
+    });
+    // quantidade: só números
+    $(document).on('input', '#maQtd', function () { this.value = this.value.replace(/\D/g, '').slice(0, 3); });
+})(jQuery);

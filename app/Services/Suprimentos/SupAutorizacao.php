@@ -25,6 +25,8 @@ class SupAutorizacao
     public const LEGADO = 1000000000;
     /** Medições/parcelas de contrato entram aqui com nota_id = CONTRATO + sup_contrato_parcelas.id (a autorização do título gerado pela medição). Manter igual ao JS (CTR). */
     public const CONTRATO = 2000000000;
+    /** Títulos lançados direto no Financeiro (sem nota nem medição do Suprimentos) entram aqui com nota_id = MANUAL + fluxo.N. Manter igual ao JS, se um dia a tela precisar. */
+    public const MANUAL = 3000000000;
     public const SITUACOES = ['PENDENTE' => 'Pendente', 'APROVADA' => 'Aprovada', 'RECUSADA' => 'Recusada', 'CANCELADA' => 'Cancelada'];
 
     /**
@@ -76,7 +78,46 @@ class SupAutorizacao
 
     public static function ehContrato(int $nid): bool
     {
-        return $nid >= self::CONTRATO;
+        return $nid >= self::CONTRATO && $nid < self::MANUAL;
+    }
+
+    public static function ehManual(int $nid): bool
+    {
+        return $nid >= self::MANUAL;
+    }
+
+    /** Título lançado direto no Financeiro (fluxo.N) no formato de nota das telas de autorização; null se não existir, não for débito ou não for do empreendimento. */
+    public static function tituloNota(ConnectionInterface $db, int $empId, int $fluxoN)
+    {
+        $f = $db->table('fluxo')->where('N', $fluxoN)->first();
+        if (!$f || (float) $f->Valor >= 0) { return null; }
+        $emp = $f->CodCa ? $db->table('emp_empreendimentos')->where('ca_cod', $f->CodCa)->first(['id', 'codigo', 'nome', 'ca_cod']) : null;
+        // centro de custo que não pertence a nenhum empreendimento: vale o empreendimento em que o pedido foi feito
+        if (!$emp && $empId) { $emp = $db->table('emp_empreendimentos')->where('id', $empId)->first(['id', 'codigo', 'nome', 'ca_cod']); }
+        if (!$emp || ($empId && (int) $emp->id !== $empId)) { return null; }
+        $forn = $f->Fornecedor ? trim((string) $db->table('cli')->where('Cod', $f->Fornecedor)->value('Razao')) : '';
+        $valor = abs((float) $f->Valor);
+        $doc = trim((string) $f->Dpl) !== '' ? trim((string) $f->Dpl) : (string) $f->N;
+        return (object) [
+            'id' => self::MANUAL + $fluxoN, 'emp_id' => (int) $emp->id, 'fluxo_n' => $fluxoN, 'numero' => $doc, 'serie' => null, 'rotulo' => 'Título ' . $doc,
+            'fornecedor_cli' => $f->Fornecedor ?: null, 'fornecedor_nome' => $forn !== '' ? $forn : 'Sem fornecedor informado', 'emissao' => $f->DataCom ?? null, 'entrada' => null,
+            'valor_total' => $valor, 'valor_produtos' => $valor, 'frete' => 0, 'outras_despesas' => 0, 'desconto' => 0, 'situacao' => 'LANCADA', 'origem' => 'TITULO', 'legado' => false,
+            'chave_acesso' => null, 'xml_caminho' => null, 'xml_hash' => null, 'conta_id' => $f->Desp ?: null, 'ca_cod' => $f->CodCa, 'obs' => (string) ($f->Obs ?? ''), 'vencimento' => $f->DataVenc,
+        ];
+    }
+
+    /** Folha do título lançado direto no Financeiro: um item (a observação do lançamento), uma parcela, sem pedido nem solicitação. */
+    private static function detalheTitulo(ConnectionInterface $db, $nota): array
+    {
+        $emp = $db->table('emp_empreendimentos')->where('id', $nota->emp_id)->first(['codigo', 'nome']);
+        $conta = $nota->conta_id ? $db->table('conta')->where('Cod', $nota->conta_id)->value('Conta') : null;
+        $ca = $nota->ca_cod ? $db->table('ca')->where('Cod', $nota->ca_cod)->value('Ca') : null;
+        $v = (float) $nota->valor_total;
+        $desc = trim((string) $nota->obs) !== '' ? trim((string) $nota->obs) : 'Lançamento feito direto no Financeiro';
+        return ['emp' => $emp, 'conta' => $conta, 'ca' => $ca,
+            'itens' => [(object) ['descricao' => $desc, 'unidade' => '', 'quantidade' => 1, 'vlr_unit' => $v, 'valor_total' => $v, 'fora_pedido' => 0]],
+            'parcelas' => [(object) ['ordem' => 1, 'vencimento' => $nota->vencimento, 'valor' => $v]], 'pedidos' => [], 'solicitacoes' => [],
+            'orcamento' => ['linhas' => [], 'orcado' => 0.0, 'pedido' => 0.0, 'nota' => $v, 'tem' => false]];
     }
 
     /** Como o documento aparece nas telas: "NF 123/1" para nota, "Medição 2 · SUPCT-1" para parcela de contrato. */
@@ -109,6 +150,7 @@ class SupAutorizacao
     /** Nota (de sup_notas ou do cadastro antigo) com os campos que as telas de autorização usam; null se não existir. */
     public static function nota(ConnectionInterface $db, int $empId, int $nid, bool $lock = false)
     {
+        if (self::ehManual($nid)) { return self::tituloNota($db, $empId, $nid - self::MANUAL); }
         if (self::ehContrato($nid)) {
             try {
                 return self::contratoParcela($db, $empId, $nid - self::CONTRATO)['nota'];
@@ -409,6 +451,14 @@ class SupAutorizacao
 
     // ---------------------------------------------------------------- financeiro
 
+    /** Libera a baixa: autorização aprovada, ou autorização impressa já emitida (folha por impressão, mesmo aguardando a assinatura voltar). */
+    private static function liberaBaixa(?array $st): bool
+    {
+        if (!$st) { return false; }
+        $sit = $st['situacao'] ?? null;
+        return $sit === 'APROVADA' || (($st['via'] ?? null) === 'PAPEL' && $sit === 'PENDENTE');
+    }
+
     /**
      * Títulos (fluxo.N) de nota do Suprimentos sem aprovação digital. Só devolve algo com o parâmetro ligado.
      * @return string[] mensagens, uma por nota
@@ -421,24 +471,44 @@ class SupAutorizacao
             $linhas = $db->table('sup_nota_parcelas as p')->join('sup_notas as n', 'n.id', '=', 'p.nota_id')
                 ->whereIn('p.fluxo_n', $fluxoNs)->where('n.situacao', 'LANCADA')->get(['n.id', 'n.numero', 'n.serie', 'n.fornecedor_nome', 'p.fluxo_n']);
             $pars = $db->table('sup_contrato_parcelas as p')->join('sup_contratos as c', 'c.id', '=', 'p.contrato_id')->whereIn('p.fluxo_n', $fluxoNs)->get(['p.id', 'p.ordem', 'p.fluxo_n', 'c.numero', 'c.fornecedor_nome', 'c.pagamento']);
-            if ($linhas->isEmpty() && $pars->isEmpty()) { return []; }
-            $st = self::statusDasNotas($db, $linhas->pluck('id')->unique()->all());
+            $st = $linhas->isEmpty() ? [] : self::statusDasNotas($db, $linhas->pluck('id')->unique()->all());
             $msgs = [];
             if ($pars->isNotEmpty()) {
                 $stC = self::statusDasNotas($db, $pars->map(fn ($v) => self::CONTRATO + (int) $v->id)->all());
                 foreach ($pars as $v) {
                     $s = $stC[self::CONTRATO + (int) $v->id]['situacao'] ?? null;
-                    if ($s === 'APROVADA') { continue; }
+                    if (self::liberaBaixa($stC[self::CONTRATO + (int) $v->id] ?? null)) { continue; }
                     $porque = ['PENDENTE' => 'aguarda a decisão do diretor', 'VENCIDA' => 'o pedido de autorização venceu', 'RECUSADA' => 'foi recusada pelo diretor', 'CANCELADA' => 'o pedido foi cancelado', null => 'não foi enviada para autorização'][$s] ?? 'sem aprovação';
                     $msgs[] = ($v->pagamento === 'MEDICAO' ? 'Medição ' : 'Parcela ') . $v->ordem . ' do contrato ' . $v->numero . ' - ' . $v->fornecedor_nome . ' (título ' . $v->fluxo_n . '): ' . $porque . '.';
                 }
             }
             foreach ($linhas->groupBy('id') as $nid => $grupo) {
                 $s = $st[$nid]['situacao'] ?? null;
-                if ($s === 'APROVADA') { continue; }
+                if (self::liberaBaixa($st[$nid] ?? null)) { continue; }
                 $l = $grupo->first();
                 $porque = ['PENDENTE' => 'aguarda a decisão do diretor', 'VENCIDA' => 'o pedido de autorização venceu', 'RECUSADA' => 'foi recusada pelo diretor', 'CANCELADA' => 'o pedido foi cancelado', null => 'não foi enviada para autorização'][$s] ?? 'sem aprovação';
                 $msgs[] = 'NF ' . $l->numero . ($l->serie ? '/' . $l->serie : '') . ' - ' . $l->fornecedor_nome . ' (título ' . $grupo->pluck('fluxo_n')->implode(', ') . '): ' . $porque . '.';
+            }
+            // Débitos lançados direto no Financeiro (sem nota nem medição do Suprimentos) também precisam de autorização aprovada.
+            // Vale também para os títulos do cadastro antigo (nfc): com o parâmetro ligado, nenhum débito é baixado sem aprovação.
+            $cobertos = array_merge($linhas->pluck('fluxo_n')->all(), $pars->pluck('fluxo_n')->all());
+            $resto = array_values(array_diff($fluxoNs, array_map('intval', $cobertos)));
+            if ($resto) {
+                $rows = $db->table('fluxo')->whereIn('N', $resto)->where('Valor', '<', 0)->get(['N', 'Dpl', 'Fornecedor', 'id_nfc']);
+                $ids = [];
+                // o pedido pode ter sido gravado pela nota do cadastro antigo (LEGADO + nfc) ou pelo próprio título (MANUAL + N): vale qualquer um
+                foreach ($rows as $r) { $ids[] = self::MANUAL + (int) $r->N; if (!empty($r->id_nfc)) { $ids[] = self::LEGADO + (int) $r->id_nfc; } }
+                $stM = $ids ? self::statusDasNotas($db, $ids) : [];
+                $forn = $rows->pluck('Fornecedor')->filter()->unique()->values()->all();
+                $nomes = $forn ? $db->table('cli')->whereIn('Cod', $forn)->pluck('Razao', 'Cod')->all() : [];
+                foreach ($rows as $r) {
+                    $legado = !empty($r->id_nfc);
+                    $cand = array_values(array_filter([$stM[self::MANUAL + (int) $r->N] ?? null, $legado ? ($stM[self::LEGADO + (int) $r->id_nfc] ?? null) : null]));
+                    foreach ($cand as $c) { if (self::liberaBaixa($c)) { continue 2; } }
+                    $s = $cand[0]['situacao'] ?? null;
+                    $porque = ['PENDENTE' => 'aguarda a decisão do diretor', 'VENCIDA' => 'o pedido de autorização venceu', 'RECUSADA' => 'foi recusado pelo diretor', 'CANCELADA' => 'o pedido foi cancelado', null => 'não foi enviado para autorização'][$s] ?? 'sem aprovação';
+                    $msgs[] = 'Título ' . (trim((string) $r->Dpl) !== '' ? $r->Dpl : $r->N) . ' - ' . trim((string) ($nomes[$r->Fornecedor] ?? 'sem fornecedor')) . ' (' . ($legado ? 'cadastro antigo' : 'lançado no Financeiro') . '): ' . $porque . '.';
+                }
             }
             return $msgs;
         } catch (\Throwable $e) {
@@ -479,10 +549,46 @@ class SupAutorizacao
                     if ($s) { $out[(int) $v->N] = $s + ['nota' => '']; }
                 }
             }
+            // Títulos lançados direto no Financeiro: só entram se já tiveram pedido de autorização.
+            $resto = array_values(array_diff($fluxoNs, array_keys($out)));
+            if ($resto) {
+                $stM = self::statusDasNotas($db, array_map(fn ($v) => self::MANUAL + (int) $v, $resto));
+                foreach ($resto as $nn) {
+                    $s = $stM[self::MANUAL + (int) $nn] ?? null;
+                    if ($s) { $out[(int) $nn] = $s + ['nota' => '']; }
+                }
+            }
             return $out;
         } catch (\Throwable $e) {
             report($e);
             return [];
+        }
+    }
+
+    /**
+     * Títulos que JÁ tiveram pedido de autorização (pendente, aprovada, recusada ou vencida; pedido cancelado não conta): o filtro
+     * "ainda não enviados" do Financeiro mostra todo o resto.
+     * @return array{ns: int[], nfc: int[]}
+     */
+    public static function titulosEnviados(ConnectionInterface $db): array
+    {
+        $vazio = ['ns' => [], 'nfc' => []];
+        if (!self::disponivel($db)) { return $vazio; }
+        try {
+            $ns = []; $nfc = [];
+            $notaIds = $db->table('sup_autorizacoes')->where('situacao', '!=', 'CANCELADA')->distinct()->pluck('nota_id')->map(fn ($v) => (int) $v)->all();
+            foreach ($notaIds as $nid) {
+                if (self::ehManual($nid)) { $ns[] = $nid - self::MANUAL; }
+                elseif (self::ehLegado($nid)) { $nfc[] = $nid - self::LEGADO; }
+            }
+            $plano = array_values(array_filter($notaIds, fn ($v) => !self::ehManual($v) && !self::ehLegado($v) && !self::ehContrato($v)));
+            if ($plano) { $ns = array_merge($ns, $db->table('sup_nota_parcelas')->whereIn('nota_id', $plano)->whereNotNull('fluxo_n')->pluck('fluxo_n')->map(fn ($v) => (int) $v)->all()); }
+            $ctr = array_map(fn ($v) => $v - self::CONTRATO, array_values(array_filter($notaIds, fn ($v) => self::ehContrato($v))));
+            if ($ctr) { $ns = array_merge($ns, $db->table('sup_contrato_parcelas')->whereIn('id', $ctr)->whereNotNull('fluxo_n')->pluck('fluxo_n')->map(fn ($v) => (int) $v)->all()); }
+            return ['ns' => array_values(array_unique($ns)), 'nfc' => array_values(array_unique($nfc))];
+        } catch (\Throwable $e) {
+            report($e);
+            return $vazio;
         }
     }
 
@@ -500,6 +606,7 @@ class SupAutorizacao
             foreach ($db->table('sup_nota_parcelas as p')->join('sup_notas as n', 'n.id', '=', 'p.nota_id')->where('n.situacao', 'LANCADA')->whereNotNull('p.fluxo_n')->get(['n.id', 'p.fluxo_n']) as $l) { $porNota[(int) $l->id][] = (int) $l->fluxo_n; }
             foreach ($db->table('sup_autorizacoes')->where('nota_id', '>=', self::LEGADO)->where('nota_id', '<', self::CONTRATO)->distinct()->pluck('nota_id') as $v) { $porNota[(int) $v] = []; }
             foreach ($db->table('sup_contrato_parcelas')->whereNotNull('fluxo_n')->get(['id', 'fluxo_n']) as $l) { $porNota[self::CONTRATO + (int) $l->id][] = (int) $l->fluxo_n; }
+            foreach ($db->table('sup_autorizacoes')->where('nota_id', '>=', self::MANUAL)->distinct()->pluck('nota_id') as $v) { $porNota[(int) $v] = [(int) $v - self::MANUAL]; }   // títulos lançados direto no Financeiro
             if (!$porNota) { return $vazio; }
             $st = self::statusDasNotas($db, array_keys($porNota));
             $ns = []; $nfc = [];
@@ -578,11 +685,37 @@ class SupAutorizacao
             'orcamento' => ['linhas' => [], 'orcado' => 0.0, 'pedido' => 0.0, 'nota' => (float) $nota->valor_total, 'tem' => false]];
     }
 
+    /** Cupom fiscal já lançado no financeiro, no formato de folha de autorização (mesmo modelo da nota e da medição); sem pedido nem solicitação. */
+    public static function cupomFolha(ConnectionInterface $db, object $c): ?array
+    {
+        $fl = $c->fluxo_n ? $db->table('fluxo')->where('N', $c->fluxo_n)->first(['DataVenc', 'Valor', 'Dpl', 'CodCa', 'Desp', 'Fornecedor']) : null;
+        if (!$fl) { return null; }
+        $emp = $db->table('emp_empreendimentos')->where('id', $c->emp_id)->first(['codigo', 'nome', 'ca_cod']);
+        $valor = abs((float) $fl->Valor);
+        $doc = trim((string) $c->numero) !== '' ? trim((string) $c->numero) : 'CUP' . $c->id;
+        $forn = $c->fornecedor_nome ?: ($fl->Fornecedor ? $db->table('cli')->where('Cod', $fl->Fornecedor)->value('Razao') : '');
+        $contaId = $c->conta_id ?: $fl->Desp;
+        $caCod = $fl->CodCa ?: ($emp->ca_cod ?? null);
+        $nota = (object) [
+            'id' => 0, 'emp_id' => (int) $c->emp_id, 'numero' => $doc, 'serie' => null, 'rotulo' => 'Cupom ' . $doc, 'fornecedor_nome' => trim((string) $forn),
+            'emissao' => $c->emissao, 'entrada' => null, 'valor_total' => $valor, 'origem' => 'CUPOM', 'legado' => false, 'chave_acesso' => $c->chave_acesso,
+            'conta_id' => $contaId, 'ca_cod' => $caCod,
+        ];
+        $det = [
+            'emp' => $emp, 'conta' => $contaId ? $db->table('conta')->where('Cod', $contaId)->value('Conta') : null, 'ca' => $caCod ? $db->table('ca')->where('Cod', $caCod)->value('Ca') : null,
+            'itens' => [(object) ['descricao' => trim((string) ($c->descricao ?: 'Compra por cupom fiscal')) . ' — enviado por ' . $c->enviado_por, 'unidade' => '', 'quantidade' => 1, 'vlr_unit' => $valor, 'valor_total' => $valor, 'fora_pedido' => 0]],
+            'parcelas' => [(object) ['ordem' => 1, 'vencimento' => $fl->DataVenc, 'valor' => $valor]], 'pedidos' => [], 'solicitacoes' => [],
+            'orcamento' => ['linhas' => [], 'orcado' => 0.0, 'pedido' => 0.0, 'nota' => $valor, 'tem' => false],
+        ];
+        return ['nota' => $nota, 'det' => $det, 'aut' => null];
+    }
+
     /** Nota, pedido, solicitação e orçamento da nota, para decidir com tudo na mão. */
     public static function detalhe(ConnectionInterface $db, $nota): array
     {
         if (!empty($nota->legado)) { return self::detalheLegado($db, $nota); }
         if (($nota->origem ?? '') === 'CONTRATO') { return self::detalheContrato($db, $nota); }
+        if (($nota->origem ?? '') === 'TITULO') { return self::detalheTitulo($db, $nota); }
         $emp = $db->table('emp_empreendimentos')->where('id', $nota->emp_id)->first(['codigo', 'nome']);
         $conta = $nota->conta_id ? $db->table('conta')->where('Cod', $nota->conta_id)->value('Conta') : null;
         $ca = $nota->ca_cod ? $db->table('ca')->where('Cod', $nota->ca_cod)->value('Ca') : null;

@@ -399,7 +399,7 @@
                         .done(function () {
                             carregarPendentes().done(function () { Swal({ toast: true, position: 'top-end', type: 'success', title: 'Regime salvo', showConfirmButton: false, timer: 3000 }); });
                         })
-                        .fail(function (x) { Swal({ title: 'Atenção', text: (x.responseJSON && x.responseJSON.message) || 'Não foi possível salvar.', type: 'warning' }); });
+                        .fail(function (x) { Swal({ title: (x.responseJSON && x.responseJSON.titulo) || 'Atenção', text: (x.responseJSON && x.responseJSON.message) || 'Não foi possível salvar.', type: 'warning' }); });
                 });
             });
             $pend.on('change', '#nfeabi-todos', function () { $pend.find('tr:not(.nfe-oculta) .nfeabi-lote-item').prop('checked', this.checked); contarLote(); })

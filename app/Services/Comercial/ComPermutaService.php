@@ -3,6 +3,7 @@
 namespace App\Services\Comercial;
 
 use App\Services\Financeiro\FinReceberService;
+use App\Services\Integracao\FluxoPonte;
 use App\Services\Terreno\TerrenoException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -196,6 +197,13 @@ class ComPermutaService extends ComBase
                     $dt = (string) ($in['data_recebimento'] ?? date('Y-m-d'));
                     if (!$this->dataValida($dt) || $dt > date('Y-m-d') || $dt < $p->data_transferencia) { throw new TerrenoException('A data de recebimento deve ser válida, não futura e posterior à transferência.'); }
                     $cli = (int) $db->table('com_leads')->where('id', $db->table('com_proposta_participantes')->where('proposta_id', $p->proposta_id)->where('papel', 'COMPRADOR')->value('lead_id'))->value('cli_cod');
+                    if (!empty($p->legado_permuta_id) && $db->table('permutas')->where('id', $p->legado_permuta_id)->exists()) {
+                        // cadastrado na ativação do contrato (com entrada e saída no fluxo): só marca como recebido
+                        $lid = (int) $p->legado_permuta_id; $antesLeg = $db->table('permutas')->where('id', $lid)->first(['situacao', 'data_entrega']);
+                        $db->table('permutas')->where('id', $lid)->update(['situacao' => 'Recebido', 'data_entrega' => $dt, 'updated_at' => now()]);
+                        $desfazer(function () use ($lid, $antesLeg) { $this->db()->table('permutas')->where('id', $lid)->update(['situacao' => $antesLeg->situacao, 'data_entrega' => $antesLeg->data_entrega]); });
+                        $up += ['data_recebimento' => $dt, 'situacao' => 'RECEBIDA']; $hist = 'PERMUTA: BEM RECEBIDO (CADASTRO DA ATIVAÇÃO)'; $msg = ' Cadastro de permutas atualizado para Recebido.'; break;
+                    }
                     try {
                         $leg = app(\App\Services\Permuta\PermutaService::class)->criar(['tipo_bem' => $cfg['tipo_bem_legado'][$p->tipo_bem], 'situacao' => 'Recebido', 'descricao' => $p->descricao, 'identificacao' => $p->identificacao, 'data_entrega' => $dt, 'valor' => (float) $p->valor_aprovado, 'cod_cliente' => $cli ?: null, 'observacoes' => 'Recebido em permuta ' . $p->numero . ' (contrato ' . ($db->table('com_contratos')->where('id', $p->contrato_id)->value('numero') ?: '—') . ')']);
                     } catch (\App\Services\Permuta\PermutaException $e) { throw new TerrenoException(array_merge(['O cadastro de patrimônio recusou o bem:'], $e->erros())); }
@@ -243,6 +251,62 @@ class ComPermutaService extends ComBase
             $this->registrar($empId, 'PERMUTA: CONTRATO ATIVADO, AGUARDA TRANSFERÊNCIA', ['situacao' => 'APROVADA'], ['contrato_id' => $contratoId, 'condicao' => $p->condicao_transferencia], null, null, null, 'PERMUTA', (int) $p->id, 'FLUXO:contrato');
         }
         return $ps->count();
+    }
+
+    /** Bens do contrato que entram no fluxo na ativação (já aprovados, ainda sem lançamento). */
+    public function bensParaFluxo(int $propostaId)
+    {
+        return $this->db()->table('com_permutas')->where('proposta_id', $propostaId)->whereIn('situacao', ['APROVADA', 'TRANSFERENCIA'])->where('valor_aprovado', '>', 0)->get();
+    }
+
+    /** Pendências que impedem lançar a permuta na ativação (conta de saída do bem). */
+    public function pendenciasFluxo(int $propostaId): array
+    {
+        $p = [];
+        foreach ($this->bensParaFluxo($propostaId) as $b) {
+            if (empty($b->conta_saida_id)) { $p[] = 'Permuta ' . $b->numero . ': informe a conta de saída do bem em Formas de pagamento › aba Permuta.'; }
+            elseif (!$this->db()->table('conta')->where('Cod', (int) $b->conta_saida_id)->exists()) { $p[] = 'Permuta ' . $b->numero . ': a conta de saída ' . $b->conta_saida_id . ' não existe no plano de contas.'; }
+        }
+        return $p;
+    }
+
+    /**
+     * Ativação do contrato: para cada bem em permuta lança no fluxo a ENTRADA (receita da venda, crédito) e a SAÍDA
+     * (conta de saída do bem, débito), ambas já baixadas na data de entrega, e registra o bem no cadastro de permutas,
+     * como a tela financeira da unidade faz ao gravar. Idempotente por bem (FluxoPonte: PE/PS + id do bem).
+     */
+    public function lancarFluxoAtivacao(int $empId, $c, $e, int $cliCod, callable $desfazer): array
+    {
+        $db = $this->db(); $cfg = config('comercial');
+        $conta = (int) $cfg['conta_receita_venda'];
+        $unidade = $db->table('emp_unidades')->where('id', $c->unidade_id)->value('numero');
+        $colsLeg = array_flip($db->getSchemaBuilder()->getColumnListing('permutas'));
+        $out = [];
+        foreach ($this->bensParaFluxo((int) $c->proposta_id) as $b) {
+            $v = round((float) $b->valor_aprovado, 2);
+            $data = $b->prazo_transferencia ?: date('Y-m-d');
+            $ref = $b->referencia ?: ('Contrato ' . $c->numero . ' - unidade ' . $unidade);
+            $base = ['NF' => (int) $c->id, 'Fornecedor' => $cliCod, 'DataCom' => date('Y-m-d'), 'DataVenc' => $data, 'DataVencBaixa' => $data, 'DataPagto' => $data, 'CodCa' => (int) $e->ca_cod, 'Lanc' => 'CONTA'];
+            $ent = FluxoPonte::de($db)->lancar('COM_PERMUTA_ENTRADA', 'PE' . $b->id, $base + ['Dpl' => mb_substr('C' . $c->id . '/PMT-E', 0, 13), 'Desp' => $conta, 'Valor' => $v, 'ValorVenc' => $v, 'ValorPagto' => $v,
+                'Obs' => mb_substr('permuta ' . $b->numero . ' - contrato ' . $c->numero, 0, 199), 'Tipo' => 'CRÉDITO', 'CodSerie' => 1], $desfazer, (int) $c->emp_id);
+            $sai = FluxoPonte::de($db)->lancar('COM_PERMUTA_SAIDA', 'PS' . $b->id, $base + ['Dpl' => mb_substr('C' . $c->id . '/PMT-S', 0, 13), 'Desp' => (int) $b->conta_saida_id, 'Valor' => -$v, 'ValorVenc' => -$v, 'ValorPagto' => -$v,
+                'Obs' => mb_substr('permuta ' . $b->descricao . ' referente a Venda ' . $ref, 0, 199), 'Tipo' => 'DÉBITO', 'CodSerie' => 2], $desfazer, (int) $c->emp_id);
+            $lid = (int) ($b->legado_permuta_id ?? 0);
+            if (!$lid) {
+                $leg = ['cod_cliente' => $cliCod ?: null, 'centro_custo' => (int) $e->ca_cod, 'nf' => (int) $c->id, 'data_permuta' => date('Y-m-d'), 'valor' => $v, 'tipo_bem' => $cfg['tipo_bem_legado'][$b->tipo_bem] ?? 'Outro',
+                    'descricao' => mb_substr((string) $b->descricao, 0, 255), 'identificacao' => $b->identificacao, 'cartorio' => $b->cartorio ?? null, 'endereco' => $b->localizacao, 'data_entrega' => $data,
+                    'situacao' => $b->situacao_bem ?: 'Pendente de recebimento', 'conta_entrada' => $conta, 'conta_saida' => (int) $b->conta_saida_id, 'fluxo_entrada_id' => $ent, 'fluxo_saida_id' => $sai, 'valor_atual' => $v,
+                    'observacoes' => trim(($b->observacoes ?? '') . ' (permuta ' . $b->numero . ', contrato ' . $c->numero . ')'), 'usuario' => $this->usuario(), 'created_at' => now(), 'updated_at' => now()];
+                $lid = (int) $db->table('permutas')->insertGetId(array_intersect_key($leg, $colsLeg));
+                $desfazer(function () use ($db, $lid) { foreach (['permuta_historicos', 'permuta_dados'] as $t) { try { $db->table($t)->where('permuta_id', $lid)->delete(); } catch (\Throwable $x) { } } $db->table('permutas')->where('id', $lid)->delete(); });
+                if (isset($colsLeg['codigo'])) { $db->table('permutas')->where('id', $lid)->update(['codigo' => 'PMT-' . str_pad((string) $lid, 6, '0', STR_PAD_LEFT)]); }
+                try { $db->table('permuta_historicos')->insert(['permuta_id' => $lid, 'acao' => 'CADASTRO AUTOMÁTICO PELA ATIVAÇÃO DO CONTRATO', 'dados_novos' => json_encode(['entrada' => $ent, 'saida' => $sai, 'valor' => $v, 'contrato' => $c->numero], JSON_UNESCAPED_UNICODE), 'usuario' => $this->usuario()]); } catch (\Throwable $x) { }
+                $db->table('com_permutas')->where('id', $b->id)->update(['legado_permuta_id' => $lid, 'updated_at' => now()]);
+            }
+            $this->registrar($empId, 'PERMUTA: ENTRADA E SAÍDA LANÇADAS NO FLUXO', null, ['entrada' => $ent, 'saida' => $sai, 'valor' => $v, 'conta_saida' => (int) $b->conta_saida_id, 'cadastro_permutas' => $lid], null, null, null, 'PERMUTA', (int) $b->id, 'FLUXO:contrato');
+            $out[] = ['permuta' => $b->numero, 'entrada' => $ent, 'saida' => $sai, 'valor' => $v, 'legado' => $lid];
+        }
+        return $out;
     }
 
     public function listar(int $empId): array

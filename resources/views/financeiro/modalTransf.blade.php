@@ -41,7 +41,7 @@
                         </div>
                         <div class="form-group col-md-3">
                             Valor Baixa:
-                            <input type="number" step="any" class="form-control alinhaDireita" id="tValorPagto" name="tValorPagto" value="" required>
+                            <input type="text" inputmode="decimal" data-money="2" autocomplete="off" class="form-control alinhaDireita" id="tValorPagto" name="tValorPagto" value="" placeholder="0,00" required>
                         </div>
 
                     </div>

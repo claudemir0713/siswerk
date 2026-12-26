@@ -10,6 +10,7 @@ use App\Services\Comercial\ComCrmService;
 use App\Services\Comercial\ComPropostaService;
 use App\Services\Comercial\ComReservaService;
 use App\Services\Comercial\ComIndiceService;
+use App\Services\Comercial\ComLegadoContratoService;
 use App\Services\Comercial\ComLegadoService;
 use App\Services\Comercial\ComPermissao;
 use App\Services\Comercial\ComPermutaService;
@@ -49,6 +50,21 @@ class ComercialController extends Controller
         abort_unless(BaseEmpresa::valida((string) session('base')) && ComPermissao::empresaValida() && ComPermissao::menuLiberado($rota), 403, 'Você não tem permissão para acessar esta tela nesta empresa.');
     }
 
+    /** Complemento da mensagem quando a minuta foi atualizada sozinha. */
+    private function msgMinuta($svc): string
+    {
+        $m = $svc->ultimaMinuta ?? ['versao' => null];
+        if (empty($m['versao'])) { return ''; }
+        return ' Minuta atualizada automaticamente (versão ' . $m['versao'] . ').' . (!empty($m['ajuste_perdido']) ? ' Atenção: a versão anterior tinha ajuste manual no texto; refaça o ajuste se ainda for necessário.' : '');
+    }
+
+    /** Contas de saída da permuta (mesma lista da tela financeira da unidade). */
+    private function contasSaida(): array
+    {
+        try { return array_map(function ($x) { return ['id' => (int) $x->Cod, 'nome' => $x->Cod . ' - ' . $x->Conta]; }, \Illuminate\Support\Facades\DB::connection(session('base'))->select("SELECT Cod, UPPER(TRIM(Conta)) Conta FROM conta WHERE Debito = -1 OR Cod = 104 ORDER BY Conta")); }
+        catch (\Throwable $e) { return []; }
+    }
+
     private function tela(bool $permissoes)
     {
         $c = 'comercial';
@@ -67,9 +83,12 @@ class ComercialController extends Controller
                 'tiposBemPermuta' => config($c . '.tipos_bem_permuta'), 'situacoesPermuta' => config($c . '.situacoes_permuta'), 'tiposDocPermuta' => config($c . '.tipos_doc_permuta'), 'docsObrigatoriosPermuta' => config($c . '.docs_obrigatorios_permuta'), 'condicoesTransferencia' => config($c . '.condicoes_transferencia'),
                 'situacoesUnidade' => config($c . '.situacoes_unidade'), 'situacoesTabela' => config($c . '.situacoes_tabela'), 'finalidades' => config($c . '.finalidades'), 'tiposRegra' => config($c . '.tipos_regra'),
                 'modosRegra' => config($c . '.modos_regra'), 'tiposComplemento' => config($c . '.tipos_complemento'), 'situacoesComplemento' => config($c . '.situacoes_complemento'),
+                'contasSaida' => $this->contasSaida(),
                 'transicoes' => config($c . '.transicoes_manuais'), 'bloqueadores' => config($c . '.bloqueadores_tabela'), 'acoes' => config($c . '.acoes'),
             ],
             'permissoes' => ComPermissao::todas(), 'admin' => ComPermissao::podeAdministrar(), 'abrirPermissoes' => $permissoes, 'podeLegado' => ComPermissao::pode('consultar_legado'),
+            // emissão da NF-e ABI direto do contrato (quem tem a tela de NF-e ABI liberada no menu)
+            'nfeabi' => \App\Services\Financeiro\FinanceiroEscopo::pode('nfeabi.index') ? url('nfeabi/contrato') : null,
         ]);
     }
 
@@ -276,12 +295,46 @@ class ComercialController extends Controller
         });
     }
 
+    /** Documento da proposta em PDF (papel timbrado), a partir do modelo vigente. */
+    public function propostaDocumento(\App\Services\Comercial\ComPropostaDocumento $svc, $id, $pid)
+    {
+        try {
+            abort_unless(ComPermissao::empresaValida(), 403);
+            return $svc->pdf((int) $id, (int) $pid);
+        } catch (TerrenoException $e) {
+            abort($e->getCode() >= 400 ? $e->getCode() : 404);
+        }
+    }
+
+    public function propostaModelo(\App\Services\Comercial\ComPropostaDocumento $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) { return ['modelo' => $svc->carregar((int) $id)]; });
+    }
+
+    public function propostaModeloSalvar(Request $r, \App\Services\Comercial\ComPropostaDocumento $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return ['message' => 'Modelo salvo.'] + $svc->salvar((int) $id, (string) $r->input('conteudo')); });
+    }
+
+    public function propostaModeloRestaurar(\App\Services\Comercial\ComPropostaDocumento $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) { $svc->restaurar((int) $id); return ['message' => 'Modelo padrão restaurado.']; });
+    }
+
+    public function propostaModeloPrevia(Request $r, \App\Services\Comercial\ComPropostaDocumento $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return $svc->previa((int) $id, (int) $r->input('proposta'), (string) $r->input('conteudo')); });
+    }
+
     public function propostaAcao(Request $r, ComPropostaService $svc, $id, $pid)
     {
         return $this->executar(function () use ($r, $svc, $id, $pid) {
             $id = (int) $id; $pid = (int) $pid;
             switch ((string) $r->input('acao')) {
-                case 'enviar': $svc->enviar($id, $pid); return ['message' => 'Proposta enviada. A validade e as alçadas foram conferidas.'];
+                case 'enviar': $avisos = $svc->enviar($id, $pid); return ['message' => 'Proposta enviada. Agora ela aguarda a aprovação.', 'avisos' => $avisos];
+                case 'aprovar': $svc->decidirFinal($id, $pid, 'aprovar', $r->input('justificativa')); return $this->msgAprovada($svc->reservarAposAprovacao($id, $pid));
+                case 'recusar': $svc->decidirFinal($id, $pid, 'recusar', $r->input('motivo')); return ['message' => 'Proposta recusada; a unidade foi liberada.'];
+                case 'excluir': $svc->excluir($id, $pid); return ['message' => 'Proposta excluída.'];
                 case 'cancelar': $svc->cancelar($id, $pid, $r->input('motivo')); return ['message' => 'Proposta cancelada.'];
                 case 'duplicar': return ['message' => 'Nova proposta criada em rascunho.', 'id' => $svc->duplicar($id, $pid)];
             }
@@ -289,11 +342,20 @@ class ComercialController extends Controller
         });
     }
 
+    /** Mensagem da aprovação da proposta (com a reserva automática, quando feita). */
+    private function msgAprovada(array $res): array
+    {
+        if ($res['reserva'] !== null) { return ['message' => 'Proposta aprovada e unidade reservada (' . $res['reserva'] . '). Falta registrar o sinal e os documentos para a análise cadastral e o contrato.', 'reserva_id' => $res['reserva_id']]; }
+        return ['message' => 'Proposta aprovada.', 'avisos' => $res['avisos']];
+    }
+
     public function propostaDecidir(Request $r, ComPropostaService $svc, $id, $aid)
     {
         return $this->executar(function () use ($r, $svc, $id, $aid) {
             $svc->decidir((int) $id, (int) $aid, (string) $r->input('decisao'), $r->input('justificativa'));
-            return ['message' => $r->input('decisao') === 'aprovar' ? 'Alçada aprovada.' : 'Alçada recusada; proposta devolvida.'];
+            if ($r->input('decisao') !== 'aprovar') { return ['message' => 'Alçada recusada; proposta devolvida.']; }
+            $res = $svc->reservarAposAprovacao((int) $id, $svc->propostaDaAprovacao((int) $id, (int) $aid));
+            return $res['reserva'] !== null || $res['avisos'] ? $this->msgAprovada($res) : ['message' => 'Alçada aprovada.'];
         });
     }
 
@@ -320,15 +382,19 @@ class ComercialController extends Controller
         });
     }
 
-    public function reservaAcao(Request $r, ComReservaService $svc, $id, $rid)
+    public function reservaAcao(Request $r, ComReservaService $svc, ComContratoService $contratos, $id, $rid)
     {
-        return $this->executar(function () use ($r, $svc, $id, $rid) {
+        return $this->executar(function () use ($r, $svc, $contratos, $id, $rid) {
             $id = (int) $id; $rid = (int) $rid;
             switch ((string) $r->input('acao')) {
                 case 'sinal': $svc->registrarSinal($id, $rid, $r->all()); return ['message' => 'Sinal registrado e vinculado à reserva.'];
                 case 'prorrogar': $svc->prorrogar($id, $rid, $r->input('vencimento'), $r->input('justificativa')); return ['message' => 'Reserva prorrogada.'];
                 case 'iniciar_analise': $svc->iniciarAnalise($id, $rid); return ['message' => 'Reserva enviada à análise cadastral.'];
-                case 'aprovar_analise': $svc->decidirAnalise($id, $rid, 'aprovar', $r->input('observacao')); return ['message' => 'Análise cadastral aprovada.'];
+                case 'aprovar_analise':
+                    $svc->decidirAnalise($id, $rid, 'aprovar', $r->input('observacao'));
+                    $c = $contratos->criarAposAnalise($id, $rid);
+                    if ($c['contrato'] !== null) { return ['message' => 'Análise cadastral aprovada e contrato criado (' . $c['contrato'] . ').', 'contrato_id' => $c['contrato_id']]; }
+                    return ['message' => 'Análise cadastral aprovada.', 'avisos' => $c['avisos']];
                 case 'reprovar_analise': $svc->decidirAnalise($id, $rid, 'reprovar', $r->input('observacao')); return ['message' => 'Análise reprovada; a reserva voltou a ativa.'];
                 case 'bloquear_liberacao': $svc->bloquearLiberacao($id, $rid, true, $r->input('motivo')); return ['message' => 'Liberação automática bloqueada para esta reserva.'];
                 case 'liberar_liberacao': $svc->bloquearLiberacao($id, $rid, false, null); return ['message' => 'Liberação automática restabelecida.'];
@@ -371,13 +437,25 @@ class ComercialController extends Controller
         return $this->executar(function () use ($r, $svc, $id, $cid) {
             $id = (int) $id; $cid = (int) $cid;
             switch ((string) $r->input('acao')) {
-                case 'atualizar': $svc->atualizar($id, $cid, $r->all()); return ['message' => 'Contrato atualizado.'];
-                case 'minuta': return ['message' => 'Minuta gerada (versão ' . $svc->gerarMinuta($id, $cid) . ').'];
+                case 'atualizar': $in = $r->all(); if ($r->boolean('partes_alterar')) { $in['partes'] = (array) $r->input('partes', []); } $svc->atualizar($id, $cid, $in); return ['message' => 'Contrato atualizado.' . $this->msgMinuta($svc), 'minuta_versao' => $svc->ultimaMinuta['versao']];
+                case 'minuta': $ver = $svc->gerarMinuta($id, $cid); return ['message' => 'Minuta gerada (versão ' . $ver . ').', 'versao' => $ver];
+                case 'minuta_salvar': $ver = $svc->salvarMinuta($id, $cid, (string) $r->input('texto'), $r->input('motivo')); return ['message' => 'Minuta ajustada (versão ' . $ver . ').', 'versao' => $ver];
+                case 'parcelas_editar': $n = $svc->editarParcelas($id, $cid, (array) $r->input('parcelas', []), $r->input('motivo'), $r->only(['competencia_base', 'indice_ate', 'indice_apos', 'data_chaves_prevista']) + ($r->has('permutas_enviadas') ? ['permutas' => (array) $r->input('permutas', [])] : [])); return ['message' => 'Formas de pagamento atualizadas (' . $n . ' parcelas).' . $this->msgMinuta($svc), 'minuta_versao' => $svc->ultimaMinuta['versao']];
                 case 'enviar': $svc->enviarAssinatura($id, $cid); return ['message' => 'Contrato enviado para assinatura. O conteúdo foi congelado.'];
-                case 'ativar': $x = $svc->ativar($id, $cid); return ['message' => 'Contrato ativado: unidade vendida, ' . $x['recebiveis']['criados'] . ' recebível(is) gerado(s) e comissão prevista.'];
+                case 'ativar': $x = $svc->ativar($id, $cid); $pf = $x['permuta_fluxo'] ?? []; return ['message' => 'Contrato ativado: unidade vendida, ' . $x['recebiveis']['criados'] . ' recebível(is) gerado(s) e comissão prevista.' . ($pf ? ' Permuta lançada no fluxo: ' . implode('; ', array_map(function ($q) { return $q['permuta'] . ' entrada #' . $q['entrada'] . ' e saída #' . $q['saida'] . ' (R$ ' . number_format($q['valor'], 2, ',', '.') . ')'; }, $pf)) . '.' : '')];
                 case 'cancelar': $svc->cancelar($id, $cid, $r->input('motivo')); return ['message' => 'Contrato cancelado.'];
+                case 'reabrir': $svc->reabrir($id, $cid, $r->input('motivo')); return ['message' => 'Contrato reaberto para alteração. A minuta enviada foi preservada; as mudanças vão gerar a versão nova.'];
             }
             throw new TerrenoException('Ação inválida.');
+        });
+    }
+
+    public function assinaturaTodas(Request $r, ComContratoService $svc, $id, $cid)
+    {
+        return $this->executar(function () use ($r, $svc, $id, $cid) {
+            if (!$r->hasFile('arquivo')) { throw new TerrenoException('Anexe o contrato assinado em PDF.'); }
+            $n = $svc->registrarTodas((int) $id, (int) $cid, $r->input('data'), $r->file('arquivo'));
+            return ['message' => 'Contrato assinado importado: ' . $n . ' assinatura(s) registrada(s). Agora o contrato pode ser ativado.'];
         });
     }
 
@@ -401,6 +479,72 @@ class ComercialController extends Controller
         return \Illuminate\Support\Facades\Storage::disk('local')->download($a->caminho, $a->nome_arquivo);
     }
 
+    /* ----------------------------------------------------------------- modelo da minuta do contrato */
+
+    public function contratoModelo(\App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) { return ['modelo' => $svc->carregar((int) $id)]; });
+    }
+
+    public function contratoModeloSalvar(Request $r, \App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return ['message' => 'Modelo da minuta salvo.'] + $svc->salvar((int) $id, (string) $r->input('conteudo')); });
+    }
+
+    public function contratoModeloRestaurar(\App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) { $svc->restaurar((int) $id); return ['message' => 'Modelo padrão da minuta restaurado.']; });
+    }
+
+    public function contratoModeloPrevia(Request $r, \App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return $svc->previa((int) $id, (int) $r->input('contrato'), (string) $r->input('conteudo')); });
+    }
+
+    /** Prévias em PDF (abertas numa nova aba por formulário POST): modelo com os dados de um contrato, ou a minuta ajustada antes de salvar. */
+    public function contratoModeloPreviaPdf(Request $r, \App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->pdfOuErro(function () use ($r, $svc, $id) { return $svc->previaPdf((int) $id, (int) $r->input('contrato'), (string) $r->input('conteudo')); });
+    }
+
+    public function contratoMinutaPreviaPdf(Request $r, ComContratoService $svc, $id, $cid)
+    {
+        return $this->pdfOuErro(function () use ($r, $svc, $id, $cid) { return $svc->minutaPreviaPdf((int) $id, (int) $cid, (string) $r->input('texto')); });
+    }
+
+    private function pdfOuErro(callable $f)
+    {
+        try {
+            abort_unless(ComPermissao::empresaValida(), 403);
+            return $f();
+        } catch (TerrenoException $e) {
+            $msg = method_exists($e, 'erros') ? implode(' ', (array) $e->erros()) : $e->getMessage();
+            return response('<!DOCTYPE html><meta charset="utf-8"><title>Prévia</title><p style="font-family:sans-serif;padding:24px">' . e($msg ?: 'Não foi possível gerar a prévia.') . '</p>', $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 422);
+        }
+    }
+
+    public function contratoModeloImportar(Request $r, \App\Services\Comercial\ComContratoModelo $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) { return ['message' => 'Contrato lido. Revise o modelo antes de salvar.'] + $svc->importarPdf((int) $id, $r->file('arquivo')); });
+    }
+
+    public function contratoMinutaTexto(ComContratoService $svc, Request $r, $id, $cid)
+    {
+        return $this->executar(function () use ($svc, $r, $id, $cid) { return $svc->minutaTexto((int) $id, (int) $cid, (int) $r->query('v', 0)); });
+    }
+
+    /** Valor publicado de um índice numa competência (ex.: CUB-SC em 2026-12), para conferência na tela. */
+    public function indiceConsulta(Request $r, \App\Services\Comercial\ComIndiceService $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) {
+            abort_unless(ComPermissao::empresaValida(), 403);
+            $cod = (string) $r->query('codigo'); $comp = (string) $r->query('comp');
+            if ($cod === '' || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $comp)) { return ['valor' => null, 'origem' => 'informe o índice e o mês']; }
+            [$v, $pct, $origem] = $svc->valor($cod, $comp);
+            return ['valor' => $v, 'percentual' => $pct, 'origem' => $origem];
+        });
+    }
+
     public function contratoMinuta(ComContratoService $svc, $id, $cid, $v)
     {
         try {
@@ -409,7 +553,7 @@ class ComercialController extends Controller
         } catch (TerrenoException $e) {
             abort($e->getCode() >= 400 ? $e->getCode() : 404);
         }
-        return \App\Support\PdfSaida::texto((string) $t, 'Minuta V' . (int) $v . ' — contrato ' . (int) $cid, 'minuta-contrato-' . (int) $cid . '-v' . (int) $v . '.pdf');
+        return \App\Support\PdfSaida::contrato((string) $t, 'Minuta V' . (int) $v . ' — contrato ' . (int) $cid, 'minuta-contrato-' . (int) $cid . '-v' . (int) $v . '.pdf', false, []);
     }
     /* ----------------------------------------------------------------- indices e reajustes */
 
@@ -455,6 +599,16 @@ class ComercialController extends Controller
         return $this->executar(function () use ($r, $svc, $id, $cid) {
             $svc->registrarEvento((int) $id, (int) $cid, $r->all());
             return ['message' => 'Evento de transição registrado.'];
+        });
+    }
+
+    /** Entrega das chaves: simula (acao=simular) ou aplica a conversão das parcelas abertas para o índice após as chaves. */
+    public function entregaChaves(Request $r, $id, $cid)
+    {
+        return $this->executar(function () use ($r, $id, $cid) {
+            $svc = app(\App\Services\Comercial\ComChavesService::class);
+            $data = (string) $r->input('data', '');
+            return $r->input('acao') === 'aplicar' ? $svc->aplicar((int) $id, (int) $cid, $data, $r->input('observacao')) : $svc->simular((int) $id, (int) $cid, $data);
         });
     }
 
@@ -678,6 +832,36 @@ class ComercialController extends Controller
         return $this->executar(function () use ($svc) {
             $x = $svc->sincronizarTitulos();
             return ['message' => 'Retrato dos títulos: ' . $x['criados'] . ' novo(s), ' . $x['atualizados'] . ' atualizado(s), ' . $x['inalterados'] . ' sem mudança.'] + $x;
+        });
+    }
+
+    /* ----------------------------------------------------------------- contratos da base histórica (cadastro antigo) */
+
+    public function legadoContratosAnalisar(ComLegadoContratoService $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) {
+            return ['analise' => $svc->analisar((int) $id), 'pode_gerar' => ComPermissao::pode('contratos_legado')];
+        });
+    }
+
+    public function legadoContratosConferir(ComLegadoContratoService $svc, $id)
+    {
+        return $this->executar(function () use ($svc, $id) {
+            return $svc->conferir((int) $id);
+        });
+    }
+
+    public function legadoContratosGerar(Request $r, ComLegadoContratoService $svc, $id)
+    {
+        return $this->executar(function () use ($r, $svc, $id) {
+            return $svc->gerar((int) $id, array_map('intval', (array) $r->input('reservas', [])), (array) $r->input('valores', []));
+        });
+    }
+
+    public function legadoContratoDesfazer(Request $r, ComLegadoContratoService $svc, $id, $cid)
+    {
+        return $this->executar(function () use ($r, $svc, $id, $cid) {
+            return $svc->desfazer((int) $id, (int) $cid, $r->input('motivo'));
         });
     }
 

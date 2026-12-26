@@ -6,16 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Services\Financeiro\FinanceiroEscopo;
 use App\Services\Fiscal\SefazDistribuicaoService;
 use App\Services\Nfeabi\NfeAbiAssinador;
+use App\Services\Nfeabi\NfeAbiContrato;
 use App\Services\Nfeabi\NfeAbiDanfe;
+use App\Services\Nfeabi\NfeAbiForaDoAr;
 use App\Services\Nfeabi\NfeAbiService;
 use App\Services\Nfeabi\NfeAbiWebService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-/** Telas de NF-e ABI: notas, configuração fiscal e a emissão a partir da unidade. Regras em App\Services\Nfeabi. */
+/**
+ * Telas de NF-e ABI: notas, configuração fiscal e a emissão a partir da unidade legada (reservas) ou do contrato do
+ * Comercial (com_contratos, nota com contrato_id). Regras em App\Services\Nfeabi.
+ */
 class NfeAbiController extends Controller
 {
-    public function __construct(private NfeAbiService $nfe)
+    public function __construct(private NfeAbiService $nfe, private NfeAbiContrato $ctr)
     {
     }
 
@@ -24,8 +30,8 @@ class NfeAbiController extends Controller
         'empresa' => [
             'razao' => ['Razão social', 8, 255], 'cnpj' => ['CNPJ', 4, 20],
             'endereco' => ['Endereço', 6, 255], 'numero' => ['Número', 2, 20], 'complemento' => ['Complemento', 4, 60],
-            'bairro' => ['Bairro', 4, 50], 'cidade' => ['Cidade', 6, 100], 'uf' => ['UF', 2, 2],
-            'cep' => ['CEP', 3, 15], 'cod_municipio_ibge' => ['Código IBGE do município', 3, 7],
+            'bairro' => ['Bairro', 3, 50], 'cidade' => ['Cidade', 3, 100], 'uf' => ['UF', 1, 2],
+            'cep' => ['CEP', 3, 15], 'cod_municipio_ibge' => ['Código IBGE', 2, 7],
         ],
         'cli' => [
             'Razao' => ['Nome', 8, 50], 'Cnpj' => ['CPF ou CNPJ', 4, 20],
@@ -39,7 +45,7 @@ class NfeAbiController extends Controller
             'cnpj_ca' => ['CNPJ do empreendimento', 3, 50],
             'indicador_incorporacao' => ['Venda por incorporação', 5, 1], 'cno' => ['CNO (cadastro da obra)', 2, 20], 'cib' => ['CIB do terreno', 2, 20],
             'endereco' => ['Endereço da obra', 6, 255], 'end_numero' => ['Número do endereço', 2, 20], 'bairro' => ['Bairro', 4, 255],
-            'cidade' => ['Cidade', 5, 255], 'uf' => ['UF', 1, 2], 'cep' => ['CEP', 3, 15], 'cod_municipio_ibge' => ['Código IBGE', 3, 7],
+            'cidade' => ['Cidade', 4, 255], 'uf' => ['UF', 1, 2], 'cep' => ['CEP', 3, 15], 'cod_municipio_ibge' => ['Código IBGE', 2, 7],
         ],
     ];
 
@@ -118,15 +124,60 @@ class NfeAbiController extends Controller
 
     private function listarNotas()
     {
-        return $this->nfe->db()->table('nfeabi_notas as n')
-            ->leftJoin('reservas as r', 'r.Id', '=', 'n.id_reserva')
-            ->leftJoin('ca', 'ca.Cod', '=', 'r.centro_custo')
-            ->leftJoin('reservas_registro as g', 'g.id', '=', 'n.id_registro')
-            ->orderByDesc('n.id')
-            ->get(['n.id', 'n.id_reserva', 'n.serie', 'n.numero', 'n.ambiente', 'n.situacao', 'n.valor', 'n.updated_at',
-                'r.no_apto', 'ca.Ca as empreendimento', 'g.descricao as imovel', 'g.matricula',
+        return $this->notasComUnidade()->orderByDesc('n.id')
+            ->get(array_merge(['n.id', 'n.id_reserva', 'n.serie', 'n.numero', 'n.ambiente', 'n.situacao', 'n.valor', 'n.updated_at'], $this->colunasUnidade(), [
                 // recebimentos já informados à SEFAZ nesta nota (eventos de pagamento aceitos)
-                \Illuminate\Support\Facades\DB::raw("(select count(*) from nfeabi_eventos ev where ev.id_nota = n.id and ev.tipo = '112310' and ev.cstat <> 'ENV') as informados")]);
+                DB::raw("(select count(*) from nfeabi_eventos ev where ev.id_nota = n.id and ev.tipo = '112310' and ev.cstat <> 'ENV') as informados")]));
+    }
+
+    /** nfeabi_notas (n) com empreendimento e unidade, seja a nota da unidade legada ou do contrato do Comercial. */
+    private function notasComUnidade()
+    {
+        $q = $this->nfe->db()->table('nfeabi_notas as n')
+            ->leftJoin('reservas as r', 'r.Id', '=', 'n.id_reserva')
+            ->leftJoin('reservas_registro as g', 'g.id', '=', 'n.id_registro');
+        if (! $this->ctr->disponivel()) return $q->leftJoin('ca', 'ca.Cod', '=', 'r.centro_custo');
+
+        return $q->leftJoin('com_contratos as ct', 'ct.id', '=', 'n.contrato_id')
+            ->leftJoin('emp_unidades as eu', 'eu.id', '=', 'ct.unidade_id')
+            ->leftJoin('emp_empreendimentos as ee', 'ee.id', '=', 'ct.emp_id')
+            ->leftJoin('nfeabi_contratos as nc', 'nc.contrato_id', '=', 'n.contrato_id')
+            ->leftJoin('ca', 'ca.Cod', '=', DB::raw('COALESCE(r.centro_custo, ee.ca_cod)'));
+    }
+
+    /** Colunas no_apto, empreendimento, imovel, matricula e contrato_id/contrato_numero de notasComUnidade(). */
+    private function colunasUnidade(): array
+    {
+        if (! $this->ctr->disponivel()) {
+            return ['r.no_apto', 'ca.Ca as empreendimento', 'g.descricao as imovel', 'g.matricula', DB::raw('NULL as contrato_id'), DB::raw('NULL as contrato_numero')];
+        }
+
+        return [DB::raw('COALESCE(r.no_apto, eu.numero) as no_apto'), DB::raw('COALESCE(ca.Ca, ee.nome) as empreendimento'),
+            DB::raw('COALESCE(g.descricao, nc.tipo_imovel) as imovel'), DB::raw('COALESCE(g.matricula, nc.matricula) as matricula'),
+            'n.contrato_id', 'ct.numero as contrato_numero'];
+    }
+
+    /** A "unidade" que o cálculo do pagamento usa (empreendimento e redutores), para nota de unidade ou de contrato. */
+    private function unidadeDaNota(object $nota): ?object
+    {
+        if (! empty($nota->contrato_id)) return $this->ctr->carregar((int) $nota->contrato_id)['unidade'];
+
+        return $this->nfe->db()->table('reservas')->where('Id', $nota->id_reserva)->first();
+    }
+
+    /** Confere de novo os dados de um rascunho: [conferência de montar(), chave da nota para gravarRascunho()] ou null se o imóvel sumiu. */
+    private function conferirNota(object $nota): ?array
+    {
+        if (! empty($nota->contrato_id)) {
+            $c = $this->ctr->carregar((int) $nota->contrato_id);
+
+            return [$this->nfe->montar($c['unidade'], $c['registro'], (array) json_decode((string) $nota->parcelas, true), $c['clientes']), ['contrato_id' => (int) $nota->contrato_id]];
+        }
+        [$unidade, $registros] = $this->carregar((int) $nota->id_reserva, (int) $nota->id_registro);
+        $registro = $registros->firstWhere('id', $nota->id_registro);
+        if (! $registro) return null;
+
+        return [$this->nfe->montar($unidade, $registro, (array) json_decode((string) $nota->parcelas, true)), ['id_reserva' => (int) $nota->id_reserva, 'id_registro' => (int) $registro->id]];
     }
 
     public function configuracao(SefazDistribuicaoService $certificados)
@@ -235,8 +286,11 @@ class NfeAbiController extends Controller
         ] + $this->pendencias($unidade, $conferencia['faltas']));
     }
 
-    /** Para cada item que falta, onde preencher: um modal desta tela (ou a configuração). */
-    private function pendencias(object $unidade, array $faltas): array
+    /**
+     * Para cada item que falta, onde preencher: um modal desta tela (ou a configuração).
+     * $clientes: venda pelo contrato (compradores do contrato); null = compradores da unidade legada.
+     */
+    private function pendencias(object $unidade, array $faltas, ?array $clientes = null): array
     {
         $db = $this->nfe->db();
         $modais = [];
@@ -247,11 +301,16 @@ class NfeAbiController extends Controller
             foreach (self::CAMPOS[$grupo] as $nome => [$rotulo, $col, $max]) {
                 $campos[$nome] = ['rotulo' => $rotulo, 'col' => $col, 'max' => $max, 'valor' => $linha->{$nome} ?? ''];
             }
+            // código IBGE vazio: já vem preenchido pela cidade e UF (tabela nfse_municipios), sem depender da busca do CEP
+            if (isset($campos['cod_municipio_ibge']) && trim((string) $campos['cod_municipio_ibge']['valor']) === '') {
+                $mun = app(\App\Services\Nfse\MunicipiosIbge::class)->resolver($linha->cidade ?? null, $linha->uf ?? null);
+                if ($mun) $campos['cod_municipio_ibge'] += ['valor' => '', 'sugerido' => $mun['codigo']];
+            }
             $modais[$id] = compact('id', 'grupo', 'cod', 'titulo', 'campos');
 
             return $id;
         };
-        $compradores = $db->table('cli')->whereIn('Cod', $db->table('reservas_comprador')->where('id_reserva', $unidade->Id)->pluck('cod_cli'))->get();
+        $compradores = $db->table('cli')->whereIn('Cod', $clientes ?? $db->table('reservas_comprador')->where('id_reserva', $unidade->Id)->pluck('cod_cli'))->get();
         $obra = $db->table('ca')->where('Cod', $unidade->centro_custo)->first();
 
         $itens = [];
@@ -263,8 +322,9 @@ class NfeAbiController extends Controller
                 $modal = $abrir('ca', 'Empreendimento '.($obra->Ca ?? ''), $obra);
             } elseif (str_starts_with($texto, 'Comprador ')) {
                 $cli = $compradores->first(fn ($c) => str_starts_with($texto, 'Comprador '.trim($c->Razao).':'));
-                $modal = $cli ? $abrir('cli', 'Comprador '.trim($cli->Razao), $cli, (string) $cli->Cod) : 'modalDadosNota';
-            } elseif (str_starts_with($texto, 'Unidade') || str_starts_with($texto, 'Imóvel:')) {
+                $modal = $cli ? $abrir('cli', 'Comprador '.trim($cli->Razao), $cli, (string) $cli->Cod) : ($clientes === null ? 'modalDadosNota' : null);
+            } elseif ($clientes === null && (str_starts_with($texto, 'Unidade') || str_starts_with($texto, 'Imóvel:'))) {
+                // na venda pelo contrato o imóvel se preenche no próprio formulário
                 $modal = 'modalDadosNota';
             }
             $itens[] = ['texto' => $texto, 'modal' => $modal, 'url' => str_starts_with($texto, 'Configuração:') ? route('nfeabi.config') : null];
@@ -277,6 +337,23 @@ class NfeAbiController extends Controller
     public function pendencia(int $id, Request $request)
     {
         $this->permitir();
+        [$unidade] = $this->carregar($id, 0);
+
+        return $this->salvarPendencia($request, (int) $unidade->centro_custo, $this->nfe->db()->table('reservas_comprador')->where('id_reserva', $id)->pluck('cod_cli')->all());
+    }
+
+    /** Pendência de uma nota de contrato: empreendimento do contrato e só os compradores dele. */
+    public function pendenciaContrato(int $id, Request $request)
+    {
+        $this->permitir();
+        abort_unless($this->ctr->disponivel(), 404);
+        $c = $this->ctr->carregar($id);
+
+        return $this->salvarPendencia($request, (int) $c['unidade']->centro_custo, $c['clientes']);
+    }
+
+    private function salvarPendencia(Request $request, int $ca, array $clientes)
+    {
         $grupo = (string) $request->input('grupo');
         abort_unless(isset(self::CAMPOS[$grupo]), 404);
         if ($grupo === 'empresa') FinanceiroEscopo::autorizar('empresa.edit');
@@ -297,13 +374,11 @@ class NfeAbiController extends Controller
         if ($v->fails()) return response()->json(['message' => $v->errors()->first()], 422);
 
         $db = $this->nfe->db();
-        [$unidade] = $this->carregar($id, 0);
         $consulta = match ($grupo) {
             'empresa' => $db->table('empresa'),
-            'ca', 'regime' => $db->table('ca')->where('Cod', $unidade->centro_custo),
-            // só os compradores desta unidade
-            'cli' => $db->table('cli')->where('Cod', (int) $request->input('cod'))
-                ->whereIn('Cod', $db->table('reservas_comprador')->where('id_reserva', $id)->pluck('cod_cli')),
+            'ca', 'regime' => $db->table('ca')->where('Cod', $ca),
+            // só os compradores desta unidade (ou deste contrato)
+            'cli' => $db->table('cli')->where('Cod', (int) $request->input('cod'))->whereIn('Cod', $clientes ?: [0]),
         };
         $atual = (clone $consulta)->first();
         if (! $atual) return response()->json(['message' => 'Cadastro não encontrado.'], 404);
@@ -357,21 +432,110 @@ class NfeAbiController extends Controller
             return response()->json(['message' => 'Os dados foram salvos, mas ainda falta: '.implode(' ', $conferencia['faltas'])], 422);
         }
 
-        $erro = $this->gravarRascunho($id, $registro, $conferencia['dados']);
+        $erro = $this->gravarRascunho(['id_reserva' => $id, 'id_registro' => (int) $registro->id], $conferencia['dados']);
         if ($erro) return response()->json(['message' => $erro], 422);
 
         return response()->json(['message' => 'Rascunho do XML gerado.']);
     }
 
-    /** Grava o rascunho com o XML dos dados atuais. O rascunho mantém o número; um novo consome o próximo. */
-    private function gravarRascunho(int $id, object $registro, array $d): ?string
+    /** Emissão pelo contrato do Comercial: tudo vem do contrato; aqui só se confere e completa o imóvel. */
+    public function contrato(int $id)
+    {
+        $this->permitir();
+        abort_unless($this->ctr->disponivel(), 404, 'A NF-e ABI por contrato ainda não foi instalada nesta base.');
+        $c = $this->ctr->carregar($id);
+        $nota = $this->notaContrato($id);
+        $parcelas = $nota && $nota->parcelas && $nota->situacao !== 'CANCELADA' ? json_decode($nota->parcelas, true) : $this->ctr->parcelas($id);
+        $conferencia = $this->nfe->montar($c['unidade'], $c['registro'], $parcelas, $c['clientes']);
+        $compradores = $this->nfe->db()->table('cli')->whereIn('Cod', $c['clientes'] ?: [0])->pluck('Razao')->map(fn ($n) => trim($n))->implode(', ');
+
+        return view('fiscal.nfeabi.contrato', [
+            'c' => $c['contrato'], 'unidade' => $c['unidade'], 'registro' => $c['registro'], 'nota' => $nota, 'parcelas' => $parcelas,
+            'compradores' => $compradores, 'faltas' => $conferencia['faltas'], 'avisos' => array_merge($this->ctr->avisos($c), $conferencia['avisos']),
+            'empreendimento' => $this->nfe->db()->table('ca')->where('Cod', $c['unidade']->centro_custo)->value('Ca') ?: ($c['emp']->nome ?? ''),
+            'ambiente' => (int) $this->nfe->config()->ambiente, 'pendenciaUrl' => route('nfeabi.contrato.pendencia', ['id' => $id]),
+            'instrumentos' => NfeAbiService::INSTRUMENTOS, 'detalhamentos' => NfeAbiService::DETALHAMENTOS, 'tiposParcela' => NfeAbiService::TIPOS_PARCELA,
+            'usos' => NfeAbiContrato::USOS, 'tiposImovel' => NfeAbiContrato::TIPOS_IMOVEL,
+        ] + $this->pendencias($c['unidade'], $conferencia['faltas'], $c['clientes']));
+    }
+
+    /**
+     * Grava os dados do imóvel, confere, gera o rascunho e, com "enviar", já transmite à SEFAZ (um clique só).
+     * Só contrato ativo (assinado e com os compradores no cadastro de clientes) emite nota.
+     */
+    public function gerarContrato(int $id, Request $request, NfeAbiWebService $sefaz, NfeAbiAssinador $assinador)
+    {
+        $this->permitir();
+        abort_unless($this->ctr->disponivel(), 404);
+        $v = Validator::make($request->all(), [
+            'tipo_imovel' => 'required|in:'.implode(',', NfeAbiContrato::TIPOS_IMOVEL),
+            'uso_imovel' => 'required|in:'.implode(',', array_keys(NfeAbiContrato::USOS)),
+            'matricula' => 'nullable|string|max:40', 'inscricao_imobiliaria' => 'nullable|string|max:60', 'cib' => 'nullable|string|max:20',
+            'dt_contrato' => 'required|date',
+            'tp_instrumento' => 'required|in:'.implode(',', array_keys(NfeAbiService::INSTRUMENTOS)),
+            'det_operacao' => 'required|in:'.implode(',', array_keys(NfeAbiService::DETALHAMENTOS)),
+            'redutor_ajuste' => 'nullable|string|max:20', 'redutor_social' => 'nullable|string|max:20',
+            'parcela' => 'nullable|array|max:99',
+            'parcela.*.tipo' => 'nullable|in:'.implode(',', NfeAbiService::TIPOS_PARCELA),
+            'parcela.*.quantidade' => 'nullable|integer|min:0|max:999',
+            'parcela.*.observacao' => ['nullable', 'string', 'max:60', 'regex:/^$|^.{6,}$/u'],
+        ], [
+            'tipo_imovel.required' => 'Escolha o tipo do imóvel.', 'uso_imovel.required' => 'Escolha o uso do imóvel.', 'dt_contrato.required' => 'Informe a data do contrato.',
+            'tp_instrumento.required' => 'Escolha o tipo de instrumento.', 'det_operacao.required' => 'Escolha o detalhamento.',
+            'parcela.*.observacao.regex' => 'A observação da parcela precisa ter ao menos 6 letras (ou ficar vazia).',
+        ]);
+        if ($v->fails()) return response()->json(['message' => $v->errors()->first()], 422);
+
+        $db = $this->nfe->db();
+        $situacao = $db->table('com_contratos')->where('id', $id)->value('situacao');
+        abort_unless($situacao, 404, 'Contrato não encontrado.');
+        if ($situacao !== 'ATIVO') return response()->json(['message' => 'Só contrato ativo (com todas as assinaturas) emite a nota.'], 422);
+        $atual = $this->notaContrato($id);
+        if ($atual && in_array($atual->situacao, ['AUTORIZADA', 'ENVIADA', 'CANCELANDO'], true)) {
+            return response()->json(['message' => 'Este contrato já tem nota enviada. Use "Consultar na SEFAZ".'], 422);
+        }
+
+        $dados = ['contrato_id' => $id, 'updated_at' => now(), 'usuario_id' => auth()->id(),
+            'redutor_ajuste' => self::numero($request->redutor_ajuste), 'redutor_social' => self::numero($request->redutor_social)];
+        foreach (['tipo_imovel', 'uso_imovel', 'matricula', 'inscricao_imobiliaria', 'cib', 'dt_contrato', 'tp_instrumento', 'det_operacao'] as $campo) {
+            $dados[$campo] = trim((string) $request->input($campo)) ?: null;
+        }
+        if ($db->table('nfeabi_contratos')->where('contrato_id', $id)->exists()) $db->table('nfeabi_contratos')->where('contrato_id', $id)->update($dados);
+        else $db->table('nfeabi_contratos')->insert($dados + ['created_at' => now()]);
+
+        $c = $this->ctr->carregar($id);
+        $conferencia = $this->nfe->montar($c['unidade'], $c['registro'], array_values((array) $request->input('parcela', [])), $c['clientes']);
+        if ($conferencia['faltas']) {
+            return response()->json(['message' => 'Os dados foram salvos, mas ainda falta: '.implode(' ', $conferencia['faltas']), 'recarregar' => true], 422);
+        }
+        if ($erro = $this->gravarRascunho(['contrato_id' => $id], $conferencia['dados'])) return response()->json(['message' => $erro], 422);
+        if (! $request->boolean('enviar')) return response()->json(['message' => 'Rascunho da nota gerado.']);
+
+        $nota = $this->notaContrato($id);
+
+        return $this->enviar((int) $nota->id, $sefaz, $assinador);
+    }
+
+    /** A nota do contrato no ambiente atual: a que vale (não cancelada) antes da cancelada. */
+    private function notaContrato(int $cid): ?object
+    {
+        return $this->nfe->db()->table('nfeabi_notas')->where('contrato_id', $cid)->where('ambiente', $this->nfe->config()->ambiente)
+            ->orderByRaw("situacao = 'CANCELADA'")->orderByDesc('id')->first();
+    }
+
+    /**
+     * Grava o rascunho com o XML dos dados atuais. O rascunho mantém o número; um novo consome o próximo.
+     * $vinculo: ['id_reserva' =>, 'id_registro' =>] (unidade legada) ou ['contrato_id' =>] (contrato do Comercial).
+     */
+    private function gravarRascunho(array $vinculo, array $d): ?string
     {
         $db = $this->nfe->db();
 
-        return $db->transaction(function () use ($db, $id, $registro, $d) {
+        return $db->transaction(function () use ($db, $vinculo, $d) {
             $config = $db->table('nfeabi_config')->lockForUpdate()->first();
+            if (! $config) return 'Salve a configuração da NF-e ABI (série e número) antes de gerar a nota.';
             // nota cancelada fica guardada; o imóvel pode receber outra, com número novo
-            $nota = $db->table('nfeabi_notas')->where('id_reserva', $id)->where('id_registro', $registro->id)->where('ambiente', $d['ambiente'])
+            $nota = $db->table('nfeabi_notas')->where($vinculo)->where('ambiente', $d['ambiente'])
                 ->where('situacao', '<>', 'CANCELADA')->first();
             if ($nota && $nota->situacao !== 'RASCUNHO') return 'Este imóvel já tem nota enviada.';
 
@@ -385,8 +549,8 @@ class NfeAbiController extends Controller
             $cNF = $nota ? substr($nota->chave, 36, 7) : sprintf('%07d', random_int(0, 9999999));
             $chave = NfeAbiService::chave(substr($d['emitente']['endereco']['mun']['codigo'], 0, 2), $emissao->format('ym'), $d['emitente']['cnpj'], $serie, $numero, $cNF);
 
-            $linha = [
-                'id_reserva' => $id, 'id_registro' => $registro->id, 'serie' => $serie, 'numero' => $numero, 'chave' => $chave,
+            $linha = $vinculo + [
+                'serie' => $serie, 'numero' => $numero, 'chave' => $chave,
                 'ambiente' => $d['ambiente'], 'valor' => $d['valor'], 'parcelas' => json_encode($d['parcelas'], JSON_UNESCAPED_UNICODE),
                 'xml' => $this->nfe->xml($d, $chave, $serie, $numero, $emissao->format('Y-m-d\TH:i:sP')),
                 'usuario_id' => auth()->id(), 'updated_at' => now(),
@@ -408,13 +572,12 @@ class NfeAbiController extends Controller
         if ($nota->situacao !== 'RASCUNHO') return response()->json(['message' => 'Esta nota já foi enviada. Use "Consultar na SEFAZ".'], 422);
 
         // o XML é refeito na hora: cadastro corrigido (ou ajuste no sistema) depois do rascunho já vai no envio
-        [$unidade, $registros] = $this->carregar((int) $nota->id_reserva, (int) $nota->id_registro);
-        $registro = $registros->firstWhere('id', $nota->id_registro);
-        if (! $registro) return response()->json(['message' => 'O imóvel deste rascunho não existe mais na unidade. Exclua o rascunho e gere de novo.'], 422);
-        $conferencia = $this->nfe->montar($unidade, $registro, (array) json_decode((string) $nota->parcelas, true));
+        $conferido = $this->conferirNota($nota);
+        if (! $conferido) return response()->json(['message' => 'O imóvel deste rascunho não existe mais na unidade. Exclua o rascunho e gere de novo.'], 422);
+        [$conferencia, $vinculo] = $conferido;
         if ($conferencia['faltas']) return response()->json(['message' => 'Ainda falta: '.implode(' ', $conferencia['faltas'])], 422);
-        if ($conferencia['dados']['ambiente'] !== (int) $nota->ambiente) return response()->json(['message' => 'O ambiente mudou na configuração. Abra a unidade e clique em "Salvar e gerar XML".'], 422);
-        if ($erro = $this->gravarRascunho((int) $nota->id_reserva, $registro, $conferencia['dados'])) return response()->json(['message' => $erro], 422);
+        if ($conferencia['dados']['ambiente'] !== (int) $nota->ambiente) return response()->json(['message' => 'O ambiente mudou na configuração. Abra a nota e gere o XML de novo.'], 422);
+        if ($erro = $this->gravarRascunho($vinculo, $conferencia['dados'])) return response()->json(['message' => $erro], 422);
         $nota = $db->table('nfeabi_notas')->where('id', $id)->first();
 
         try {
@@ -433,6 +596,11 @@ class NfeAbiController extends Controller
 
         try {
             $r = $sefaz->autorizar((int) $nota->ambiente, $assinado);
+        } catch (NfeAbiForaDoAr $e) {
+            // a SEFAZ recusou antes de processar: certo que não chegou, volta a rascunho com o mesmo número
+            $db->table('nfeabi_notas')->where('id', $id)->update(['situacao' => 'RASCUNHO', 'xml' => $nota->xml, 'updated_at' => now()]);
+
+            return response()->json(['titulo' => 'SEFAZ fora do ar', 'message' => $e->getMessage().' A nota continua em rascunho, com o mesmo número: tente emitir de novo mais tarde.', 'recarregar' => true], 422);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage().' Use "Consultar na SEFAZ" para saber se a nota chegou.', 'parar' => true], 422);
         }
@@ -474,6 +642,9 @@ class NfeAbiController extends Controller
 
         try {
             $r = $sefaz->registrarEvento((int) $nota->ambiente, $assinado);
+        } catch (NfeAbiForaDoAr $e) {
+            $voltar();
+            return response()->json(['titulo' => 'SEFAZ fora do ar', 'message' => $e->getMessage().' A nota continua autorizada: tente cancelar de novo mais tarde.'], 422);
         } catch (\RuntimeException $e) {
             $voltar();
             return response()->json(['message' => $e->getMessage().' Use "Consultar na SEFAZ" para saber se o cancelamento chegou.'], 422);
@@ -492,11 +663,15 @@ class NfeAbiController extends Controller
         return response()->json(['message' => "Nota cancelada: {$r['cStat']} - {$r['xMotivo']}. Protocolo {$r['protocolo']}."]);
     }
 
-    /** Títulos recebidos da unidade (crédito baixado). Caixa não entra. */
+    /** Títulos recebidos da unidade, ou dos recebíveis do contrato (crédito baixado). Caixa não entra. */
     private function titulosRecebidos(object $nota)
     {
-        return $this->somenteRecebidos($this->nfe->db()->table('fluxo')->where('fluxo.id_reserva', $nota->id_reserva))
-            ->orderBy('DataPagto')->orderBy('N')->get(['N', 'Dpl', 'Obs', 'Valor', 'ValorPagto', 'DataVenc', 'DataPagto', 'Lanc']);
+        $db = $this->nfe->db();
+        $q = ! empty($nota->contrato_id)
+            ? $db->table('fluxo')->whereIn('fluxo.N', $db->table('com_recebiveis')->where('contrato_id', $nota->contrato_id)->whereNotNull('fluxo_n')->select('fluxo_n'))
+            : $db->table('fluxo')->where('fluxo.id_reserva', $nota->id_reserva);
+
+        return $this->somenteRecebidos($q)->orderBy('DataPagto')->orderBy('N')->get(['N', 'Dpl', 'Obs', 'Valor', 'ValorPagto', 'DataVenc', 'DataPagto', 'Lanc']);
     }
 
     private function somenteRecebidos($consulta)
@@ -511,7 +686,8 @@ class NfeAbiController extends Controller
     {
         $db = $this->nfe->db();
         // nota cancelada leva junto os eventos dela: a nota nova informa de novo
-        $notas = $db->table('nfeabi_notas')->where('id_reserva', $nota->id_reserva)->where('situacao', '<>', 'CANCELADA')->pluck('id')->push($nota->id);
+        $mesma = ! empty($nota->contrato_id) ? ['contrato_id' => $nota->contrato_id] : ['id_reserva' => $nota->id_reserva];
+        $notas = $db->table('nfeabi_notas')->where($mesma)->where('situacao', '<>', 'CANCELADA')->pluck('id')->push($nota->id);
 
         return $db->table('nfeabi_eventos')->whereIn('id_nota', $notas)->where('tipo', '112310')->orderBy('id')->get()->keyBy('id_fluxo');
     }
@@ -587,8 +763,8 @@ class NfeAbiController extends Controller
     public function envios(int $id)
     {
         $this->permitir();
-        $nota = $this->nfe->db()->table('nfeabi_notas as n')->leftJoin('reservas as r', 'r.Id', '=', 'n.id_reserva')->leftJoin('ca', 'ca.Cod', '=', 'r.centro_custo')
-            ->where('n.id', $id)->first(['n.id', 'n.serie', 'n.numero', 'n.chave', 'n.protocolo', 'n.situacao', 'n.updated_at', 'r.no_apto', 'ca.Ca as empreendimento']);
+        $nota = $this->notasComUnidade()->where('n.id', $id)
+            ->first(array_merge(['n.id', 'n.serie', 'n.numero', 'n.chave', 'n.protocolo', 'n.situacao', 'n.updated_at'], $this->colunasUnidade()));
         abort_unless($nota, 404);
 
         return view('fiscal.nfeabi._envios', ['nota' => $nota, 'registrados' => $this->eventosRegistrados($id)]);
@@ -601,7 +777,7 @@ class NfeAbiController extends Controller
         $db = $this->nfe->db();
         $nota = $db->table('nfeabi_notas')->where('id', $id)->first();
         abort_unless($nota, 404);
-        $unidade = $db->table('reservas')->where('Id', $nota->id_reserva)->first();
+        $unidade = $this->unidadeDaNota($nota);
         $eventos = $this->eventosPagamento($nota);
         $titulos = $this->titulosRecebidos($nota)->map(function ($t) use ($nota, $unidade, $eventos) {
             $t->evento = $eventos->get($t->N);
@@ -623,13 +799,13 @@ class NfeAbiController extends Controller
         $this->permitir();
         $db = $this->nfe->db();
         $mes = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('mes')) ? $request->query('mes') : null;
-        $notas = $db->table('nfeabi_notas as n')->join('reservas as r', 'r.Id', '=', 'n.id_reserva')->join('ca', 'ca.Cod', '=', 'r.centro_custo')
-            ->where('n.situacao', 'AUTORIZADA')->where('n.ambiente', $this->nfe->config()->ambiente)->orderBy('n.id')
-            ->get(['n.*', 'r.no_apto', 'ca.Ca as empreendimento'])->unique('id_reserva');
+        $notas = $this->notasComUnidade()->where('n.situacao', 'AUTORIZADA')->where('n.ambiente', $this->nfe->config()->ambiente)->orderBy('n.id')
+            ->get(array_merge(['n.*'], $this->colunasUnidade()))
+            ->unique(fn ($n) => $n->contrato_id ? 'c'.$n->contrato_id : 'r'.$n->id_reserva);
         $linhas = collect();
         $informados = collect();
         foreach ($notas as $nota) {
-            $unidade = $db->table('reservas')->where('Id', $nota->id_reserva)->first();
+            $unidade = $this->unidadeDaNota($nota);
             $eventos = $this->eventosPagamento($nota);
             foreach ($this->titulosRecebidos($nota) as $t) {
                 $e = $eventos->get($t->N);
@@ -656,7 +832,18 @@ class NfeAbiController extends Controller
             ->where('reservas.Status', 'Vendido')->whereNotIn('reservas.Id', $notas->pluck('id_reserva')->values()->all()))
             ->when($mes, fn ($q) => $q->where('fluxo.DataPagto', 'like', $mes.'%'))
             ->orderBy('fluxo.DataPagto')->orderBy('fluxo.N')
-            ->get(['fluxo.N', 'fluxo.Dpl', 'fluxo.Obs', 'fluxo.ValorPagto', 'fluxo.DataPagto', 'reservas.Id as id_reserva', 'reservas.no_apto', 'ca.Ca as empreendimento']);
+            ->get(['fluxo.N', 'fluxo.Dpl', 'fluxo.Obs', 'fluxo.ValorPagto', 'fluxo.DataPagto', 'reservas.Id as id_reserva', 'reservas.no_apto', 'ca.Ca as empreendimento', DB::raw('NULL as contrato_id')]);
+        // o mesmo para os contratos ativos do Comercial ainda sem nota autorizada
+        if ($this->ctr->disponivel()) {
+            $semNota = $semNota->concat($this->somenteRecebidos($db->table('fluxo')->join('com_recebiveis as rc', 'rc.fluxo_n', '=', 'fluxo.N')
+                ->join('com_contratos as ct', 'ct.id', '=', 'rc.contrato_id')->join('emp_unidades as eu', 'eu.id', '=', 'ct.unidade_id')
+                ->join('emp_empreendimentos as ee', 'ee.id', '=', 'ct.emp_id')
+                ->where('ct.situacao', 'ATIVO')->whereNotIn('ct.id', $notas->pluck('contrato_id')->filter()->values()->all() ?: [0]))
+                ->when($mes, fn ($q) => $q->where('fluxo.DataPagto', 'like', $mes.'%'))
+                ->orderBy('fluxo.DataPagto')->orderBy('fluxo.N')
+                ->get(['fluxo.N', 'fluxo.Dpl', 'fluxo.Obs', 'fluxo.ValorPagto', 'fluxo.DataPagto', DB::raw('NULL as id_reserva'), 'eu.numero as no_apto', 'ee.nome as empreendimento', 'ct.id as contrato_id']))
+                ->sortBy('DataPagto')->values();
+        }
 
         return view('fiscal.nfeabi._pendentesPagamento', ['linhas' => $linhas->sortBy('DataPagto')->values(), 'semNota' => $semNota, 'mes' => $mes,
             'informados' => $informados->sortByDesc('DataPagto')->values()]);
@@ -675,7 +862,7 @@ class NfeAbiController extends Controller
         $ja = $this->eventosPagamento($nota)->get($titulo);
         if ($ja && $ja->cstat !== 'ENV') return response()->json(['message' => 'Este recebimento já foi informado à SEFAZ.'], 422);
 
-        $p = $this->nfe->pagamento($nota, $t, $db->table('reservas')->where('Id', $nota->id_reserva)->first());
+        $p = $this->nfe->pagamento($nota, $t, $this->unidadeDaNota($nota));
         if ($p['faltas']) return response()->json(['message' => 'Ainda falta: '.implode(' ', $p['faltas'])], 422);
         // envio que ficou sem resposta usa a mesma sequência: se chegou, a SEFAZ acusa duplicidade
         $seq = $ja ? (int) $ja->sequencia
@@ -707,6 +894,11 @@ class NfeAbiController extends Controller
 
         try {
             $r = $sefaz->registrarEvento((int) $nota->ambiente, $assinado);
+        } catch (NfeAbiForaDoAr $e) {
+            // não chegou: o envio novo some (a sequência fica livre); o que já estava pendente continua pendente
+            if (! $ja) $db->table('nfeabi_eventos')->where('id', $idEvento)->delete();
+
+            return response()->json(['titulo' => 'SEFAZ fora do ar', 'message' => $e->getMessage().' Informe este recebimento de novo mais tarde.'], 422);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage().' Clique em "Informar" de novo: se já tiver chegado, a SEFAZ acusa duplicidade e o sistema marca como informado.'], 422);
         }
@@ -750,8 +942,7 @@ class NfeAbiController extends Controller
     private function pdfRecebimentos(int $idNota, $eventos, NfeAbiDanfe $danfe)
     {
         $db = $this->nfe->db();
-        $nota = $db->table('nfeabi_notas as n')->join('reservas as r', 'r.Id', '=', 'n.id_reserva')->join('ca', 'ca.Cod', '=', 'r.centro_custo')
-            ->where('n.id', $idNota)->first(['n.*', 'r.no_apto', 'ca.Ca as empreendimento']);
+        $nota = $this->notasComUnidade()->where('n.id', $idNota)->first(array_merge(['n.*'], $this->colunasUnidade()));
         abort_unless($nota, 404);
         $titulos = $db->table('fluxo')->whereIn('N', $eventos->pluck('id_fluxo')->filter())->get(['N', 'Dpl', 'Obs'])->keyBy('N');
         $itens = $eventos->map(function ($e) use ($titulos) {
@@ -813,6 +1004,8 @@ class NfeAbiController extends Controller
         abort_unless($nota, 404);
         try {
             $r = $sefaz->consultar((int) $nota->ambiente, $nota->chave);
+        } catch (NfeAbiForaDoAr $e) {
+            return response()->json(['titulo' => 'SEFAZ fora do ar', 'message' => $e->getMessage().' Consulte de novo mais tarde.'], 422);
         } catch (\RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

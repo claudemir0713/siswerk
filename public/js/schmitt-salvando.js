@@ -24,6 +24,17 @@
     $(document).on('mousedown touchstart', 'button, a, input[type=submit], input[type=button], .btn, [role=button], [data-acao], [class*="btn"]', marca);
     $(document).on('keydown', function (e) { if (e.key === 'Enter') { marca(e); } });
 
+    // ícone de informação menor, para o aviso não ficar alto demais
+    // aviso compacto e moderno em todas as telas: sem ícone, sem o botão que vira círculo, só um spinner próprio
+    $('<style>'
+        + '.sch-salvando.swal2-popup{width:22em!important;padding:32px 28px 28px!important;border-radius:18px!important;box-shadow:0 24px 60px rgba(16,35,63,.28)!important}'
+        + '.sch-salvando .swal2-icon,.sch-salvando .swal2-actions,.sch-salvando .swal2-confirm,.sch-salvando .swal2-cancel,.sch-salvando .swal2-loader{display:none!important}'
+        + '.sch-salvando .swal2-title{font-size:18px!important;font-weight:800!important;color:#16263a!important;margin:0 0 4px!important;padding:0!important}'
+        + '.sch-salvando .swal2-content,.sch-salvando .swal2-html-container{font-size:13px!important;color:#7a8a9e!important;margin:0!important}'
+        + '.sch-salvando.swal2-popup::after{content:"";display:block;width:38px;height:38px;margin:20px auto 0;border-radius:50%;border:4px solid #e3ecf8;border-top-color:#2477d4;border-right-color:#5aa3f0;animation:schSpin .8s linear infinite}'
+        + '@keyframes schSpin{to{transform:rotate(360deg)}}'
+        + '</style>').appendTo('head');
+
     function nosso() {
         try { return Swal.isVisible() && $(Swal.getTitle()).text() === TITULO; } catch (e) { return false; }
     }
@@ -33,7 +44,7 @@
     function mostrar(texto) {
         try {
             Swal.fire({
-                title: TITULO, text: texto || 'Aguarde, não feche esta janela.', allowOutsideClick: false, allowEscapeKey: false,
+                title: TITULO, text: texto || 'Aguarde, não feche esta janela.', type: 'info', icon: 'info', customClass: 'sch-salvando' + (document.querySelector('script[src*="comercial/comercial.js"]') ? ' cm-swal' : ''), allowOutsideClick: false, allowEscapeKey: false,
                 showConfirmButton: false, onBeforeOpen: function () { Swal.showLoading(); }, didOpen: function () { Swal.showLoading(); }
             });
         } catch (e) { /* sem Swal: segue sem aviso */ }

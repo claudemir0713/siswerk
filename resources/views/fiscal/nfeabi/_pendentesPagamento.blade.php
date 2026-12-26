@@ -10,7 +10,7 @@
         <div class="nfe-aviso nfe-aviso-falta">
             <span class="fas fa-exclamation-triangle"></span>
             <div class="flex-grow-1"><b>{{ $t->nota->empreendimento }}</b> está sem o regime do IBS/CBS. Sem ele não dá para informar os recebimentos.</div>
-            <button type="button" class="btn btn-warning nfeabi-regime" data-url="{{ route('nfeabi.pendencia', ['id' => $t->nota->id_reserva]) }}" data-nome="{{ $t->nota->empreendimento }}"><span class="fas fa-pen mr-1"></span> Escolher regime</button>
+            <button type="button" class="btn btn-warning nfeabi-regime" data-url="{{ ($t->nota->contrato_id ? route('nfeabi.contrato.pendencia', ['id' => $t->nota->contrato_id]) : route('nfeabi.pendencia', ['id' => $t->nota->id_reserva])) }}" data-nome="{{ $t->nota->empreendimento }}"><span class="fas fa-pen mr-1"></span> Escolher regime</button>
         </div>
     @endforeach
     @if ($faltasConfig->isNotEmpty())
@@ -52,7 +52,7 @@
                         <td>
                             @if ($c['faltas'])
                                 @if ($temFalta($t, 'Empreendimento '))
-                                    <button type="button" class="btn btn-sm nfe-btn-corrigir nfeabi-regime" title="{{ implode(' ', $c['faltas']) }}" data-url="{{ route('nfeabi.pendencia', ['id' => $t->nota->id_reserva]) }}" data-nome="{{ $t->nota->empreendimento }}"><span class="fas fa-pen"></span> Corrigir</button>
+                                    <button type="button" class="btn btn-sm nfe-btn-corrigir nfeabi-regime" title="{{ implode(' ', $c['faltas']) }}" data-url="{{ ($t->nota->contrato_id ? route('nfeabi.contrato.pendencia', ['id' => $t->nota->contrato_id]) : route('nfeabi.pendencia', ['id' => $t->nota->id_reserva])) }}" data-nome="{{ $t->nota->empreendimento }}"><span class="fas fa-pen"></span> Corrigir</button>
                                 @elseif ($temFalta($t, 'Configuração:'))
                                     <a class="btn btn-sm nfe-btn-corrigir nfeabi-abrir" title="{{ implode(' ', $c['faltas']) }}" data-titulo="Configuração" href="{{ route('nfeabi.config') }}"><span class="fas fa-pen"></span> Corrigir</a>
                                 @else
@@ -76,7 +76,7 @@
                         <td class="text-nowrap">{{ date('d/m/Y', strtotime($t->DataPagto)) }}</td>
                         <td class="text-right text-nowrap"><b>{{ number_format($t->ValorPagto, 2, ',', '.') }}</b></td>
                         <td class="text-right">—</td>
-                        <td><a class="btn btn-sm nfe-btn-claro text-nowrap nfeabi-abrir" data-titulo="Unidade {{ $t->no_apto }}" href="{{ route('nfeabi.unidade', ['id' => $t->id_reserva]) }}"><span class="fas fa-file-invoice"></span> Emitir nota</a></td>
+                        <td><a class="btn btn-sm nfe-btn-claro text-nowrap nfeabi-abrir" data-titulo="Unidade {{ $t->no_apto }}" href="{{ $t->contrato_id ? route('nfeabi.contrato', ['id' => $t->contrato_id]) : route('nfeabi.unidade', ['id' => $t->id_reserva]) }}"><span class="fas fa-file-invoice"></span> Emitir nota</a></td>
                     </tr>
                 @endforeach
                 @foreach ($informados as $t)

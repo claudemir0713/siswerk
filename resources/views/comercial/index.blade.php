@@ -77,6 +77,7 @@
 <script>
     window.COM = {
         base: @json(url('comercial')),
+        minutaCss: @json(asset('css/comercial/minuta-editor.css') . '?v=' . @filemtime(public_path('css/comercial/minuta-editor.css'))),
         situacoesUnidade: @json($cfg['situacoesUnidade']),
         situacoesTabela: @json($cfg['situacoesTabela']),
         finalidades: @json($cfg['finalidades']),
@@ -89,6 +90,7 @@
         tiposParcelaReneg: @json($cfg['tiposParcelaReneg']),
         tiposDocReneg: @json($cfg['tiposDocReneg']),
         situacoesPermuta: @json($cfg['situacoesPermuta']),
+        contasSaida: @json($cfg['contasSaida'] ?? []),
         tiposDocPermuta: @json($cfg['tiposDocPermuta']),
         docsObrigatoriosPermuta: @json($cfg['docsObrigatoriosPermuta']),
         condicoesTransferencia: @json($cfg['condicoesTransferencia']),
@@ -130,6 +132,7 @@
         bloqueadores: @json($cfg['bloqueadores']),
         permissoes: @json($permissoes),
         abrirPermissoes: @json($abrirPermissoes),
+        nfeabi: @json($nfeabi ?? null),
         abrirId: @json(request()->filled('id') ? (int) request('id') : null)
     };
 </script>

@@ -188,6 +188,7 @@ return [
         'auditar'          => 'Conferência de integridade e trilha de auditoria',
         'consultar_legado' => 'Consultar a carteira de vendas do cadastro antigo e a conferência de divergências',
         'importar_legado'  => 'Importar a carteira do cadastro antigo e sincronizar o retrato dos títulos (não altera o cadastro antigo nem o financeiro)',
+        'contratos_legado' => 'Gerar os contratos das vendas do cadastro antigo no novo processo e desfazer os que ainda não têm movimento (não altera o cadastro antigo nem o financeiro antigo)',
         // Financeiro > Conferência Financeira (mesma tabela de permissões; a tela é liberada pelo menu "Conferência Financeira")
         'fin_conf_ver'      => 'Conferência Financeira: consultar pendências',
         'fin_conf_analisar' => 'Conferência Financeira: iniciar análise e registrar documentos',

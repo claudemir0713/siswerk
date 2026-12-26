@@ -331,7 +331,7 @@
         var t = HELP[S.tab]; if (!t) return '';
         return S.dicas ? '<div class="tz-dica"><i class="fas fa-info-circle"></i><div>' + esc(t) + ' <a href="#" data-dicas="0">ocultar dicas</a></div></div>' : '<div style="text-align:right;margin-bottom:6px"><a href="#" class="tz-dica-link" data-dicas="1"><i class="fas fa-question-circle"></i> mostrar dicas</a></div>';
     }
-    function aba() { var f = {painel: tPainel, plano: tPlano, solicitacoes: tSolicitacoes, cotacoes: tCotacoes, pedidos: tPedidos, recebimento: tRecebimento, contratos: tContratos, financeiro: tFinanceiro, fornecedores: tFornecedores, controle: tControle, relatorios: tRelatorios, auditoria: tAuditoria, alcadas: tAlcadas, historico: tHistorico}[S.tab]; return f ? ajuda() + f() : ''; }
+    function aba() { var f = {painel: tPainel, plano: tPlano, solicitacoes: tSolicitacoes, cotacoes: tCotacoes, pedidos: tPedidos, recebimento: tRecebimento, contratos: tContratos, financeiro: tFinanceiro, fornecedores: tFornecedores, controle: tControle, relatorios: tRelatorios, auditoria: tAuditoria, alcadas: tAlcadas, historico: tHistorico}[S.tab]; if (S.tab === 'recebimento') setTimeout(cupomBadge, 0); return f ? ajuda() + f() : ''; }
     function refaz() { $('#supAba').html(aba()); }
     $(document).on('click', '[data-dicas]', function (e) { e.preventDefault(); S.dicas = String($(this).data('dicas')) === '1'; try { localStorage.setItem('supDicas2', S.dicas ? '1' : '0'); } catch (x) {} refaz(); });
     $(document).on('click', '#supPainel tr.clk', function () { abrir($(this).data('id')); });
@@ -869,7 +869,7 @@
             notas.push({tx: [n.numero, n.fornecedor, n.pedidos].join(' '), origem: 'fora', id: n.id, aut: n.autorizacao || null, numero: n.numero + (n.serie ? '/' + n.serie : ''), data: n.emissao, via: 'solicitação', fornecedor: n.fornecedor, total: n.total, np: n.parcelas, pagas: 0, abertas: n.parcelas, pedidos: n.pedidos, lancada: true, sit: 'Lançada', url: n.url});
         });
         var h = '';
-        var acoes = (can('lancar_nota') ? btn('id="supNotaSefaz"', 'Buscar na Receita', 'primary sm', 'fa-cloud-download-alt') + ' ' + btn('id="supNotaXml"', 'Lançar nota por XML', 'sm', 'fa-file-code') + ' ' + btn('id="supNotaManual"', 'Lançar nota manual', 'sm', 'fa-file-invoice') + ' ' : '') + (can('receber') ? btn('id="supRecSinc"', 'Sincronizar com o cadastro antigo', 'sm', 'fa-sync') + ' ' : '') + (can('sincronizar_financeiro') ? btn('id="supNotaSinc"', 'Sincronizar pagamentos', 'sm', 'fa-sync') : '');
+        var acoes = (can('lancar_nota') ? btn('id="supNotaSefaz"', 'Buscar na Receita', 'primary sm', 'fa-cloud-download-alt') + ' ' + btn('id="supNotaXml"', 'Lançar nota por XML', 'sm', 'fa-file-code') + ' ' + btn('id="supNotaManual"', 'Lançar nota manual', 'sm', 'fa-file-invoice') + ' ' : '') + (can('gerar_link_cupom') ? btn('id="supCupLink"', 'Link do celular (cupom)', 'sm', 'fa-mobile-alt') + ' ' : '') + (can('conferir_cupom') ? btn('id="supCupLista"', 'Cupons do celular', 'sm', 'fa-receipt') + ' ' : '') + (can('receber') ? btn('id="supRecSinc"', 'Sincronizar com o cadastro antigo', 'sm', 'fa-sync') + ' ' : '') + (can('sincronizar_financeiro') ? btn('id="supNotaSinc"', 'Sincronizar pagamentos', 'sm', 'fa-sync') : '');
         var prog = function (rec, ped, rc) { var pct = ped ? Math.min(100, Math.round(100 * rec / ped)) : 0; return '<div class="cot-prog"><div class="cot-bar"><i class="' + (rc === 'TOTAL' ? 'ok' : (rc === 'DIVERGENTE' ? 'warn' : '')) + '" style="width:' + pct + '%"></i></div><span>' + q4(rec) + ' de ' + q4(ped) + '</span></div>'; };
         var linhasPed = $.map(lista, function (p) {
             var ac = p.origem === 'plano' ? (can('receber') && p.rc !== 'ENCERRADO' ? ib('data-recpd="' + p.id + '"', 'Receber', 'fa-box-open', 'primary') + ' ' + ib('data-recenc="' + p.id + '"', 'Encerrar sem receber o restante', 'fa-lock', 'danger') : '') : ia(esc(voltaPara(p.url)), 'Abrir o pedido', 'fa-external-link-alt');
@@ -1065,6 +1065,264 @@
     });
     $(document).on('click', '#supRecSinc', function () { agir(req('POST', eu(S.id, '/recebimentos/sincronizar'))); });
     $(document).on('click', '#supNotaSinc', function () { agir(req('POST', eu(S.id, '/notas/sincronizar'))); });
+
+    /* ------------------------------------------------------------------ cupom fiscal pelo celular */
+    var _cupN = null;
+    function cupomBadge() {
+        var $b = $('#supCupLista'); if (!$b.length || !S.id) return;
+        req('GET', eu(S.id, '/cupons'), {situacao: 'PENDENTE'}).then(function (r) {
+            var n = r && r.pendentes || 0; if (_cupN !== null && n > _cupN) toastLeve('Chegou um cupom novo do celular.'); _cupN = n; $('#supCupLista').html('<i class="fas fa-receipt"></i> Cupons do celular' + (n ? ' <span class="tz-badge orange" style="margin-left:4px">' + n + '</span>' : ''));
+        }, function () {});
+    }
+    $(document).on('click', '#supCupLink', function () {
+        var corpo = '<div class="tz-alert">Gera um link para o funcionário da obra abrir no celular, tirar a foto do cupom e enviar. Ele não precisa de senha. O que ele enviar fica aguardando a conferência do financeiro, e nada é lançado sozinho.</div><div class="tz-fg">' +
+            campo({n: 'rotulo', l: 'Quem vai usar (opcional)', c: 'full', t: 'text', max: 120, ph: 'Ex.: Obra Lugano — Zé'}, {}) + campo({n: 'horas', l: 'O link vale por', c: 'mid', t: 'select', vazio: false, o: [{id: '8', nome: '8 horas'}, {id: '24', nome: '24 horas'}, {id: '72', nome: '3 dias'}]}, {horas: '24'}) + '</div>';
+        modal('Link do celular — cupom fiscal', corpo, {sm: true, botoes: [{t: 'Cancelar', fn: function (m) { m.close(); }}, {t: 'Cancelar links ativos', fn: function (m) {
+            confirmar('Cancelar os links ativos?', 'Os links já enviados deixam de abrir. Os cupons já enviados continuam na fila de conferência.', 'Cancelar links').then(function (r) { if (!r) return; req('POST', eu(S.id, '/cupons/link/cancelar')).then(function (x) { m.close(); ok(x.cancelados + ' link(s) cancelado(s).'); }, erro); });
+        }}, {t: 'Gerar link', cls: 'primary', fn: function (m) {
+            req('POST', eu(S.id, '/cupons/link'), {rotulo: m.$el.find('[name=rotulo]').val(), horas: m.$el.find('[name=horas]').val()}).then(function (r) { m.close(); mostrarLinkCupom(r); }, erro);
+        }}]});
+    });
+    function mostrarLinkCupom(r) {
+        var msg = 'Envie a foto do cupom fiscal por este link (vale até ' + fmtData(r.expira_em) + ' ' + String(r.expira_em).slice(11, 16) + '): ' + r.url;
+        var corpo = '<div class="tz-sub" style="margin-bottom:6px">Link gerado. Ele só aparece agora: copie ou envie antes de fechar.</div><input class="tz-in" id="supCupUrl" readonly value="' + esc(r.url) + '" style="font-size:12px"><div class="tz-sub" style="margin-top:6px">Vale até <b>' + fmtData(r.expira_em) + ' ' + esc(String(r.expira_em).slice(11, 16)) + '</b>. No celular, abra o link e toque em <b>Tirar foto do cupom</b>.</div>' +
+            (/^https:/.test(r.url) ? '' : '<div class="tz-alert" style="margin-top:8px">Este endereço não é seguro (http). O celular tira a foto e envia normalmente, mas confira que ele alcança este endereço (Wi-Fi da empresa ou endereço de fora).</div>');
+        modal('Link pronto', corpo, {sm: true, botoes: [{t: 'Fechar', fn: function (m) { m.close(); }}, {t: '<i class="fab fa-whatsapp"></i> WhatsApp', fn: function () { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }}, {t: '<i class="fas fa-copy"></i> Copiar', cls: 'primary', fn: function () {
+            var el = document.getElementById('supCupUrl'); el.select();
+            if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(r.url).then(function () { ok('Link copiado.'); }); else { document.execCommand('copy'); ok('Link copiado.'); }
+        }}]});
+    }
+
+    var CUP_SIT = {PENDENTE: ['Aguardando conferência', 'orange'], LANCADO: ['Lançado', 'green'], RECUSADO: ['Recusado', 'red']};
+    $(document).on('click', '#supCupLista', function () { listaCupons('PENDENTE'); });
+    function nomeConta(id) { var x = $.grep(S.d.contas || [], function (k) { return String(k.Cod) === String(id); })[0]; return x ? x.Conta : 'Despesa ' + id; }
+    var CUPL = null;   // a janela da lista de cupons aberta: {m, sit, r, sig}
+    function cupAssinatura(r) { return r.pendentes + '|' + $.map(r.itens, function (c) { return c.id + ':' + c.situacao; }).join(','); }
+    function cupAcoes(sel, sit) {
+        var n = 0; $.each(sel, function () { n++; });
+        if (!n) return '<span class="tz-sub">Marque os cupons para agir em lote.</span>';
+        return '<b>' + n + '</b> selecionado(s) ' + (sit === 'PENDENTE' ? btn('data-cuplote="conferir"', 'Conferir em lote', 'primary sm', 'fa-check-double') + ' ' : '') + btn('data-cuplote="eliminar"', 'Eliminar', 'sm danger', 'fa-trash');
+    }
+    function cupCorpo(r, sit, sel) {
+        sel = sel || {};
+        var podeSel = sit !== 'LANCADO' && r.itens.length > 0;
+        var filtros = $.map({PENDENTE: 'Pendentes', LANCADO: 'Lançados', RECUSADO: 'Recusados'}, function (t, k) { return '<button type="button" class="tz-btn sm ' + (k === sit ? 'primary' : '') + '" data-cupsit="' + k + '">' + t + '</button>'; }).join(' ');
+        return '<div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + filtros + '<span class="tz-sub" id="supCupVivo" style="margin-left:auto"><i class="fas fa-circle" style="color:#16a34a;font-size:8px"></i> atualiza sozinha</span></div>' +
+            (podeSel ? '<div class="sup-cup-bar"><label><input type="checkbox" id="supCupTodos"> Selecionar todos</label><span id="supCupAcoes">' + cupAcoes(sel, sit) + '</span></div>' : '') + (r.itens.length ? '<div class="sup-cup-lista">' + $.map(r.itens, function (c) {
+            return '<div class="sup-cup' + (podeSel ? ' com-chk' : '') + (sel[c.id] ? ' marcado' : '') + '">' + (podeSel ? '<input type="checkbox" class="sup-cup-chk" data-id="' + c.id + '"' + (sel[c.id] ? ' checked' : '') + '>' : '') + '<a href="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" target="_blank" class="sup-cup-foto" title="Abrir a foto">' + (c.foto ? '<img loading="lazy" src="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" alt="">' : '<i class="fas fa-image"></i>') + '</a>' +
+                '<div class="sup-cup-d"><b>' + esc(c.fornecedor_nome || 'Sem fornecedor') + '</b>' + (c.cnpj ? '<span>CNPJ ' + esc(String(c.cnpj).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')) + (c.fornecedor_cli ? ' · cadastrado' : ' · <b style="color:#b45309">sem cadastro</b>') + '</span>' : '') + '<span>' + (c.conta_id ? '<b>' + esc(nomeConta(c.conta_id)) + '</b> · ' : '') + esc(c.descricao || '') + '</span><span>' + fmtData(c.emissao) + ' · ' + esc(c.enviado_por || '') + (c.enviado_em ? ' · enviado ' + fmtData(c.enviado_em) + ' ' + esc(String(c.enviado_em).slice(11, 16)) : '') + (c.numero ? ' · cupom ' + esc(c.numero) : '') + '</span>' +
+                (c.situacao === 'RECUSADO' ? '<span style="color:#b91c1c">Motivo: ' + esc(c.motivo || '') + '</span>' : '') + (c.situacao === 'LANCADO' ? '<span>Lançado por ' + esc(c.conferido_por || '') + '</span>' : '') + '</div>' +
+                '<div class="sup-cup-v"><b>' + brl(c.valor) + '</b>' + badge(CUP_SIT[c.situacao][0], CUP_SIT[c.situacao][1]) + (c.situacao === 'PENDENTE' ? '<div style="margin-top:6px">' + btn('data-cupconf="' + c.id + '"', 'Conferir', 'primary sm', 'fa-check') + '</div>' : '') + (c.situacao !== 'LANCADO' ? '<div style="margin-top:4px"><a href="#" class="sup-cup-del" data-cupdel="' + c.id + '"><i class="fas fa-trash"></i> eliminar</a></div>' : '') + '</div></div>';
+        }).join('') + '</div>' : '<div class="nm-vazio"><i class="fas fa-receipt"></i><b>Nenhum cupom ' + ({PENDENTE: 'aguardando conferência', LANCADO: 'lançado', RECUSADO: 'recusado'})[sit] + '</b><span>Gere um link em <b>Link do celular (cupom)</b> e envie ao funcionário da obra.</span></div>');
+    }
+    function listaCupons(sit, mAnt) {
+        req('GET', eu(S.id, '/cupons'), {situacao: sit}).then(function (r) {
+            if (mAnt) mAnt.close();
+            if (!r.instalado) { erro(['As tabelas do cupom ainda não foram criadas nesta empresa.']); return; }
+            var m = modal('Cupons do celular', cupCorpo(r, sit), {botoes: [{t: 'Fechar', fn: function (mm) { mm.close(); CUPL = null; cupomBadge(); }}]});
+            CUPL = {m: m, sit: sit, r: r, sig: cupAssinatura(r), sel: {}};
+            m.$el.on('click', '[data-cupsit]', function () { CUPL.sel = {}; cupAtualiza($(this).data('cupsit')); });
+            m.$el.on('change', '.sup-cup-chk', function () { var id = Number($(this).data('id')); if (this.checked) CUPL.sel[id] = true; else delete CUPL.sel[id]; $(this).closest('.sup-cup').toggleClass('marcado', this.checked); cupSelAtualiza(); });
+            m.$el.on('change', '#supCupTodos', function () { var on = this.checked; CUPL.sel = {}; m.$el.find('.sup-cup-chk').each(function () { this.checked = on; $(this).closest('.sup-cup').toggleClass('marcado', on); if (on) CUPL.sel[Number($(this).data('id'))] = true; }); cupSelAtualiza(); });
+            m.$el.on('click', '[data-cupdel]', function (e) { e.preventDefault(); cupEliminar([Number($(this).data('cupdel'))]); });
+            m.$el.on('click', '[data-cuplote]', function () {
+                var ids = $.map(CUPL.sel, function (v, k) { return Number(k); });
+                if (!ids.length) return;
+                if ($(this).data('cuplote') === 'eliminar') cupEliminar(ids);
+                else conferirLote($.grep(CUPL.r.itens, function (x) { return CUPL.sel[x.id] && x.situacao === 'PENDENTE'; }), m);
+            });
+            m.$el.on('click', '[data-cupconf]', function () { var id = Number($(this).data('cupconf')); conferirCupom($.grep(CUPL.r.itens, function (x) { return x.id === id; })[0], m); });
+        }, erro);
+    }
+    // Atualiza a lista aberta sem fechar a janela: ao trocar o filtro, ou sozinha quando chega/muda um cupom.
+    function cupAtualiza(sit) {
+        if (!CUPL || !CUPL.m.$el.closest('body').length) { CUPL = null; return; }
+        var L = CUPL, troca = sit && sit !== L.sit, alvo = sit || L.sit;
+        req('GET', eu(S.id, '/cupons'), {situacao: alvo}).then(function (r) {
+            if (CUPL !== L || !L.m.$el.closest('body').length) return;
+            var sig = cupAssinatura(r); if (!troca && sig === L.sig) return;
+            var novo = !troca && r.pendentes > L.r.pendentes;
+            L.sit = alvo; L.r = r; L.sig = sig; var vivos = {}; $.each(r.itens, function (k, x) { if (L.sel[x.id]) vivos[x.id] = true; }); L.sel = vivos; L.m.$el.find('.tz-mb').html(cupCorpo(r, alvo, L.sel)); cupSelAtualiza();
+            if (novo) toastLeve('Chegou um cupom novo do celular.');
+        }, function () {});
+    }
+    setInterval(function () {
+        if (!S.id || document.hidden) return;
+        if (CUPL && CUPL.m.$el.closest('body').length) { if (pilha[pilha.length - 1] === CUPL.m && !$('.swal2-container').length) cupAtualiza(); }
+        else if (S.tab === 'recebimento' && !$('.tz-modal-bg, .swal2-container').length) cupomBadge();
+    }, 8000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && S.id && S.tab === 'recebimento') { if (CUPL) cupAtualiza(); else cupomBadge(); } });
+
+    function cupSelAtualiza() {
+        if (!CUPL) return;
+        var n = 0, tot = CUPL.m.$el.find('.sup-cup-chk').length; $.each(CUPL.sel, function () { n++; });
+        CUPL.m.$el.find('#supCupAcoes').html(cupAcoes(CUPL.sel, CUPL.sit));
+        CUPL.m.$el.find('#supCupTodos').prop('checked', tot > 0 && n >= tot).prop('indeterminate', n > 0 && n < tot);
+    }
+    function cupEliminar(ids) {
+        confirmar('Eliminar ' + ids.length + ' cupom(ns)?', 'A foto e os dados saem do sistema e não dá para desfazer. Cupom já lançado não é eliminado (o título fica no financeiro).', 'Eliminar').then(function (r) {
+            if (!r) return;
+            req('POST', eu(S.id, '/cupons/eliminar'), {ids: ids}).then(function (x) { if (CUPL) CUPL.sel = {}; ok(x.mensagem); cupAtualiza(); cupomBadge(); }, erro);
+        });
+    }
+    // Conferir vários cupons de uma vez: cada linha com fornecedor e conta; só lança se todas estiverem completas.
+    function conferirLote(itens, mLista) {
+        if (!itens.length) { erro(['Marque cupons pendentes para conferir.']); return; }
+        var contas = $.map(S.d.contas || [], function (x) { return {id: x.Cod, nome: x.Conta}; });
+        var semCli = $.grep(itens, function (c) { return !c.fornecedor_cli; });
+        var pre = semCli.length ? req('GET', eu(S.id, '/cupons/' + semCli[0].id + '/cadastro')) : $.Deferred().resolve(null).promise();
+        pre.then(function (info) {
+            var empresa = info && info.empresa;
+            var optConta = function (sel) { return '<option value="">Conta…</option>' + $.map(contas, function (x) { return '<option value="' + x.id + '"' + (String(x.id) === String(sel) ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join(''); };
+            var linhas = $.map(itens, function (c) {
+                var of = '<option value="">Fornecedor…</option>';
+                if (c.fornecedor_cli) of = '<option value="cli" selected>' + esc(c.fornecedor_nome || 'Cadastrado') + '</option>';
+                else { if (c.cnpj) of += '<option value="cadastrar">Cadastrar pelo CNPJ</option>'; if (empresa) of += '<option value="empresa">Em nome da ' + esc(empresa.Razao.replace(/\s+(LTDA|S\/A|SA)\.?$/i, '')) + '</option>'; }
+                return '<tr data-id="' + c.id + '"><td><a href="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" target="_blank" class="sup-cup-foto" style="width:44px;height:44px"><img src="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" alt=""></a></td>' +
+                    '<td><b>' + esc(c.fornecedor_nome || 'Sem nome') + '</b><div class="tz-sub">' + (c.cnpj ? 'CNPJ ' + esc(c.cnpj) + ' · ' : '') + fmtData(c.emissao) + (c.numero ? ' · cupom ' + esc(c.numero) : '') + '</div></td>' +
+                    '<td style="white-space:nowrap"><b>' + brl(c.valor) + '</b></td><td><select class="tz-sel sem-chosen" data-lf>' + of + '</select></td><td><select class="tz-sel sem-chosen" data-lc>' + optConta(c.conta_id) + '</select></td></tr>';
+            }).join('');
+            var bulk = '<div class="sup-lote-bulk">' + (semCli.length ? '<span>Sem cadastro:</span><select class="tz-sel sem-chosen" id="supLoteF"><option value="">escolher para todos…</option>' + (empresa ? '<option value="empresa">Em nome da empresa</option>' : '') + '<option value="cadastrar">Cadastrar pelo CNPJ</option></select>' : '') + '<span>Conta:</span><select class="tz-sel sem-chosen" id="supLoteC">' + optConta('').replace('Conta…', 'escolher para todos…') + '</select></div>';
+            var corpo = '<div class="tz-sub" style="margin-bottom:8px">Confira cada linha: o título é lançado com vencimento na data da compra. Escolha fornecedor e conta onde estiver vazio.</div>' + bulk + '<div class="sup-lote-t"><table class="tz-tbl"><thead><tr><th></th><th>Estabelecimento</th><th>Valor</th><th>Fornecedor</th><th>Conta</th></tr></thead><tbody>' + linhas + '</tbody></table></div>';
+            var m = modal('Conferir ' + itens.length + ' cupom(ns) em lote', corpo, {botoes: [{t: 'Voltar', fn: function (mm) { mm.close(); }}, {t: 'Lançar ' + itens.length + ' no financeiro', cls: 'primary', fn: function (mm) { lancaLote(mm, itens, empresa, mLista); }}]});
+            m.$el.find('.tz-modal').css('max-width', '980px');
+            m.$el.on('change', '#supLoteF', function () { var v = this.value; if (!v) return; m.$el.find('[data-lf]').each(function () { if (!$(this).find('option[value=cli]').length && $(this).find('option[value=' + v + ']').length) $(this).val(v); }); });
+            m.$el.on('change', '#supLoteC', function () { var v = this.value; if (!v) return; m.$el.find('[data-lc]').each(function () { if (!this.value) $(this).val(v); }); });
+        }, erro);
+    }
+    function lancaLote(mm, itens, empresa, mLista) {
+        var plano = [], faltam = [];
+        mm.$el.find('tbody tr').each(function () {
+            var id = Number($(this).data('id')), c = $.grep(itens, function (x) { return x.id === id; })[0], f = $(this).find('[data-lf]').val(), ct = $(this).find('[data-lc]').val();
+            if (!f || !ct) { faltam.push((c.fornecedor_nome || 'cupom ' + id) + (!f ? ' (fornecedor)' : '') + (!ct ? ' (conta)' : '')); return; }
+            plano.push({c: c, f: f, conta: ct});
+        });
+        if (faltam.length) { erro(['Falta escolher em: ' + faltam.join('; ') + '.']); return; }
+        confirmar('Lançar ' + plano.length + ' cupom(ns) no financeiro?', 'Cada um vira uma conta a pagar com vencimento na data da compra. Os sem cadastro escolhidos como "Cadastrar pelo CNPJ" serão cadastrados como fornecedor.', 'Lançar').then(function (r) {
+            if (!r) return;
+            S.ocupado = true; Swal.fire({title: 'Lançando…', text: '0 de ' + plano.length, allowOutsideClick: false, onOpen: function () { Swal.showLoading(); }});
+            var feitos = 0, falhas = [];
+            var passo = function (i) {
+                if (i >= plano.length) { return $.Deferred().resolve().promise(); }
+                var p = plano[i], c = p.c;
+                $('.swal2-content').text((i + 1) + ' de ' + plano.length + ': ' + (c.fornecedor_nome || ''));
+                var forn = p.f === 'cli' ? $.Deferred().resolve({cod: c.fornecedor_cli}).promise() : p.f === 'empresa' ? $.Deferred().resolve({cod: empresa.Cod}).promise() : req('POST', eu(S.id, '/cupons/' + c.id + '/fornecedor'), {});
+                var rodou = $.Deferred();
+                forn.then(function (fx) {
+                    return req('POST', eu(S.id, '/cupons/' + c.id + '/lancar'), {fornecedor_cli: fx.cod, conta_id: p.conta, valor: Number(c.valor).toFixed(2).replace('.', ','), emissao: c.emissao, vencimento: c.emissao});
+                }).then(function () { feitos++; }, function (xhr) { var m = (xhr && errosDe(xhr)[0]) || 'falhou'; falhas.push((c.fornecedor_nome || 'cupom ' + c.id) + ': ' + m); }).always(function () { rodou.resolve(); });
+                return rodou.then(function () { return passo(i + 1); });
+            };
+            passo(0).then(function () {
+                S.ocupado = false; Swal.close(); mm.close(); if (mLista && mLista.$el.closest('body').length) { CUPL && (CUPL.sel = {}); cupAtualiza(); }
+                if (falhas.length) Swal.fire({title: feitos + ' lançado(s), ' + falhas.length + ' com problema', html: '<div style="text-align:left;font-size:13px">' + $.map(falhas, esc).join('<br>') + '</div>', type: 'warning', icon: 'warning'}); else ok(feitos + ' cupom(ns) lançado(s) no financeiro.');
+                cupomBadge(); carregar(S.id);
+            });
+        });
+    }
+    // Fornecedor do cupom que ainda não está no cadastro: oferece procurar pela raiz do CNPJ (matriz e filiais) e cadastrar. Resolve {cod, razao} ou null.
+    function cadastrarPeloCupom(c) {
+        return new Promise(function (resolve) {
+            req('GET', eu(S.id, '/cupons/' + c.id + '/cadastro')).then(function (i) {
+                if (i.cadastro) { resolve({cod: i.cadastro.Cod, razao: i.cadastro.Razao}); return; }
+                var nomeSug = (i.receita && i.receita.razao) || i.nome_enviado || '', feito = false;
+                var m = modal('Fornecedor não cadastrado', '', {sm: true}), $b = m.$el.find('.tz-mb');
+                var fim = function (v) { if (feito) return; feito = true; m.close(); resolve(v); };
+                m.$el.off('click', '[data-x]').on('click', '[data-x]', function () { fim(null); });
+                var tela1 = function () {
+                    $b.html('<div class="tz-alert" style="margin-bottom:10px"><i class="fas fa-info-circle"></i> ' + (i.cnpj ? 'O CNPJ <b>' + esc(i.cnpj_fmt) + '</b>' + (i.receita ? ' (<b>' + esc(i.receita.razao) + '</b>' + (i.receita.situacao ? ', ' + esc(i.receita.situacao.toLowerCase()) : '') + ')' : '') + ' não está no cadastro de fornecedores.' : 'O estabelecimento <b>' + esc(i.nome_enviado || '—') + '</b> não está no cadastro, e o cupom veio sem CNPJ.') + '</div>' +
+                        (i.cnpj ? '<div class="tz-sub" style="margin-bottom:12px">Antes de cadastrar, quer procurar pelo <b>CNPJ raiz ' + esc(i.raiz) + '</b>? Assim você acha a mesma empresa (matriz ou outra filial) e não fica com vários cadastros de nomes parecidos.</div>' : '<div class="tz-sub" style="margin-bottom:12px">Quer cadastrar este estabelecimento agora? Você também pode cancelar e escolher um fornecedor já cadastrado na busca.</div>') +
+                        '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btn('data-cf="cancelar"', 'Cancelar', 'sm') + btn('data-cf="novo"', 'Cadastrar novo', 'sm', 'fa-plus') + (i.cnpj ? btn('data-cf="raiz"', 'Procurar pelo CNPJ raiz', 'primary sm', 'fa-search') : '') + '</div>' +
+                        (i.empresa ? '<div class="tz-sub" style="margin-top:12px;border-top:1px solid #e5e9f0;padding-top:10px">Ou, se foi uma compra avulsa da empresa: ' + btn('data-cf="empresa"', 'Lançar em nome da ' + esc(i.empresa.Razao.replace(/\s+(LTDA|S\/A|SA)\.?$/i, '')), 'sm', 'fa-building') + '</div>' : ''));
+                };
+                var telaNovo = function () {
+                    $b.html('<div class="tz-f full"><label>Nome do fornecedor (razão social)</label><input class="tz-in" id="supCfNome" maxlength="50" value="' + esc(nomeSug) + '" autocomplete="off"></div>' +
+                        '<div class="tz-sub" style="margin:6px 0 12px">' + (i.receita ? 'Endereço, cidade e telefone vêm da consulta do CNPJ.' : 'Sem consulta do CNPJ: só o nome' + (i.cnpj ? ' e o CNPJ' : '') + ' serão gravados.') + ' O cadastro nasce como <b>fornecedor</b>.</div>' +
+                        '<div style="display:flex;gap:8px;justify-content:flex-end">' + btn('data-cf="voltar"', 'Voltar', 'sm') + btn('data-cf="cadastrar"', 'Cadastrar e usar', 'primary sm', 'fa-check') + '</div>');
+                    setTimeout(function () { $('#supCfNome').focus(); }, 50);
+                };
+                var telaRaiz = function (lista) {
+                    $b.html('<div class="tz-sub" style="margin-bottom:8px">' + (lista.length ? 'Cadastros com o CNPJ raiz <b>' + esc(i.raiz) + '</b>. Se for a mesma empresa, use um deles:' : 'Não achei outro cadastro com o CNPJ raiz <b>' + esc(i.raiz) + '</b>.') + '</div>' +
+                        (lista.length ? '<div class="sup-fq-lista" style="max-height:220px">' + $.map(lista, function (x) { return '<div class="sup-fq" data-cf="usar" data-cod="' + x.Cod + '" data-nm="' + esc(x.Razao) + '"><div class="sup-fq-n"><b>' + esc(x.Razao) + '</b><span>cód. ' + x.Cod + ' · ' + esc(x.Cnpj || '') + '</span></div><i class="fa fa-chevron-right"></i></div>'; }).join('') + '</div>' : '') +
+                        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">' + btn('data-cf="voltar"', 'Voltar', 'sm') + btn('data-cf="novo"', lista.length ? 'Nenhum deles: cadastrar novo' : 'Cadastrar novo', 'primary sm', 'fa-plus') + '</div>');
+                };
+                m.$el.on('click', '[data-cf]', function () {
+                    var a = $(this).data('cf');
+                    if (a === 'cancelar') fim(null);
+                    else if (a === 'voltar') tela1();
+                    else if (a === 'novo') telaNovo();
+                    else if (a === 'empresa') fim({cod: i.empresa.Cod, razao: i.empresa.Razao, empresa: true});
+                    else if (a === 'raiz') { $b.html('<div class="tz-sub" style="padding:14px">Procurando…</div>'); req('GET', eu(S.id, '/cupons/' + c.id + '/cadastro'), {raiz: 1}).then(function (x) { telaRaiz(x.raiz_cadastros || []); }, function (xhr) { tela1(); erro(xhr); }); }
+                    else if (a === 'usar') fim({cod: Number($(this).data('cod')), razao: String($(this).data('nm'))});
+                    else if (a === 'cadastrar') {
+                        var nome = $.trim($('#supCfNome').val()); if (nome.length < 3) { erro(['Informe o nome do fornecedor.']); return; }
+                        $b.find('[data-cf=cadastrar]').prop('disabled', true).text('Cadastrando…');
+                        req('POST', eu(S.id, '/cupons/' + c.id + '/fornecedor'), {nome: nome}).then(function (x) { fim({cod: x.cod, razao: x.razao, criado: x.criado}); }, function (xhr) { telaNovo(); erro(xhr); });
+                    }
+                });
+                tela1();
+            }, function (xhr) { erro(xhr); resolve(null); });
+        });
+    }
+    function conferirCupom(c, mLista) {
+        var contas = $.map(S.d.contas || [], function (x) { return {id: x.Cod, nome: x.Conta}; });
+        var corpo = '<div class="sup-cup-conf"><a href="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" target="_blank" title="Abrir a foto inteira"><img src="' + eu(S.id, '/cupons/' + c.id + '/foto') + '" alt="Foto do cupom"></a><div>' +
+            '<div class="tz-sub" style="margin-bottom:8px">Enviado por <b>' + esc(c.enviado_por || '') + '</b>: ' + esc(c.descricao || '') + (c.numero ? '<br>Cupom nº ' + esc(c.numero) + (c.serie ? ' série ' + esc(c.serie) : '') : '') + '</div>' +
+            '<div class="tz-fg"><div class="tz-f full"><label>Fornecedor cadastrado</label><input class="tz-in" id="supCupFq" placeholder="Buscar por nome, CNPJ ou código" value="' + esc(c.fornecedor_cli ? c.fornecedor_nome : '') + '" autocomplete="off"><input type="hidden" name="fornecedor_cli" value="' + (c.fornecedor_cli || '') + '"><div id="supCupFr" class="sup-fq-lista" style="max-height:180px"></div>' +
+            '<div class="tz-sub" id="supCupFi">' + (c.fornecedor_cli ? '<i class="fas fa-check-circle" style="color:#15803d"></i> Reconhecido pelo CNPJ do cupom.' : 'O estabelecimento informado foi: <b>' + esc(c.fornecedor_nome || '—') + '</b>' + (c.cnpj ? ' (CNPJ ' + esc(String(c.cnpj).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')) + ')' : '') + '. Escolha o cadastro correspondente ou toque em <b>Lançar no financeiro</b> para cadastrar.') + '</div></div>' +
+            campo({n: 'conta_id', l: 'Conta (plano de contas)', c: 'full', t: 'select', o: contas}, {conta_id: c.conta_id}) + campo({n: 'valor', l: 'Valor (R$)', c: 'mid', t: 'money'}, {valor: c.valor}) + campo({n: 'emissao', l: 'Data da compra', c: 'mid', t: 'date'}, {emissao: c.emissao}) + campo({n: 'vencimento', l: 'Vencimento', c: 'mid', t: 'date', ph: 'igual à compra'}, {vencimento: c.emissao}) + '</div></div></div>';
+        var t;
+        var m = modal('Conferir cupom', corpo, {botoes: [{t: 'Voltar', fn: function (mm) { mm.close(); }}, {t: 'Recusar', cls: 'danger', fn: function (mm) {
+            pedirTexto('Recusar o cupom', 'Motivo da recusa (o funcionário não vê, fica no histórico)', 5).then(function (mo) { if (!mo) return; req('POST', eu(S.id, '/cupons/' + c.id + '/recusar'), {motivo: mo}).then(function (r) { mm.close(); mLista.close(); ok(r.mensagem); listaCupons('PENDENTE'); }, erro); });
+        }}, {t: 'Lançar no financeiro', cls: 'primary', fn: function (mm) {
+            var g = function (n) { return mm.$el.find('[name=' + n + ']').val(); };
+            if (!g('conta_id')) { erro(['Escolha a conta do plano de contas.']); return; }
+            var lancarAgora = function () {
+                confirmar('Lançar no financeiro?', 'Gera uma conta a pagar de ' + g('valor') + ' com vencimento em ' + fmtData(g('vencimento') || g('emissao')) + '.', 'Lançar').then(function (r) {
+                    if (!r) return;
+                    req('POST', eu(S.id, '/cupons/' + c.id + '/lancar'), {fornecedor_cli: g('fornecedor_cli'), conta_id: g('conta_id'), valor: g('valor'), emissao: g('emissao'), vencimento: g('vencimento')}).then(function (x) { mm.close(); mLista.close(); ok(x.mensagem); listaCupons('PENDENTE'); }, erro);
+                });
+            };
+            if (g('fornecedor_cli')) { lancarAgora(); return; }
+            // sem fornecedor escolhido: oferece procurar pela raiz do CNPJ e cadastrar
+            cadastrarPeloCupom(c).then(function (f) {
+                if (!f) return;
+                mm.$el.find('[name=fornecedor_cli]').val(f.cod); mm.$el.find('#supCupFq').val(f.razao);
+                $('#supCupFi').html('<i class="fas fa-check-circle" style="color:#15803d"></i> ' + (f.criado ? 'Fornecedor cadastrado agora.' : f.empresa ? 'Lançamento em nome da empresa (compra avulsa).' : 'Fornecedor escolhido.'));
+                if (f.criado) toastLeve('Fornecedor cadastrado.');
+                lancarAgora();
+            });
+        }}]});
+        // Sugere o cadastro assim que a conferência abre: CNPJ no cupom e fornecedor ainda não cadastrado.
+        var escolhe = function (f) {
+            m.$el.find('[name=fornecedor_cli]').val(f.cod); m.$el.find('#supCupFq').val(f.razao);
+            $('#supCupFi').html('<i class="fas fa-check-circle" style="color:#15803d"></i> ' + (f.criado ? 'Fornecedor cadastrado agora.' : 'Fornecedor escolhido.'));
+            if (f.criado) toastLeve('Fornecedor cadastrado.');
+        };
+        if (!c.fornecedor_cli) {
+            req('GET', eu(S.id, '/cupons/' + c.id + '/cadastro')).then(function (i) {
+                if (!m.$el.closest('body').length || m.$el.find('[name=fornecedor_cli]').val()) return;
+                if (i.cadastro) { escolhe({cod: i.cadastro.Cod, razao: i.cadastro.Razao}); $('#supCupFi').append(' Reconhecido pelo CNPJ.'); return; }
+                var nomeEmp = i.empresa ? esc(i.empresa.Razao.replace(/\s+(LTDA|S\/A|SA)\.?$/i, '')) : '';
+                $('#supCupFi').after('<div class="tz-alert" id="supCupSug" style="margin-top:8px"><i class="fas fa-lightbulb"></i> ' +
+                    (i.cnpj ? 'O CNPJ <b>' + esc(i.cnpj_fmt) + '</b>' + (i.receita ? ' (<b>' + esc(i.receita.razao) + '</b>)' : '') + ' ainda não é fornecedor cadastrado.' : 'Este cupom veio <b>sem CNPJ</b>, então não dá para reconhecer o fornecedor.') +
+                    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + (i.cnpj ? btn('data-cupsug="1"', 'Cadastrar este fornecedor', 'primary sm', 'fa-plus') : btn('data-cupsug="1"', 'Cadastrar pelo nome / ver opções', 'sm', 'fa-plus')) +
+                    (i.empresa ? btn('data-cupemp="1"', 'Lançar em nome da ' + nomeEmp, 'sm', 'fa-building') : '') + '</div>' +
+                    (i.empresa ? '<div class="tz-sub" style="margin-top:6px">Em nome da ' + nomeEmp + ', o título sai como compra avulsa da empresa; o estabelecimento' + (i.cnpj ? ' e o CNPJ ficam' : ' fica') + ' na observação.</div>' : '') + '</div>');
+                m.$el.on('click', '[data-cupemp]', function () { escolhe({cod: i.empresa.Cod, razao: i.empresa.Razao, empresa: true}); $('#supCupSug').remove(); });
+            }, function () {});
+            m.$el.on('click', '[data-cupsug]', function () { cadastrarPeloCupom(c).then(function (f) { if (f) { escolhe(f); $('#supCupSug').remove(); } }); });
+        }
+        m.$el.on('input', '#supCupFq', function () {
+            var v = this.value; clearTimeout(t); m.$el.find('[name=fornecedor_cli]').val(''); if (v.length < 2) { $('#supCupFr').html(''); return; }
+            t = setTimeout(function () { req('GET', eu(S.id, '/cupons/fornecedores'), {q: v}).then(function (r) {
+                $('#supCupFr').html(r.itens.length ? $.map(r.itens, function (x) { return '<div class="sup-fq" data-cupf="' + x.Cod + '" data-nm="' + esc(x.Razao) + '"><div class="sup-fq-n"><b>' + esc(x.Razao) + '</b><span>cód. ' + x.Cod + (/\d/.test(x.Cnpj || '') ? ' · ' + esc(x.Cnpj) : '') + '</span></div><i class="fa fa-chevron-right"></i></div>'; }).join('') : '<div class="tz-sub">Nenhum fornecedor encontrado.</div>');
+            }, function (xhr) { erro(xhr); }); }, 300);
+        });
+        m.$el.on('click', '[data-cupf]', function () {
+            m.$el.find('[name=fornecedor_cli]').val($(this).data('cupf')); m.$el.find('#supCupFq').val($(this).data('nm')); $('#supCupFr').html(''); $('#supCupFi').html('<i class="fas fa-check-circle" style="color:#15803d"></i> Fornecedor escolhido.');
+        });
+    }
     $(document).on('click', '[data-notacanc]', function () {
         var id = $(this).data('notacanc'), n = sel1(S.d.notas, id);
         pedirTexto('Cancelar nota ' + n.numero, 'Motivo do cancelamento (os títulos não pagos saem do financeiro)', 10).then(function (j) { if (j) agir(req('POST', eu(S.id, '/notas/' + id + '/cancelar'), {motivo: j})); });

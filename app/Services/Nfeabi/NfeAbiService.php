@@ -119,6 +119,8 @@ class NfeAbiService
      */
     public function contrato(object $unidade): object
     {
+        // venda pelo contrato do Comercial: a data e o instrumento já vêm prontos (NfeAbiContrato)
+        if (! empty($unidade->origem_contrato)) return clone $unidade;
         $c = clone $unidade;
         $venda = app(VinculoMoedaUnidade::class)->dataBaseUnidade($unidade)['data'];
         $c->data_da_unidade = (bool) $venda;
@@ -133,10 +135,12 @@ class NfeAbiService
      * Reúne os dados da nota de um imóvel da unidade e diz o que falta.
      *
      * @param  array  $parcelas  [['tipo' =>, 'quantidade' =>, 'observacao' =>], ...]
+     * @param  int[]|null  $clientes  venda pelo contrato: códigos (cli) dos compradores; null = os da unidade legada
      * @return array{dados:array, faltas:string[], avisos:string[]}
      */
-    public function montar(object $unidade, ?object $registro, array $parcelas): array
+    public function montar(object $unidade, ?object $registro, array $parcelas, ?array $clientes = null): array
     {
+        $doContrato = $clientes !== null;
         $db = $this->db();
         $unidade = $this->contrato($unidade);
         $faltas = [];
@@ -172,8 +176,9 @@ class NfeAbiService
         ];
 
         // ---- compradores
-        $vinculos = $db->table('reservas_comprador')->where('id_reserva', $unidade->Id)->orderBy('id')->get();
-        if ($vinculos->isEmpty()) $faltas[] = 'Unidade: informe os compradores em "Dados da nota".';
+        $vinculos = $doContrato ? collect($clientes)->map(fn ($c) => (object) ['cod_cli' => $c])
+            : $db->table('reservas_comprador')->where('id_reserva', $unidade->Id)->orderBy('id')->get();
+        if ($vinculos->isEmpty()) $faltas[] = $doContrato ? 'Contrato sem comprador vinculado ao cadastro de clientes.' : 'Unidade: informe os compradores em "Dados da nota".';
         $compradores = [];
         foreach ($vinculos as $v) {
             $cli = $db->table('cli')->where('Cod', $v->cod_cli)->first();
@@ -225,7 +230,7 @@ class NfeAbiService
             $especies = ['Apartamento' => '03', 'Garagem' => '04', 'Box' => '99', 'Sala' => '06', 'Lote' => '01', 'Casa' => '02'];
             $tipo = trim((string) ($registro->descricao ?? ''));
             $comercial = ($unidade->uso_imovel ?? '') === 'COMERCIAL';
-            if ($tipo === '') $faltas[] = 'Imóvel: informe o tipo (apartamento, garagem...) em "Dados da nota" da unidade.';
+            if ($tipo === '') $faltas[] = $doContrato ? 'Imóvel: informe o tipo (apartamento, casa...).' : 'Imóvel: informe o tipo (apartamento, garagem...) em "Dados da nota" da unidade.';
             if (! $unidade->uso_imovel) $faltas[] = 'Unidade: informe o uso (residencial ou comercial).';
             $inscricao = trim((string) ($registro->inscricao_imobiliaria ?? ''));
             $imovel = [
@@ -248,7 +253,7 @@ class NfeAbiService
         }
 
         // ---- operação
-        $registros = $db->table('reservas_registro')->where('id_reserva', $unidade->Id)->get();
+        $registros = $doContrato ? collect([$registro]) : $db->table('reservas_registro')->where('id_reserva', $unidade->Id)->get();
         $valor = (float) ($registro->valor ?? 0);
         if ($valor <= 0 && $registros->count() === 1) $valor = (float) $unidade->vl_negociado;
         if (! $registro) $faltas[] = 'Unidade: cadastre o imóvel em "Dados da nota".';

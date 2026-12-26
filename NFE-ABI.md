@@ -125,7 +125,20 @@ Na consulta de status a raiz é `consStatServNFeABI` (o manual on-line diz `cons
 Schemas oficiais (PL_NFeABI_1.00_v1.07, baixados em 14/12/2026 do portal SVRS) em `resources/nfeabi/xsd/1.00`.
 O primeiro envio aceitou o QR-Code com o endereço de produção e os nomes dos tipos de parcela. A SEFAZ exige o texto de homologação também no nome do emitente (rejeição 858). DANFE-ABI em retrato pronto (`NfeAbiDanfe`, rota `nfeabi.danfe`), gerado do XML autorizado; falta a quebra em várias folhas. Cancelamento (110111) pronto: botão "Cancelar nota", evento validado nos XSD e guardado em `nfeabi_eventos` (migration 2026_12_24, rodada só na base local); o manual não fixa o prazo (rejeição 501). Nota cancelada libera o imóvel para nota nova, com outro número. As páginas públicas https://www.fazenda.pr.gov.br/nfeabi e /qrcode respondiam 404 em 14/12/2026.
 
+### Emissão pelo contrato do Comercial (26/12/2026)
+
+Contrato ATIVO (`com_contratos`) emite a nota na própria aba Contratos: botão "Emitir NF-e ABI" na linha abre a tela
+`/nfeabi/contrato/{id}` num modal. Compradores = partes COMPRADOR do contrato (`cli_cod` da ativação), valor = preço,
+data = última assinatura, parcelas = `com_contrato_parcelas` (reforço pela periodicidade; permuta como "Isolada").
+Tipo do imóvel, uso, matrícula, inscrição, CIB, instrumento e redutores ficam em `nfeabi_contratos`; a nota grava
+`nfeabi_notas.contrato_id` (sem `id_reserva`). Recebimentos da nota = títulos de `com_recebiveis.fluxo_n`.
+Serviço `NfeAbiContrato`; migration `2026_12_30_100000_nfeabi_contrato` (rodada só na base local).
+A permuta não gera evento de pagamento (não há título no fluxo ligado ao recebível).
+
 ## 5. Perguntas em aberto
+
+6. Contrato com permuta: a nota de compra e venda (modalidade 01) com a permuta entre as parcelas serve, ou é modalidade 04?
+
 
 1. Quem vende: a Werk ou uma SPE por empreendimento?
 2. Vaga e box têm matrícula própria? Se sim, qual o valor de cada um no contrato?

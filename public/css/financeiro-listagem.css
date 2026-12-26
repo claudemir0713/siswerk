@@ -176,3 +176,537 @@
 .aut-bt-p{background:#2f6fed;color:#fff}.aut-bt-p:hover{background:#1f5bd4}
 .aut-bt-s{background:#eef1f5;color:#44546a}.aut-bt-s:hover{background:#e0e5ec}
 .aut-bt:focus{outline:0;box-shadow:0 0 0 3px rgba(47,111,237,.25)}
+.financeiro-werk .anx-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 9px; border: 1px solid #c5d3e6; border-radius: 999px; background: #f3f7fc; color: #29476d; font-size: 11px; font-weight: 700; cursor: pointer; }
+.financeiro-werk .anx-pill:hover { background: #e6eef8; }
+.anx-pop .swal2-title { font-size: 16px !important; text-align: left; }
+.anx-det { text-align: left; max-height: 70vh; overflow-y: auto; }
+.anx-it { border: 1px solid #e4eaf2; border-radius: 12px; padding: 10px; margin-bottom: 10px; background: #fafcff; }
+.anx-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: #1b2a3d; }
+.anx-top a { font-size: 12px; font-weight: 700; color: #2f6fed; text-decoration: none; }
+.anx-it img { display: block; max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: 8px; }
+.anx-erro { padding: 14px; font-size: 12.5px; color: #b45309; background: #fff7ea; border-radius: 8px; }
+
+/* ===== Ampliar grade ===== */
+.fin-ampliar-barra { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.fin-ampliar-btn { border: 1px solid #b9cbda; background: #f4f8fb; color: #27465e; border-radius: 8px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.fin-ampliar-btn:hover { background: #e3ecf3; }
+.financeiro-werk .scroll#gradeFinanceiro { scroll-margin-top: 105px; }
+.financeiro-werk .scroll#gradeFinanceiro.ampliada { height: calc(100vh - 125px) !important; max-height: none; min-height: 300px; }
+
+/* escolha de autorizações por página (igual à do Suprimentos) */
+.aut-ok-tit { margin: 14px 0 6px; font-size: 11px; font-weight: 800; color: #6b7a8d; text-transform: uppercase; letter-spacing: .3px; }
+.aut-pgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.aut-pgs label { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; border: 1.5px solid #e0e7f0; border-radius: 12px; cursor: pointer; text-align: center; margin: 0; background: #fff; transition: border-color .15s, background .15s; }
+.aut-pgs label:hover { border-color: #b9cdea; }
+.aut-pgs label.on { border-color: #2563c9; background: #f1f6ff; box-shadow: 0 0 0 3px rgba(37, 99, 201, .12); }
+.aut-pgs input { position: absolute; opacity: 0; pointer-events: none; }
+.aut-pgs b { font-size: 12.5px; color: #1c2b3d; } .aut-pgs small { font-size: 10.5px; color: #6b7a8d; font-weight: 600; line-height: 1.2; }
+.aut-pgs .pg { width: 34px; height: 44px; border: 1.5px solid #9fb0c6; border-radius: 4px; background: #fff; display: grid; gap: 2px; padding: 3px; }
+.aut-pgs .pg i { background: #cfe0f7; border-radius: 1.5px; }
+.aut-pgs .pg1 { grid-template-columns: 1fr; } .aut-pgs .pg2 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .aut-pgs .pg4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.aut-pgs label.on .pg { border-color: #2563c9; } .aut-pgs label.on .pg i { background: #8db4ee; }
+
+/* ===== Visual moderno da listagem (v9) ===== */
+.financeiro-werk { --fw-navy:#173e5d; --fw-line:#e3eaf1; --fw-soft:#f5f8fb; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+
+/* título */
+.financeiro-werk > table:first-of-type h6 { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: -.3px; color: var(--fw-navy); }
+.financeiro-werk > table:first-of-type h6 i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 18px; color: #fff; background: linear-gradient(135deg, #2f80d6, #173e5d); box-shadow: 0 6px 14px rgba(23,62,93,.25); }
+
+/* barra de ações em "pílulas" */
+.financeiro-werk table.table-condensed.fonte-8 { display: block; background: #fff; border: 1px solid var(--fw-line); border-radius: 16px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(24,63,96,.06); }
+.financeiro-werk table.table-condensed.fonte-8 tbody, .financeiro-werk table.table-condensed.fonte-8 tr { display: flex; flex-wrap: wrap; gap: 10px; }
+.financeiro-werk table.table-condensed.fonte-8 td { width: auto !important; padding: 0 !important; border: 0 !important; }
+.financeiro-werk table.table-condensed.fonte-8 .btn { width: 44px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; border-width: 1.5px; background: #fff; transition: transform .12s, box-shadow .12s, background .12s; }
+.financeiro-werk table.table-condensed.fonte-8 .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(24,63,96,.16); }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-primary:hover { background: #007bff; color: #fff; }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-secondary:hover { background: #6c757d; color: #fff; }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-success:hover { background: #28a745; color: #fff; }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-danger:hover { background: #dc3545; color: #fff; }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-warning:hover { background: #ffc107; color: #fff; }
+.financeiro-werk table.table-condensed.fonte-8 .btn-outline-info:hover { background: #17a2b8; color: #fff; }
+
+/* botão ampliar */
+.fin-ampliar-btn { border-radius: 10px; padding: 6px 14px; background: #fff; border-color: var(--fw-line, #e3eaf1); box-shadow: 0 2px 6px rgba(24,63,96,.06); transition: .12s; }
+.fin-ampliar-btn:hover { background: var(--fw-navy, #173e5d); color: #fff; border-color: var(--fw-navy, #173e5d); }
+
+/* grade */
+.financeiro-werk .scroll { border: 1px solid var(--fw-line); border-radius: 16px 16px 0 0; box-shadow: 0 6px 22px rgba(24,63,96,.07); }
+.financeiro-werk table.tabela-ordenavel th, .financeiro-werk table.tabela-ordenavel td { font-size: 11px; padding: 10px 10px; border: 0; border-bottom: 1px solid #edf1f5; border-right: 1px solid #f3f6f9; }
+.financeiro-werk table.tabela-ordenavel thead th { font-size: 10px !important; background: var(--fw-navy) !important; color: #e8f1f8 !important; border-right: 1px solid rgba(255,255,255,.08) !important; border-bottom: 0 !important; letter-spacing: .6px; }
+.financeiro-werk table.tabela-ordenavel thead th:hover { background: #20527a !important; }
+.financeiro-werk table.tabela-ordenavel thead th .icone-ordem { color: #9fc3df; }
+.financeiro-werk table.tabela-ordenavel thead th:first-child { border-top-left-radius: 15px; }
+.financeiro-werk table.tabela-ordenavel thead th:last-child { border-top-right-radius: 15px; }
+.financeiro-werk table.tabela-ordenavel tbody tr.linha-principal-financeiro { transition: background .12s; }
+.financeiro-werk table.tabela-ordenavel tbody tr.linha-principal-financeiro:hover td { background: #f0f6fc !important; }
+.financeiro-werk table.tabela-ordenavel tr.bg-azul td { background: #f9fbfd; }
+.financeiro-werk table.tabela-ordenavel tbody td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+.financeiro-werk table.tabela-ordenavel tbody td input[type="checkbox"] { width: 15px; height: 15px; accent-color: #2f80d6; cursor: pointer; }
+
+/* botões de linha redondos */
+.financeiro-werk table.tabela-ordenavel tbody td .btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-radius: 50% !important; font-size: 12px; background: #fff; transition: transform .12s, box-shadow .12s; }
+.financeiro-werk table.tabela-ordenavel tbody td .btn:hover { transform: scale(1.12); box-shadow: 0 4px 10px rgba(24,63,96,.2); }
+
+/* linha de observação como faixa suave */
+.linha-observacao-financeiro td { font-size: 11px !important; background: var(--fw-soft, #f5f8fb) !important; border-bottom: 1px solid #dfe7ee !important; padding: 7px 14px !important; }
+.observacao-financeiro { color: #667785; }
+.observacao-financeiro strong { color: var(--fw-navy, #173e5d); font-weight: 700; }
+
+/* selos */
+.financeiro-werk .aut-pill, .financeiro-werk .anx-pill { font-size: 10.5px; padding: 3px 10px; box-shadow: 0 1px 2px rgba(24,63,96,.08); }
+
+/* resumo */
+#wfResumo { border-radius: 0 0 16px 16px; }
+#wfResumo .wf-head h2 { font-size: 18px; font-weight: 800; color: #173e5d; }
+#wfResumo .wf-head p { font-size: 12px; }
+#wfResumo .wf-toggle { background: #e7eef4; border-radius: 12px; padding: 4px; }
+#wfResumo .wf-toggle button { border-radius: 9px; padding: 7px 14px; transition: .12s; }
+#wfResumo .wf-card { border-radius: 18px; transition: transform .15s, box-shadow .15s; }
+#wfResumo .wf-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(24,63,96,.14) !important; }
+#wfResumo .wf-main { font-size: 22px; }
+
+/* Ampliar grade dentro da barra de ações (à direita) e menos espaço vazio no topo */
+.financeiro-werk table.table-condensed.fonte-8 td:empty { display: none; }
+.financeiro-werk table.table-condensed.fonte-8 td.td-ampliar { margin-left: auto; align-self: center; }
+.financeiro-werk table.table-condensed.fonte-8 .fin-ampliar-btn { height: 40px; width: auto; padding: 0 16px; }
+.financeiro-werk table.table-condensed.fonte-8 { margin-bottom: 10px; }
+.financeiro-werk > table:first-of-type { margin-bottom: 8px; }
+.financeiro-werk > table:first-of-type td { padding: 0; }
+.financeiro-werk .scroll { max-height: 68vh; }
+
+/* ===== Compacto: fontes e espaços menores para caber mais linhas (v11) ===== */
+.financeiro-werk table.tabela-ordenavel th, .financeiro-werk table.tabela-ordenavel td { font-size: 9.5px; line-height: 1.25; padding: 4px 7px; }
+.financeiro-werk table.tabela-ordenavel thead th { font-size: 8.5px !important; padding: 7px 6px !important; letter-spacing: .4px; }
+.financeiro-werk table.tabela-ordenavel tbody td input[type="checkbox"] { width: 13px; height: 13px; }
+.financeiro-werk table.tabela-ordenavel tbody td .btn { width: 22px; height: 22px; font-size: 10px; }
+.linha-observacao-financeiro td { font-size: 9px !important; padding: 3px 10px !important; }
+.observacao-financeiro { gap: 5px; line-height: 1.2; }
+.financeiro-werk .aut-pill, .financeiro-werk .anx-pill { font-size: 9px; padding: 1px 8px; margin-top: 2px; }
+.financeiro-werk > table:first-of-type h6 { font-size: 17px; gap: 9px; }
+.financeiro-werk > table:first-of-type h6 i { width: 30px; height: 30px; font-size: 14px; border-radius: 9px; }
+.financeiro-werk table.table-condensed.fonte-8 { padding: 6px 10px; border-radius: 12px; margin-bottom: 6px; }
+.financeiro-werk table.table-condensed.fonte-8 tr { gap: 8px; }
+.financeiro-werk table.table-condensed.fonte-8 .btn { width: 36px; height: 32px; font-size: 13px; }
+.financeiro-werk table.table-condensed.fonte-8 .fin-ampliar-btn { height: 32px; padding: 0 12px; font-size: 11px; }
+.financeiro-werk .scroll { max-height: 80vh; }
+
+/* Textos longos em uma linha, com reticências; texto completo no tooltip (title) */
+.financeiro-werk table.tabela-ordenavel tbody td.cel-corta { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.observacao-financeiro-texto { -webkit-line-clamp: 1; }
+.observacao-financeiro { align-items: center; cursor: help; }
+
+/* ===== Modais da tela Financeiro: visual moderno e padronizado (v13) ===== */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) {
+    --m-navy:#173e5d; --m-blue:#2f80d6; --m-line:#e1e9f1; --m-ink:#1b2a3d; --m-mut:#6b7a8c;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+}
+.modal-backdrop.show { opacity: .5; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content { border: 0; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 28px 70px rgba(15,40,65,.38); }
+
+/* cabeçalho em degradê */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-header { background: linear-gradient(135deg, var(--m-navy), var(--m-blue)); color: #fff; border: 0; padding: 14px 22px; align-items: center; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-title { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -.2px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) .modal-title > i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.18); font-size: 15px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .close { color: #fff; opacity: .85; text-shadow: none; font-size: 28px; line-height: 1; transition: .12s; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .close:hover { opacity: 1; transform: rotate(90deg); }
+
+/* corpo e campos */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) .modal-body { background: #f8fafc; padding: 18px 22px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .form-group { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--m-mut); margin-bottom: 12px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control, select, input[type="text"], input[type="date"], input[type="number"], textarea) { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--m-ink); border: 1px solid #d5deea; border-radius: 10px; background-color: #fff; box-shadow: none; transition: border-color .12s, box-shadow .12s; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control, select, input, textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]) { min-height: 38px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) textarea { padding: 8px 12px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control, select, textarea):hover { border-color: #aebfd3; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control, select, textarea):focus { outline: 0; border-color: #1769d8; box-shadow: 0 0 0 3px rgba(23,105,216,.14); }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control,select)[readonly], :is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.form-control,select):disabled { background: #eef2f6; color: #5b6b80; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container { width: 100% !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container-single .chosen-single { height: 38px; line-height: 36px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 10px; background: #fff; box-shadow: none; font-size: 13px; color: var(--m-ink); }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container-single .chosen-single div { top: 0; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container-active .chosen-single { border-color: #1769d8; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-drop { border-radius: 0 0 10px 10px; border-color: #1769d8; box-shadow: 0 10px 24px rgba(24,63,96,.15); }
+
+/* tabelas dentro dos modais (parcelas, cheques) */
+:is(#modalAddFinanceiro,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalEditaFinanceiro) table { border-collapse: separate; border-spacing: 0; }
+:is(#modalAddFinanceiro,#modalBaixaChequePre,#modalBaixaChequePrePgto) table thead th { background: var(--m-navy); color: #e8f1f8; font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; border: 0; padding: 8px 10px; }
+:is(#modalAddFinanceiro,#modalBaixaChequePre,#modalBaixaChequePrePgto) table tbody td { border-color: #edf1f5; vertical-align: middle; }
+
+/* rodapé e botões */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-footer { background: #fff; border-top: 1px solid var(--m-line); padding: 12px 22px; gap: 8px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .btn { border-radius: 10px !important; font-weight: 700; font-size: 13px; transition: transform .12s, box-shadow .12s, filter .12s; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.05); }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) :is(.btn-success.salvar, .btn-outline-success[title="Salvar"]) { border: 0; color: #fff; background: linear-gradient(135deg,#14b8a6,#0d9488); box-shadow: 0 4px 12px rgba(13,148,136,.28); }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) :is(.btn-danger.sair, .btn-outline-danger.sair) { border: 0; color: #44546a; background: #eef1f5; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) :is(.btn-danger.sair, .btn-outline-danger.sair):hover { background: #e0e5ec; color: #44546a; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) .btn-success.salvar:disabled { opacity: .5; box-shadow: none; }
+#modalTransf .btn-block { width: auto; min-width: 140px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; }
+
+/* tamanhos */
+#modalTransf .modal-dialog { max-width: 760px !important; width: auto !important; }
+#modalAddFinanceiro .modal-dialog { width: auto !important; }
+#modalTransf form > .row:last-child { justify-content: flex-end; }
+#modalTransf form > .row:last-child .form-group { flex: 0 0 auto; width: auto; max-width: none; margin-bottom: 0; }
+#modalTransf hr { border-top: 1px solid #e1e9f1; margin: 6px 0 14px; }
+
+/* Modais gerenciados pelo empilhamento do Schmitt: largura explícita (o dialog vira inline-block) */
+#modalBaixaSelecionados .modal-dialog { width: 560px; max-width: calc(100vw - 40px); }
+#modalBaixaChequePre .modal-dialog, #modalBaixaChequePrePgto .modal-dialog { width: min(1140px, calc(100vw - 280px)); max-width: none; }
+
+/* Centralização vertical: o dialog gerenciado é inline-block; a altura mínima do "centered" empurrava o conteúdo para o topo */
+:is(#modalBaixaSelecionados,#modalBaixaChequePre,#modalBaixaChequePrePgto) .modal-dialog { min-height: 0 !important; margin: 0 auto !important; vertical-align: middle !important; }
+:is(#modalBaixaSelecionados,#modalBaixaChequePre,#modalBaixaChequePrePgto).schmitt-managed-modal { padding-top: 90px !important; padding-bottom: 20px !important; }
+:is(#modalBaixaSelecionados,#modalBaixaChequePre,#modalBaixaChequePrePgto).schmitt-managed-modal::before { height: 100% !important; }
+
+/* Indicador discreto de atualização da lista: faixa fina animada + selo no canto */
+.financeiro-werk.fin-atualizando::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 99999; background: linear-gradient(90deg, transparent, #2f80d6, #14b8a6, transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: finBarra 1s linear infinite; }
+.financeiro-werk.fin-atualizando::after { content: "Atualizando…"; position: fixed; right: 22px; bottom: 18px; z-index: 99999; padding: 6px 14px 6px 32px; border-radius: 999px; background: rgba(23,62,93,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath d='M8 2a6 6 0 0 1 6 6' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 10px center; color: #fff; font-size: 11.5px; font-weight: 700; box-shadow: 0 6px 18px rgba(15,40,65,.3); animation: finSelo .2s ease-out; }
+@keyframes finBarra { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes finSelo { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ===== Popup de anexos (moderno) ===== */
+.anx-pop.swal2-popup { border-radius: 20px !important; padding: 22px 22px 18px !important; box-shadow: 0 28px 70px rgba(15,40,65,.35) !important; }
+.anx-pop .swal2-title { display: none !important; }
+.anx-pop .swal2-close { top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 10px; background: #f0f4f8; color: #64798b; font-size: 24px; line-height: 32px; transition: .12s; }
+.anx-pop .swal2-close:hover { background: #e3eaf2; color: #173e5d; }
+.anx-pop .swal2-html-container, .anx-pop #swal2-content { margin: 0 !important; padding: 0 !important; }
+.anx-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; text-align: left; padding: 2px 44px 14px 2px; }
+.anx-cab-doc { font-size: 20px; font-weight: 800; color: #173e5d; letter-spacing: -.3px; }
+.anx-cab-forn { font-size: 13px; font-weight: 600; color: #6b7a8c; }
+.anx-cab-qtd { margin-left: auto; font-size: 11px; font-weight: 800; color: #2f6fed; background: #eaf1ff; padding: 3px 10px; border-radius: 999px; }
+.anx-det { display: grid; gap: 10px; max-height: 64vh; }
+.anx-it { border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 14px; background: #fff; box-shadow: 0 2px 8px rgba(24,63,96,.05); transition: box-shadow .15s, border-color .15s; }
+.anx-it:hover { border-color: #c9d8ea; box-shadow: 0 6px 18px rgba(24,63,96,.1); }
+.anx-top { display: flex; align-items: center; gap: 12px; margin: 0; }
+.anx-it img { margin-top: 12px; border-radius: 10px; border: 1px solid #e3eaf1; max-height: 50vh; }
+.anx-ico { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
+.anx-ico.anx-pdf { background: #fdecec; color: #d64545; }
+.anx-ico.anx-xml { background: #e8f1fd; color: #2f6fed; }
+.anx-ico.anx-img { background: #e6f7f1; color: #12926f; }
+.anx-ico.anx-doc { background: #f0f2f6; color: #5b6b80; }
+.anx-nome { flex: 1; min-width: 0; text-align: left; line-height: 1.2; }
+.anx-nome b { display: block; font-size: 14px; font-weight: 700; color: #1b2a3d; }
+.anx-nome small { font-size: 11px; font-weight: 600; color: #8a97a8; }
+.anx-top a.anx-abrir { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 10px; background: #eaf1ff; color: #2f6fed; font-size: 12px; font-weight: 700; text-decoration: none; transition: .12s; white-space: nowrap; }
+.anx-top a.anx-abrir:hover { background: #2f6fed; color: #fff; }
+.anx-pop .swal2-actions { margin-top: 16px; }
+
+/* ===== Popup de envio para autorização ===== */
+.fa-pop.swal2-popup { border-radius: 20px !important; padding: 22px !important; box-shadow: 0 28px 70px rgba(15,40,65,.35) !important; }
+.fa-pop .swal2-title { font-size: 19px; font-weight: 800; color: #173e5d; text-align: left; justify-content: flex-start; padding: 0 0 12px; }
+.fa-pop .swal2-html-container, .fa-pop #swal2-content { margin: 0 !important; padding: 0 !important; text-align: left; }
+.fa-pop .swal2-actions { justify-content: flex-end; width: 100%; margin-top: 16px; gap: 10px; }
+.fa-aut { text-align: left; font-size: 13px; color: #1b2a3d; }
+.fa-resumo { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-bottom: 14px; }
+.fa-resumo div { background: #f3f7fb; border: 1px solid #e1e9f1; border-radius: 12px; padding: 9px 14px; }
+.fa-resumo span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #6b7a8c; }
+.fa-resumo b { font-size: 20px; font-weight: 800; color: #173e5d; letter-spacing: -.4px; }
+.fa-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.fa-modo label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border: 1.5px solid #e0e7f0; border-radius: 12px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
+.fa-modo label:hover { border-color: #b9cdea; }
+.fa-modo label.on { border-color: #2563c9; background: #f1f6ff; box-shadow: 0 0 0 3px rgba(37,99,201,.12); }
+.fa-modo input { position: absolute; opacity: 0; pointer-events: none; }
+.fa-modo i { font-size: 18px; color: #2563c9; }
+.fa-modo b { display: block; font-size: 13px; }
+.fa-modo small { display: block; font-size: 10.5px; color: #6b7a8c; font-weight: 600; line-height: 1.2; }
+.fa-campo { margin-bottom: 12px; }
+.fa-campo label { display: block; margin: 0 0 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #6b7a8c; }
+.fa-campo select, .fa-campo input { width: 100%; height: 40px; padding: 0 12px; font-size: 14px; color: #1b2a3d; border: 1px solid #d5deea; border-radius: 10px; background: #fff; }
+.fa-campo select:focus, .fa-campo input:focus, .fa-link:focus { outline: 0; border-color: #1769d8; box-shadow: 0 0 0 3px rgba(23,105,216,.14); }
+.fa-linha { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: end; }
+.fa-mail { display: flex; align-items: center; gap: 8px; height: 40px; margin: 0 0 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fa-dica { padding: 9px 12px; border-radius: 10px; background: #f3f7fb; border: 1px solid #e1e9f1; color: #50657a; font-size: 12px; line-height: 1.35; }
+.fa-ok { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 12px; background: #e3f7ea; color: #15803d; }
+.fa-ok > i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #15803d; color: #fff; }
+.fa-ok b { display: block; font-size: 14px; } .fa-ok small { font-size: 12px; font-weight: 600; opacity: .85; }
+.fa-para { text-align: left; margin-bottom: 8px; font-size: 13px; color: #50657a; }
+.fa-link { width: 100%; height: 40px; padding: 0 12px; font: 12px Consolas, monospace; color: #1b2a3d; border: 1px solid #d5deea; border-radius: 10px; background: #f8fafc; }
+.fa-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* Anexo inteiro clicável */
+.anx-it { padding: 0; overflow: hidden; }
+.anx-it a.anx-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-decoration: none; color: inherit; cursor: pointer; transition: background .12s; }
+.anx-it a.anx-top:hover { background: #f3f8ff; }
+.anx-it:hover { border-color: #9fc0ee; }
+.anx-seta { color: #9db3cf; font-size: 14px; transition: .12s; }
+.anx-it a.anx-top:hover .anx-seta { color: #2f6fed; transform: translate(2px, -2px); }
+.anx-it > a:not(.anx-top) { display: block; padding: 0 14px 14px; }
+.anx-it img { margin-top: 0; }
+
+/* ===== Modais do Financeiro: fontes e alturas compactas (v20) ===== */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-header { padding: 11px 20px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-title { font-size: 15px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto) .modal-title > i { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-body { padding: 14px 20px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .form-group { font-size: 9.5px !important; font-weight: 800 !important; letter-spacing: .4px; text-transform: uppercase; color: #6b7a8c !important; margin-bottom: 9px !important; line-height: 1.2; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .row { margin-left: -6px; margin-right: -6px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .row > [class*="col-"] { padding-left: 6px; padding-right: 6px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .form-group :is(.form-control, select, input[type="text"], input[type="date"], input[type="number"]) { font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; letter-spacing: 0 !important; height: 32px !important; min-height: 32px !important; padding: 0 10px !important; margin-top: 3px; border-radius: 8px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .form-group textarea { font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; padding: 6px 10px !important; margin-top: 3px; border-radius: 8px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .form-group select { padding-right: 24px !important; }
+
+/* Chosen (listas com busca) menor */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container { margin-top: 3px; font-size: 12px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container-single .chosen-single { height: 32px !important; line-height: 30px !important; padding: 0 28px 0 10px !important; font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; border-radius: 8px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container-single .chosen-single span { font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-drop { margin-top: 2px; border: 1px solid #c7d6ea !important; border-radius: 10px !important; box-shadow: 0 12px 28px rgba(24,63,96,.18) !important; overflow: hidden; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-search { padding: 8px 8px 4px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-search input[type="text"] { height: 30px !important; font-size: 12px !important; font-weight: 500 !important; text-transform: none !important; border: 1px solid #d5deea; border-radius: 8px; padding: 0 28px 0 10px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-results { max-height: 220px; margin: 0; padding: 2px 6px 6px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-results li { font-size: 11.5px !important; font-weight: 500 !important; text-transform: none !important; line-height: 1.3; padding: 6px 10px !important; border-radius: 6px; color: #1b2a3d; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-results li.highlighted { background: #2f6fed !important; color: #fff !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-results li em { font-style: normal; font-weight: 800; text-decoration: none; background: rgba(47,111,237,.16); border-radius: 3px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .chosen-container .chosen-results li.highlighted em { background: rgba(255,255,255,.28); }
+
+/* rodapé e botões menores */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-footer { padding: 10px 20px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-footer .btn, #modalTransf .btn-block { height: 36px !important; min-width: 0; padding: 0 18px !important; font-size: 12px !important; display: inline-flex; align-items: center; gap: 6px; }
+#modalAddFinanceiro .modal-dialog { max-width: min(1140px, calc(100vw - 40px)); }
+
+/* ===== Financeiro - Novo: cartões, grade ajustada e tabela de parcelas (v21) ===== */
+#modalAddFinanceiro .modal-dialog { width: min(1120px, calc(100vw - 280px)); max-width: none; min-height: 0 !important; margin: 0 auto !important; vertical-align: middle !important; }
+#modalAddFinanceiro.schmitt-managed-modal { padding-top: 90px !important; padding-bottom: 20px !important; }
+#modalAddFinanceiro .modal-body { background: #f1f5f9; display: grid; gap: 12px; }
+#modalAddFinanceiro .modal-body > .row { margin: 0 !important; }
+
+/* cartão: identificação (linha 1) */
+#modalAddFinanceiro .modal-body > .row:nth-child(1) { background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 10px 4px; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+/* linha 2 e 3: dois cartões lado a lado */
+#modalAddFinanceiro .modal-body > .row:nth-child(n+2) { gap: 12px; flex-wrap: nowrap; }
+#modalAddFinanceiro .modal-body > .row:nth-child(n+2) > .col-md-6 { flex: 1 1 0; max-width: none; min-width: 0; background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 12px 6px; box-shadow: 0 2px 10px rgba(24,63,96,.05); margin-bottom: 0 !important; }
+#modalAddFinanceiro .modal-body > .row:nth-child(n+2) > .col-md-6 .row { margin-left: -6px !important; margin-right: -6px !important; }
+/* títulos dos cartões */
+#modalAddFinanceiro .modal-body > .row:nth-child(1)::before, #modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6::before, #modalAddFinanceiro .modal-body > .row:nth-child(3) > .col-md-6.fonte-12::before {
+    display: block; flex: 0 0 100%; width: 100%; margin: 0 0 8px 6px; padding-bottom: 6px; border-bottom: 1px dashed #e1e9f1; font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #2f6fed; }
+#modalAddFinanceiro .modal-body > .row:nth-child(1)::before { content: "Identificação"; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(1)::before { content: "Classificação"; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2)::before { content: "Valores e condição"; }
+#modalAddFinanceiro .modal-body > .row:nth-child(3) > .col-md-6.fonte-12::before { content: "Parcelas e pagamento"; }
+/* cartão vazio da esquerda some e o das parcelas ocupa a linha toda */
+#modalAddFinanceiro .modal-body > .row:nth-child(3) > .painel:not(:has(*)) { display: none; }
+#modalAddFinanceiro .modal-body > .row:nth-child(3) > .painel:not(:has(*)) + .col-md-6 { flex: 1 1 100%; }
+
+/* linha de valores: larguras que cabem o texto */
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) { flex-wrap: nowrap; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group { flex: 1 1 0; max-width: none; min-width: 0; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group:nth-child(2) { flex-grow: 1.15; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group:nth-child(3) { flex-grow: 1.35; }
+#modalAddFinanceiro input[type="date"] { padding-right: 6px !important; }
+#modalAddFinanceiro #maObs { height: 52px !important; min-height: 52px !important; resize: none; }
+
+/* parcelas */
+#modalAddFinanceiro .aPrazo1 { align-self: flex-end; padding-bottom: 9px; }
+#modalAddFinanceiro #maAddParcela { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50% !important; background: linear-gradient(135deg, #34c76f, #16a34a); color: #fff; box-shadow: 0 4px 10px rgba(22,163,74,.3); }
+#modalAddFinanceiro #tabelaParcelas { width: 100%; margin: 4px 0 8px; border: 1px solid #e3eaf1; border-radius: 10px; overflow: hidden; font-size: 11.5px; }
+#modalAddFinanceiro #tabelaParcelas thead th { background: #173e5d; color: #e8f1f8; font-size: 9.5px; letter-spacing: .6px; text-align: center; padding: 7px 8px; border: 0; }
+#modalAddFinanceiro #tabelaParcelas tbody td { padding: 6px 8px; text-align: center; vertical-align: middle; border-color: #edf1f5; }
+#modalAddFinanceiro #tabelaParcelas tbody tr:nth-child(odd) td { background: #f8fafc; }
+#modalAddFinanceiro #tabelaParcelas tbody tr:empty, #modalAddFinanceiro #tabelaParcelas tbody:empty { display: none; }
+#modalAddFinanceiro .form-check-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: #6b7a8c; }
+#modalAddFinanceiro .custom-switch .custom-control-label::before { border-radius: 999px; }
+@media (max-width: 991px) { #modalAddFinanceiro .modal-dialog { width: calc(100vw - 20px); } #modalAddFinanceiro .modal-body > .row:nth-child(n+2) { flex-wrap: wrap; } }
+
+/* ===== Cabeçalho azul em todos os modais (vence o estilo branco do "financeiro" gerenciado) (v22) ===== */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content .modal-header { background: linear-gradient(135deg, #173e5d, #2f80d6) !important; border: 0 !important; color: #fff !important; min-height: 0 !important; padding: 11px 52px 11px 20px !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content .modal-title { color: #fff !important; font-size: 15px !important; font-weight: 800 !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content .modal-header .close { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); margin: 0; padding: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: rgba(255,255,255,.16); color: #fff !important; opacity: 1; font-size: 22px; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content .modal-header .close:hover { background: rgba(255,255,255,.3); transform: translateY(-50%); }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content { border: 0 !important; border-radius: 18px !important; box-shadow: 0 28px 70px rgba(15,40,65,.38) !important; }
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) .modal-content .modal-footer { background: #fff !important; }
+
+/* ===== Financeiro - Baixa/Edição ===== */
+#modalEditaFinanceiro .modal-content .modal-body { background: #f1f5f9; padding: 14px 18px !important; }
+#modalEditaFinanceiro .modal-body > .row:first-child { margin: 0 0 12px !important; background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 10px 3px; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+#modalEditaFinanceiro .modal-body > .row:first-child::before { content: "Título"; display: block; flex: 0 0 100%; margin: 0 0 8px 6px; padding-bottom: 6px; border-bottom: 1px dashed #e1e9f1; font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #2f6fed; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal { gap: 12px !important; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-cub, #modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-baixa { background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 14px 6px !important; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+#modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-cub::before, #modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-baixa::before { display: block !important; content: "Classificação e cálculo" !important; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px dashed #e1e9f1; font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #2f6fed; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-baixa::before { content: "Valores e baixa" !important; }
+#modalEditaFinanceiro .modal-body .sch-coluna-cub > .row, #modalEditaFinanceiro .modal-body .sch-coluna-baixa > .row { margin-left: -6px !important; margin-right: -6px !important; }
+#modalEditaFinanceiro #mObs { height: 50px !important; min-height: 50px !important; resize: none; }
+
+/* cartões de valores e de CUB */
+#modalEditaFinanceiro .sch-valor-card, #modalEditaFinanceiro .sch-cub-lateral { border: 1px solid #e3eaf1 !important; border-radius: 12px !important; background: #fff; box-shadow: none; overflow: hidden; min-height: 0 !important; }
+#modalEditaFinanceiro .sch-valor-card .card-header { height: auto !important; padding: 7px 12px !important; background: #f4f8fb !important; border-bottom: 1px solid #e3eaf1; font-size: 10px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: #50657a; }
+#modalEditaFinanceiro .sch-cub-cards-grid > .form-group:nth-of-type(2) .sch-valor-card .card-header::before { content: "Multa e juros do período"; }
+#modalEditaFinanceiro .sch-cub-cards-grid > .form-group:nth-of-type(3) .sch-valor-card .card-header::before { content: "Valor para baixa · clique p/ lançar"; }
+#modalEditaFinanceiro .sch-valor-card .card-body { padding: 8px 12px !important; }
+#modalEditaFinanceiro .sch-valor-card table td { padding: 4px 0 !important; font-size: 11.5px; color: #50657a; border-bottom: 1px solid #f0f3f7; }
+#modalEditaFinanceiro .sch-valor-card table tr:last-child td { border-bottom: 0; }
+#modalEditaFinanceiro .sch-valor-card table i { font-style: normal; font-weight: 700; color: #1b2a3d; }
+#modalEditaFinanceiro a.atmValorPagto { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eaf1ff; color: #2f6fed; font-weight: 800; text-decoration: none; transition: .12s; }
+#modalEditaFinanceiro a.atmValorPagto:hover { background: #2f6fed; color: #fff; }
+#modalEditaFinanceiro .sch-cub-head { padding: 9px 12px !important; background: #f4f8fb !important; border-bottom: 1px solid #e3eaf1 !important; font-size: 12px; }
+#modalEditaFinanceiro .sch-cub-head strong { color: #173e5d; }
+
+/* cartão Baixa */
+#modalEditaFinanceiro .sch-coluna-baixa .card { border: 1px solid #cfe3d9; border-radius: 12px; background: #f6fbf8; overflow: hidden; }
+#modalEditaFinanceiro .sch-coluna-baixa .card-header { padding: 8px 14px; background: linear-gradient(135deg, #e3f7ea, #d3f1e0); border-bottom: 1px solid #cfe3d9; color: #15803d; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+#modalEditaFinanceiro .sch-coluna-baixa .card-header::before { content: "\f4c0"; font-family: "Font Awesome 5 Free"; font-weight: 900; margin-right: 6px; }
+#modalEditaFinanceiro .sch-coluna-baixa .card-body { padding: 10px 12px 6px; }
+
+/* ações da baixa */
+#modalEditaFinanceiro .sch-acoes-baixa { justify-content: flex-end; border-top: 1px solid #dcebe3; padding-top: 10px; margin-top: 4px !important; }
+#modalEditaFinanceiro .sch-acoes-baixa .btn { flex: 0 0 auto !important; height: 36px !important; padding: 0 20px !important; font-size: 12px !important; border-radius: 10px !important; }
+#modalEditaFinanceiro .sch-acoes-baixa .btn-danger { background: #eef1f5; color: #44546a; border: 0; }
+#modalEditaFinanceiro .sch-acoes-baixa .btn-danger:hover { background: #e0e5ec; }
+#modalEditaFinanceiro .custom-switch .custom-control-label::before { border-radius: 999px; }
+
+/* ===== Financeiro - Novo: acabamento (v23) ===== */
+/* Emis/Vcto: caixa de marcar vira "pílula" ao lado do texto, alinhada com os campos */
+#modalAddFinanceiro .mensal1.form-group:has(.form-check) { align-items: flex-end; }
+#modalAddFinanceiro .form-check { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 9px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 8px; background: #fff; cursor: pointer; }
+#modalAddFinanceiro .form-check:hover { border-color: #9fc0ee; }
+#modalAddFinanceiro .form-check .form-check-label { order: 2; margin: 0; cursor: pointer; white-space: nowrap; }
+#modalAddFinanceiro .form-check .form-check-input { order: 1; position: static; margin: 0; width: 15px; height: 15px; accent-color: #2f6fed; cursor: pointer; }
+#modalAddFinanceiro .form-check:has(input:checked) { border-color: #2f6fed; background: #eaf1ff; }
+
+/* Lançamento/Condição sem corte */
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group:nth-child(1) { flex-grow: .9; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group:nth-child(4) { flex-grow: 1.15; min-width: 118px; }
+#modalAddFinanceiro select { text-overflow: clip; font-size: 12px !important; }
+
+/* linha das parcelas: campos alinhados e tabela vazia discreta */
+#modalAddFinanceiro .cond .row { align-items: flex-end; }
+#modalAddFinanceiro #tabelaParcelas { border-radius: 10px; }
+#modalAddFinanceiro #tabelaParcelas thead th:first-child { border-top-left-radius: 10px; }
+#modalAddFinanceiro #tabelaParcelas thead th:last-child { border-top-right-radius: 10px; }
+#modalAddFinanceiro #tabelaParcelas:has(tbody:empty) { border: 0; }
+#modalAddFinanceiro #tabelaParcelas:has(tbody:empty) thead th { background: #eef3f8; color: #7a8ca0; }
+#modalAddFinanceiro #tabelaParcelas:has(tbody:empty) thead th:first-child { border-radius: 10px 0 0 10px; }
+#modalAddFinanceiro #tabelaParcelas:has(tbody:empty) thead th:last-child { border-radius: 0 10px 10px 0; }
+
+/* ===== Financeiro - Baixa/Edição: compacto (v24) ===== */
+#modalEditaFinanceiro .modal-content { display: flex; flex-direction: column; max-height: calc(100vh - 100px) !important; }
+#modalEditaFinanceiro .modal-content .modal-header { padding: 8px 48px 8px 16px !important; }
+#modalEditaFinanceiro .modal-content .modal-title { font-size: 13.5px !important; }
+#modalEditaFinanceiro .modal-title > i { width: 24px !important; height: 24px !important; font-size: 12px !important; border-radius: 7px !important; }
+#modalEditaFinanceiro .modal-content .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto !important; padding: 10px 14px !important; }
+/* o aviso de autorização entra antes das linhas: o cartão "Título" é a primeira linha que não é o layout principal */
+#modalEditaFinanceiro .modal-body > .row:first-child, #modalEditaFinanceiro .modal-body > .row:not(.sch-layout-principal) { margin: 0 0 8px !important; background: #fff; border: 1px solid #e3eaf1; border-radius: 12px; padding: 8px 8px 0; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+#modalEditaFinanceiro .modal-body > .row:not(.sch-layout-principal)::before { content: "Título"; display: block; flex: 0 0 100%; margin: 0 0 6px 6px; padding-bottom: 4px; border-bottom: 1px dashed #e1e9f1; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: #2f6fed; }
+#modalEditaFinanceiro #mAutDigital { margin: 0 0 8px !important; padding: 5px 10px !important; border-radius: 9px !important; font-size: 10.5px !important; line-height: 1.3; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal { gap: 8px !important; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-cub, #modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-baixa { padding: 8px 10px 2px !important; border-radius: 12px; }
+#modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-cub::before, #modalEditaFinanceiro .modal-body .sch-layout-principal > .sch-coluna-baixa::before { margin-bottom: 6px; padding-bottom: 4px; font-size: 9px; }
+
+/* rótulos e campos menores */
+#modalEditaFinanceiro .form-group { font-size: 8.5px !important; margin-bottom: 6px !important; letter-spacing: .3px; }
+#modalEditaFinanceiro .form-group :is(.form-control, select, input[type="text"], input[type="date"], input[type="number"]) { font-size: 11px !important; height: 28px !important; min-height: 28px !important; padding: 0 8px !important; margin-top: 2px; border-radius: 7px; }
+#modalEditaFinanceiro .form-group select { padding-right: 20px !important; }
+#modalEditaFinanceiro .form-group textarea, #modalEditaFinanceiro #mObs { font-size: 11px !important; padding: 4px 8px !important; border-radius: 7px; }
+#modalEditaFinanceiro #mObs { height: 38px !important; min-height: 38px !important; }
+#modalEditaFinanceiro .chosen-container { margin-top: 2px; }
+#modalEditaFinanceiro .chosen-container-single .chosen-single { height: 28px !important; line-height: 26px !important; padding: 0 24px 0 8px !important; font-size: 11px !important; border-radius: 7px !important; }
+#modalEditaFinanceiro .chosen-container-single .chosen-single span { font-size: 11px !important; }
+#modalEditaFinanceiro .chosen-container .chosen-results li { font-size: 11px !important; padding: 5px 9px !important; }
+#modalEditaFinanceiro .modal-body .row { margin-left: -5px !important; margin-right: -5px !important; }
+#modalEditaFinanceiro .modal-body .row > [class*="col-"] { padding-left: 5px !important; padding-right: 5px !important; }
+#modalEditaFinanceiro .modal-body > .row:not(.sch-layout-principal) { margin-left: 0 !important; margin-right: 0 !important; }
+
+/* memória de cálculo, valores e baixa */
+#modalEditaFinanceiro .sch-cub-head { padding: 6px 10px !important; font-size: 10.5px !important; }
+#modalEditaFinanceiro .sch-cub-head strong { font-size: 11px; }
+#modalEditaFinanceiro .sch-badge { font-size: 9px !important; padding: 2px 8px !important; }
+#modalEditaFinanceiro .sch-cub-head label, #modalEditaFinanceiro .sch-cub-head .custom-control-label { font-size: 9px !important; }
+#modalEditaFinanceiro .sch-cub-cards-grid { gap: 8px !important; }
+#modalEditaFinanceiro .sch-valor-card .card-header { padding: 5px 10px !important; font-size: 8.5px !important; }
+#modalEditaFinanceiro .sch-valor-card .card-body { padding: 4px 10px !important; }
+#modalEditaFinanceiro .sch-valor-card table td { padding: 2px 0 !important; font-size: 10.5px !important; }
+#modalEditaFinanceiro a.atmValorPagto { padding: 1px 8px; font-size: 10.5px; }
+#modalEditaFinanceiro .sch-coluna-baixa .card-header { padding: 5px 10px; font-size: 9.5px; }
+#modalEditaFinanceiro .sch-coluna-baixa .card-body { padding: 8px 10px 2px; }
+#modalEditaFinanceiro .sch-acoes-baixa { padding-top: 8px; gap: 8px; }
+#modalEditaFinanceiro .sch-acoes-baixa .btn { height: 30px !important; padding: 0 16px !important; font-size: 11px !important; border-radius: 8px !important; }
+#modalEditaFinanceiro .custom-switch { min-height: 0; }
+
+/* ===== Financeiro - Transferências (v25) ===== */
+#modalTransf .modal-dialog { width: min(700px, calc(100vw - 40px)) !important; max-width: none !important; min-height: 0 !important; margin: 0 auto !important; vertical-align: middle !important; }
+#modalTransf.schmitt-managed-modal { padding-top: 90px !important; padding-bottom: 20px !important; }
+#modalTransf .modal-content .modal-body { background: #f1f5f9; padding: 14px 18px 12px !important; }
+#modalTransf form > .row:nth-of-type(1) { display: grid; grid-template-columns: 1fr 34px 1fr; grid-template-rows: auto auto; gap: 8px 6px; margin: 0 0 10px !important; background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+#modalTransf form > .row:nth-of-type(1)::before { content: "\f061"; font-family: "Font Awesome 5 Free"; font-weight: 900; grid-column: 2; grid-row: 1; align-self: center; justify-self: center; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #2f80d6, #173e5d); color: #fff; font-size: 11px; box-shadow: 0 4px 10px rgba(23,62,93,.28); margin-top: 14px; }
+#modalTransf form > .row:nth-of-type(1)::after { display: none; }
+#modalTransf form > .row:nth-of-type(1) > .form-group { flex: none; max-width: none; width: auto; margin: 0 !important; padding: 8px 10px 10px !important; border-radius: 10px; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(1) { grid-column: 1; grid-row: 1; background: #fff6f5; border: 1px solid #f6d6d2; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(2) { grid-column: 3; grid-row: 1; background: #f1fbf5; border: 1px solid #cdeedb; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(1)::before { content: "SAI DE"; display: block; margin-bottom: 1px; font-size: 8px; letter-spacing: 1px; color: #d64545; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(2)::before { content: "ENTRA EM"; display: block; margin-bottom: 1px; font-size: 8px; letter-spacing: 1px; color: #15803d; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(3) { grid-column: 1; grid-row: 2; padding: 0 !important; }
+#modalTransf form > .row:nth-of-type(1) > .form-group:nth-child(4) { grid-column: 3; grid-row: 2; padding: 0 !important; }
+#modalTransf form > .row:nth-of-type(2) { margin: 0 0 8px !important; background: #fff; border: 1px solid #e3eaf1; border-radius: 14px; padding: 12px 12px 4px; box-shadow: 0 2px 10px rgba(24,63,96,.05); }
+#modalTransf form > .row:nth-of-type(2) > .col-md-3 { flex: 0 0 34%; max-width: 34%; }
+#modalTransf form > .row:nth-of-type(2) > .col-md-6 { flex: 0 0 66%; max-width: 66%; }
+#modalTransf #tObs { height: 56px !important; min-height: 56px !important; resize: none; }
+#modalTransf .modal-body hr { display: none; }
+#modalTransf form > .row:last-child { margin: 4px 0 0 !important; padding-top: 6px; }
+#modalTransf form > .row:last-child .btn-success { border: 0; color: #fff; background: linear-gradient(135deg, #14b8a6, #0d9488); box-shadow: 0 4px 12px rgba(13,148,136,.28); }
+#modalTransf form > .row:last-child .btn-danger { border: 0; color: #44546a; background: #e9edf2; }
+@media (max-width: 640px) { #modalTransf form > .row:nth-of-type(1) { grid-template-columns: 1fr; } #modalTransf form > .row:nth-of-type(1)::before { display: none; } #modalTransf form > .row:nth-of-type(1) > .form-group { grid-column: 1 !important; grid-row: auto !important; } }
+
+/* ===== Valores sempre à direita e campos alinhados (v26) ===== */
+:is(#modalEditaFinanceiro,#modalAddFinanceiro,#modalTransf,#modalBaixaChequePre,#modalBaixaChequePrePgto,#modalBaixaSelecionados) :is(.direita, .alinhaDireita, input[data-money]) { text-align: right !important; }
+#modalAddFinanceiro .form-check { margin-bottom: 0; }
+#modalAddFinanceiro .mensal1.form-group:has(.form-check) { margin-bottom: 9px !important; }
+#modalAddFinanceiro .cond .row > .form-group { display: flex; flex-direction: column; justify-content: flex-end; }
+#modalAddFinanceiro .cond .row > .form-group > :is(.form-control, select, .chosen-container) { margin-top: 3px; }
+#modalAddFinanceiro .aPrazo1 .form-group { margin-bottom: 9px !important; }
+#modalAddFinanceiro .aPrazo1 br { display: none; }
+#modalAddFinanceiro .tabular, #modalAddFinanceiro #tabelaParcelas tbody td:nth-child(3) { text-align: right; }
+#modalAddFinanceiro input::placeholder { color: #a9b6c6; font-weight: 400; }
+/* botão de estorno na grade */
+.financeiro-werk table.tabela-ordenavel tbody td .btn.estornaBaixa { background: #fff8e8; }
+.financeiro-werk table.tabela-ordenavel tbody td .btn.estornaBaixa:hover { background: #ffc107; color: #fff; }
+
+/* Emis/Vcto só aparece na condição Mensal (o JS esconde/mostra com display inline; nada de !important aqui) e alinha com os campos (v27) */
+#modalAddFinanceiro .mensal1.form-group:has(.form-check) { display: flex; align-items: flex-end; flex: 0 0 auto; max-width: none; width: auto; margin-bottom: 9px !important; }
+#modalAddFinanceiro .mensal1.form-group .form-check { margin: 0 !important; height: 32px; }
+#modalAddFinanceiro .cond .row { align-items: flex-end; }
+#modalAddFinanceiro .cond .row > .form-group:not(.mensal1) { margin-bottom: 9px !important; }
+#modalAddFinanceiro .modal-body > .row:nth-child(2) > .col-md-6:nth-child(2) > .row:nth-child(2) > .form-group:nth-child(1) { flex-grow: 1.25; min-width: 112px; }
+
+/* ícones dos popups do Financeiro: reduzidos com transform (mexer na largura/altura quebra o desenho interno do ícone de sucesso) (v32) */
+.fa-pop .swal2-icon, .anx-pop .swal2-icon { transform: scale(.68); transform-origin: center; margin: -8px auto -10px !important; }
+.fa-pop .swal2-title { justify-content: center; text-align: center; font-size: 19px; margin-top: 0; }
+.swal2-popup .swal2-icon.swal2-info, .swal2-popup .swal2-icon.swal2-question { border-color: #9fc0ee; color: #2f6fed; }
+
+/* ===== Painel de filtros: compacto (v31) ===== */
+.financeiro-werk #collapseExample .card { padding: 12px 16px 10px; border-radius: 14px; }
+.financeiro-werk #collapseExample .row { margin-left: -6px; margin-right: -6px; }
+.financeiro-werk #collapseExample .row > [class*="col-"] { padding-left: 6px; padding-right: 6px; }
+.financeiro-werk #collapseExample .form-group { margin-bottom: 8px; font-size: 9px; letter-spacing: .4px; line-height: 1.2; }
+.financeiro-werk #collapseExample .form-group .form-control, .financeiro-werk #collapseExample .form-group select, .financeiro-werk #collapseExample .form-group input[type="text"], .financeiro-werk #collapseExample .form-group input[type="date"] { height: 30px !important; min-height: 30px !important; margin-top: 3px; padding: 0 10px !important; font-size: 11.5px !important; font-weight: 500; border-radius: 8px; }
+.financeiro-werk #collapseExample .chosen-container { margin-top: 3px; font-size: 11.5px; }
+.financeiro-werk #collapseExample .chosen-container-single .chosen-single { height: 30px !important; line-height: 28px !important; padding: 0 26px 0 10px !important; font-size: 11.5px !important; font-weight: 500 !important; text-transform: none !important; border-radius: 8px !important; }
+.financeiro-werk #collapseExample .chosen-container-single .chosen-single span { font-size: 11.5px !important; font-weight: 500 !important; text-transform: none !important; }
+.financeiro-werk #collapseExample .chosen-container .chosen-drop { margin-top: 2px; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 28px rgba(24,63,96,.18); }
+.financeiro-werk #collapseExample .chosen-container .chosen-search { padding: 8px 8px 4px; }
+.financeiro-werk #collapseExample .chosen-container .chosen-search input[type="text"] { height: 28px !important; font-size: 11.5px !important; font-weight: 500 !important; text-transform: none !important; border: 1px solid #d5deea; border-radius: 8px; padding: 0 26px 0 10px !important; }
+.financeiro-werk #collapseExample .chosen-container .chosen-results { max-height: 230px; padding: 2px 6px 6px; margin: 0; }
+.financeiro-werk #collapseExample .chosen-container .chosen-results li { font-size: 11px !important; font-weight: 500 !important; text-transform: none !important; letter-spacing: 0 !important; line-height: 1.3; padding: 6px 10px !important; border-radius: 6px; color: #1b2a3d; }
+.financeiro-werk #collapseExample .chosen-container .chosen-results li.highlighted { background: #2f6fed !important; color: #fff !important; }
+.financeiro-werk #collapseExample .chosen-container .chosen-results li em { font-style: normal; font-weight: 800; text-decoration: none; background: rgba(47,111,237,.16); border-radius: 3px; }
+.financeiro-werk #collapseExample form > .btn-primary { height: 32px; padding: 0 18px; font-size: 12px; margin-top: 0; }
+
+/* Cartão "Baixa" nunca pode colapsar: cabeçalho e campos sempre visíveis */
+#modalEditaFinanceiro .sch-coluna-baixa .card { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }
+#modalEditaFinanceiro .sch-coluna-baixa .card > .card-header,
+#modalEditaFinanceiro .sch-coluna-baixa .card > .card-body { display: block !important; visibility: visible !important; opacity: 1 !important; height: auto !important; flex-shrink: 0; }
+#modalEditaFinanceiro .sch-coluna-baixa .card > .card-header { border-radius: 11px 11px 0 0; }
+#modalEditaFinanceiro .sch-coluna-baixa > .row > .form-group { height: auto !important; max-height: none !important; }
+
+/* Aviso de baixa bloqueada (Baixa dos selecionados) */
+#modalBaixaSelecionados .mbv-bloq-aviso { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #fff1f0; border: 1px solid #f5c2c0; color: #a12622; font-size: 11px; }
+#modalBaixaSelecionados .mbv-bloq-aviso ul { margin: 4px 0 0 16px; padding: 0; font-size: 10.5px; color: #7a3a38; }
+#modalBaixaSelecionados #mbvSalvar:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); transform: none; box-shadow: none; }
+
+/* Grade normal cabe na tela sem rolar a página; "Ampliar grade" é que ocupa a janela toda */
+.financeiro-werk .scroll:not(.ampliada) { max-height: max(240px, calc(100vh - 345px)); }
+
+/* tipo da parcela (pelo documento) */
+.tipo-parcela { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #eef2f7; color: #3b4d63; }
+.tipo-parcela.tp-ent { background: #e6f6ee; color: #1d7a4c; }
+.tipo-parcela.tp-ref { background: #f0ebfb; color: #6a48c4; }
+.tipo-parcela.tp-men { background: #e8f1fc; color: #1f62b4; }
+.tipo-parcela.tp-pmt { background: #fdf0e4; color: #b45a12; }
+.tipo-parcela.tp-chv { background: #fdf5e3; color: #9a6a06; }
+.tipo-parcela.tp-fin { background: #e4f6f7; color: #0d7f88; }

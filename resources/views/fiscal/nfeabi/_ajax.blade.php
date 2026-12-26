@@ -12,7 +12,7 @@
                 })
                 .fail(function (x) {
                     var msg = (x.responseJSON && x.responseJSON.message) || 'Não foi possível concluir.';
-                    Swal({ title: 'Atenção', text: msg, type: 'warning' }).then(function () { if (recarregar) atualizar(); });
+                    Swal({ title: (x.responseJSON && x.responseJSON.titulo) || 'Atenção', text: msg, type: 'warning' }).then(function () { if (recarregar) atualizar(); });
                 });
         }
         $('form.form-nfeabi').on('submit', function (e) {
@@ -27,7 +27,7 @@
                 .done(function (r) { Swal({ title: 'Resposta da SEFAZ', text: r.message, type: 'info' }).then(atualizar); })
                 .fail(function (x) {
                     var msg = (x.responseJSON && x.responseJSON.message) || 'Não foi possível concluir.';
-                    Swal({ title: 'Atenção', text: msg, type: 'warning' }).then(atualizar);
+                    Swal({ title: (x.responseJSON && x.responseJSON.titulo) || 'Atenção', text: msg, type: 'warning' }).then(atualizar);
                 });
         }
         $(document).on('click', '.nfeabi-consultar', function () { sefaz($(this).data('url'), 'Consultando a SEFAZ...'); });
@@ -103,7 +103,7 @@
                 $.ajax({ url: url, type: 'POST', data: { _token: '{{ csrf_token() }}', justificativa: r.value }, dataType: 'json' })
                     .done(function (x) { Swal({ title: 'Resposta da SEFAZ', text: x.message, type: 'info' }).then(atualizar); })
                     .fail(function (x) {
-                        Swal({ title: 'Atenção', text: (x.responseJSON && x.responseJSON.message) || 'Não foi possível concluir.', type: 'warning' }).then(atualizar);
+                        Swal({ title: (x.responseJSON && x.responseJSON.titulo) || 'Atenção', text: (x.responseJSON && x.responseJSON.message) || 'Não foi possível concluir.', type: 'warning' }).then(atualizar);
                     });
             });
         });

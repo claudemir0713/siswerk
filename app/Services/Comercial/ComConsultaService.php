@@ -14,7 +14,7 @@ class ComConsultaService extends ComBase
         $db = $this->db();
         app(ComUnidadeService::class)->sincronizar($empId);
         $unid = $db->table('emp_unidades as u')->join('com_unidades as c', 'c.unidade_id', '=', 'u.id')->leftJoin('emp_tipologias as t', 't.id', '=', 'u.tipologia_id')->where('u.emp_id', $empId)
-            ->orderBy('u.numero')->get(['u.*', 'c.situacao as sit', 'c.motivo', 'c.vista', 'c.diferenciais', 'c.versao as cversao', 'c.updated_at as csit_em', 'c.usuario as csit_por', 't.codigo as tip_codigo', 't.descricao as tip_desc']);
+            ->orderByRaw('CAST(u.numero AS UNSIGNED), u.numero')->get(['u.*', 'c.situacao as sit', 'c.motivo', 'c.vista', 'c.diferenciais', 'c.versao as cversao', 'c.updated_at as csit_em', 'c.usuario as csit_por', 't.codigo as tip_codigo', 't.descricao as tip_desc']);
         $est = $db->table('emp_estrutura')->where('emp_id', $empId)->get()->keyBy('id');
         $vig = app(ComTabelaService::class)->vigente($empId);
         $ref = $vig ?: $db->table('com_tabelas')->where('emp_id', $empId)->whereIn('situacao', ['PUBLICADA', 'APROVADA', 'EM_ANALISE', 'RASCUNHO'])->orderByDesc('versao')->first();
@@ -163,7 +163,7 @@ class ComConsultaService extends ComBase
         $out['conclusao_prevista'] = $e->conclusao_prevista;
         if ($t) {
             $srv = app(ComTabelaService::class);
-            $itens = $db->table('com_tabela_itens as i')->join('emp_unidades as u', 'u.id', '=', 'i.unidade_id')->where('i.tabela_id', $t->id)->orderBy('u.numero')->get(['i.*', 'u.numero']);
+            $itens = $db->table('com_tabela_itens as i')->join('emp_unidades as u', 'u.id', '=', 'i.unidade_id')->where('i.tabela_id', $t->id)->orderByRaw('CAST(u.numero AS UNSIGNED), u.numero')->get(['i.*', 'u.numero']);
             foreach ($itens as $i) { $i->calculo = $i->calculo ? json_decode($i->calculo, true) : null; }
             $bloq = $srv->avaliar($t);
             $t->condicoes = $t->condicoes ? json_decode($t->condicoes, true) : null;

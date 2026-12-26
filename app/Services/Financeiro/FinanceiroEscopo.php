@@ -24,13 +24,18 @@ class FinanceiroEscopo
 
     public static function autorizar(string $rota): void
     {
-        $permitido = DB::connection(config('database.default'))->table('menu_usuario')
+        abort_unless(self::pode($rota), 403, 'Você não tem permissão para acessar esta tela.');
+    }
+
+    /** O usuário tem o item de menu desta rota liberado (sem abortar: para mostrar ou esconder botões). */
+    public static function pode(string $rota): bool
+    {
+        return DB::connection(config('database.default'))->table('menu_usuario')
             ->join('menu', 'menu.id', '=', 'menu_usuario.menuId')
             ->where('menu_usuario.usuarioId', auth()->id())
             ->where('menu.rota', $rota)
             ->whereNull('menu_usuario.deleted_at')
             ->exists();
-        abort_unless($permitido, 403, 'Você não tem permissão para acessar esta tela.');
     }
 
     /** Bases (empresas) que o usuario pode consultar: [['base' => 'schmitt', 'nome' => 'Schmitt'], ...]. */

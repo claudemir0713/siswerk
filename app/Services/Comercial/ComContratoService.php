@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Storage;
  */
 class ComContratoService extends ComBase
 {
+    /** Resultado da última atualização automática da minuta (para a mensagem ao usuário). */
+    public array $ultimaMinuta = ['versao' => null, 'ajuste_perdido' => false];
+
     private function contrato(int $empId, int $cid, bool $lock = false)
     {
         $q = $this->db()->table('com_contratos')->where('id', $cid)->where('emp_id', $empId);
@@ -126,9 +129,27 @@ class ComContratoService extends ComBase
             $c = $this->contrato($empId, $cid);
             $db->table('com_contratos')->where('id', $cid)->update(['quadro_resumo' => json_encode($this->quadro($c, $e), JSON_UNESCAPED_UNICODE)]);
             if ($r->oportunidade_id) { $o = $db->table('com_oportunidades')->where('id', $r->oportunidade_id)->first(); if ($o && !in_array($o->etapa, ['CONTRATO', 'GANHO'], true)) { app(ComCrmService::class)->moverEtapa($empId, (int) $r->oportunidade_id, 'CONTRATO', [], 'FLUXO:contrato'); } }
+            $this->normalizarIndices($empId, $db->table('com_contratos')->where('id', $cid)->first());   // regra atual: sem parcela nas chaves e todas no índice até as chaves
             $this->registrar($empId, 'CONTRATO CRIADO', null, ['numero' => $c->numero, 'reserva' => $r->numero, 'proposta' => $p->numero, 'preco' => (float) $p->preco_proposto, 'tabela_id' => (int) $p->tabela_id], null, null, null, 'CONTRATO', $cid);
             return $cid;
         });
+    }
+
+    /**
+     * Análise cadastral aprovada = próximo passo é o contrato: cria o rascunho na hora, com as partes e as parcelas da proposta.
+     * Só roda se quem aprovou pode contratar; qualquer falha vira aviso (a análise continua aprovada).
+     * Devolve ['contrato' => número|null, 'contrato_id' => id|null, 'avisos' => [...]].
+     */
+    public function criarAposAnalise(int $empId, int $reservaId): array
+    {
+        if (!ComPermissao::pode('contratar')) { return ['contrato' => null, 'contrato_id' => null, 'avisos' => ['Sem permissão para contratar: o contrato deve ser criado por quem tem essa permissão.']]; }
+        try {
+            $cid = $this->criar($empId, $reservaId, []);
+            return ['contrato' => (string) $this->db()->table('com_contratos')->where('id', $cid)->value('numero'), 'contrato_id' => $cid, 'avisos' => []];
+        } catch (TerrenoException $e) {
+            $msg = $e->erros(); array_unshift($msg, 'A análise foi aprovada, mas o contrato não pôde ser criado agora:');
+            return ['contrato' => null, 'contrato_id' => null, 'avisos' => $msg];
+        }
     }
 
     public function atualizar(int $empId, int $cid, array $in): void
@@ -155,8 +176,29 @@ class ComContratoService extends ComBase
             $db->table('com_contratos')->where('id', $cid)->update(['garantias' => $this->txt($in['garantias'] ?? $c->garantias, 4000), 'evento_transicao' => $evt, 'complementos_ids' => json_encode(array_map(function ($x) { return (int) $x->id; }, $compl)), 'versao' => (int) $c->versao + 1, 'updated_at' => now()]);
             $n = $this->contrato($empId, $cid);
             $db->table('com_contratos')->where('id', $cid)->update(['quadro_resumo' => json_encode($this->quadro($n, $e), JSON_UNESCAPED_UNICODE)]);
+            $this->ultimaMinuta = $this->minutaAutomatica($empId, $cid, 'Garantias, vagas ou partes alteradas.');
             $this->registrar($empId, 'CONTRATO ALTERADO', $this->diff($c, ['garantias' => $n->garantias, 'evento_transicao' => $evt]), ['complementos' => $novos], null, null, null, 'CONTRATO', $cid);
         });
+    }
+
+    /**
+     * Grava a minuta. Enquanto o contrato nunca foi enviado para assinatura existe uma única minuta de rascunho,
+     * sobrescrita a cada mudança. Versões novas (imutáveis) só depois do envio, quando o cliente pede alterações.
+     */
+    private function gravarMinuta(int $cid, string $t): int
+    {
+        $db = $this->db();
+        $c = $db->table('com_contratos')->where('id', $cid)->first(['minuta_versao', 'enviado_assinatura_em']);
+        $atual = (int) $c->minuta_versao > 0 ? $db->table('com_contrato_versoes')->where('contrato_id', $cid)->where('tipo', 'MINUTA')->where('versao', (int) $c->minuta_versao)->first(['id']) : null;
+        $emEdicao = $atual && (!$c->enviado_assinatura_em || strtotime((string) $db->table('com_contrato_versoes')->where('id', $atual->id)->value('created_at')) > strtotime((string) $c->enviado_assinatura_em));
+        if ($emEdicao) {   // ainda não enviada (ou já é a versão nova, criada depois do último envio): sobrescreve
+            $db->table('com_contrato_versoes')->where('id', $atual->id)->update(['conteudo' => $t, 'hash_sha256' => hash('sha256', $t), 'usuario_id' => auth()->id(), 'usuario' => $this->usuario(), 'created_at' => now()]);
+            return (int) $c->minuta_versao;
+        }
+        $v = (int) $db->table('com_contrato_versoes')->where('contrato_id', $cid)->max('versao') + 1;
+        $db->table('com_contrato_versoes')->insert(['contrato_id' => $cid, 'versao' => $v, 'tipo' => 'MINUTA', 'conteudo' => $t, 'hash_sha256' => hash('sha256', $t), 'usuario_id' => auth()->id(), 'usuario' => $this->usuario(), 'created_at' => now()]);
+        $db->table('com_contratos')->where('id', $cid)->update(['minuta_versao' => $v]);
+        return $v;
     }
 
     public function gerarMinuta(int $empId, int $cid): int
@@ -167,26 +209,162 @@ class ComContratoService extends ComBase
             $db = $this->db(); $cfg = config('comercial');
             $c = $this->contrato($empId, $cid, true);
             $this->editavel($c);
-            $q = json_decode($c->quadro_resumo, true);
-            $partes = $db->table('com_contrato_partes as p')->join('com_leads as l', 'l.id', '=', 'p.lead_id')->where('p.contrato_id', $cid)->get(['p.papel', 'l.nome', 'l.cpf_cnpj', 'l.email', 'l.telefone']);
-            $br = function ($v) { return 'R$ ' . number_format((float) $v, 2, ',', '.'); };
-            $t = "CONTRATO DE PROMESSA DE COMPRA E VENDA DE UNIDADE AUTÔNOMA\nNº " . $c->numero . "\n\n";
-            $t .= "VENDEDORA: " . $q['empresa_vendedora']['nome'] . ($q['empresa_vendedora']['cnpj'] ? ' — CNPJ ' . $q['empresa_vendedora']['cnpj'] : '') . "\n\nPARTES COMPRADORAS:\n";
-            foreach ($partes as $p) { $t .= '- ' . $p->nome . ' (' . mb_strtolower($cfg['papeis_participante'][$p->papel]) . ') — documento ' . ($p->cpf_cnpj ?: 'não informado') . "\n"; }
-            $t .= "\nEMPREENDIMENTO: " . $q['empreendimento']['codigo'] . ' — ' . $q['empreendimento']['nome'] . ($q['empreendimento']['endereco'] ? ' — ' . $q['empreendimento']['endereco'] : '') . "\n";
-            $u = $q['unidade']; $t .= 'UNIDADE: ' . $u['numero'] . ' — área privativa ' . number_format($u['area_privativa'], 2, ',', '.') . ' m², comum ' . number_format($u['area_comum'], 2, ',', '.') . ' m², total ' . number_format($u['area_total'], 2, ',', '.') . ' m², fração ideal ' . number_format($u['fracao_ideal'], 6, ',', '.') . "%\n";
-            foreach ($q['complementos'] as $x) { $t .= '  Inclui: ' . ($cfg['tipos_complemento'][$x['tipo']] ?? $x['tipo']) . ' ' . $x['codigo'] . ($x['descricao'] ? ' — ' . $x['descricao'] : '') . "\n"; }
-            $t .= "\nPREÇO: " . $br($q['preco']) . ($q['permuta'] > 0 ? '; parte em permuta: ' . $br($q['permuta']) . '; saldo financeiro: ' . $br($q['saldo_financeiro']) : '') . "\n\nFORMA DE PAGAMENTO:\n";
-            foreach ($db->table('com_contrato_parcelas')->where('contrato_id', $cid)->orderBy('ordem')->get() as $p) { $t .= sprintf("%3d) %-18s %s  %s%s\n", $p->ordem, $cfg['tipos_parcela'][$p->tipo] ?? $p->tipo, $p->vencimento ? date('d/m/Y', strtotime($p->vencimento)) : 'a definir', $br($p->valor), $p->indice ? '  [' . $p->indice . ']' : ''); }
-            $t .= "\nCORREÇÃO: até o evento \"" . ($cfg['eventos_transicao'][$q['indices']['evento_transicao']] ?? $q['indices']['evento_transicao']) . '" aplica-se ' . $q['indices']['ate_chaves'] . '; depois, ' . $q['indices']['apos_chaves'] . ($q['indices']['juros_apos_pct'] > 0 ? ' acrescido de ' . number_format($q['indices']['juros_apos_pct'], 4, ',', '.') . '% ao mês' : '') . ". A modalidade dos juros (simples ou compostos) deve ser confirmada pelo Jurídico antes da assinatura.\n";
-            if ($q['garantias']) { $t .= "\nGARANTIAS: " . $q['garantias'] . "\n"; }
-            $t .= "\nASSINATURAS: " . implode('; ', $db->table('com_contrato_assinaturas')->where('contrato_id', $cid)->pluck('nome')->all()) . "\n";
-            $v = (int) $db->table('com_contrato_versoes')->where('contrato_id', $cid)->max('versao') + 1;
-            $db->table('com_contrato_versoes')->insert(['contrato_id' => $cid, 'versao' => $v, 'tipo' => 'MINUTA', 'conteudo' => $t, 'hash_sha256' => hash('sha256', $t), 'usuario_id' => auth()->id(), 'usuario' => $this->usuario()]);
-            $db->table('com_contratos')->where('id', $cid)->update(['minuta_versao' => $v, 'updated_at' => now()]);
+            $this->normalizarIndices($empId, $c);
+            $t = app(ComContratoModelo::class)->texto($empId, $cid);   // minuta a partir do modelo vigente (editável em Comercial > Contratos)
+            $v = $this->gravarMinuta($cid, $t);
+            $db->table('com_contratos')->where('id', $cid)->update(['updated_at' => now()]);
             $this->registrar($empId, 'MINUTA GERADA', null, ['versao' => $v, 'sha256' => hash('sha256', $t)], null, null, null, 'CONTRATO', $cid);
             return $v;
         });
+    }
+
+    /** Grava o texto ajustado da minuta como nova versão (as anteriores continuam imutáveis). */
+    public function salvarMinuta(int $empId, int $cid, string $texto, ?string $motivo): int
+    {
+        $this->exigir('contratar');
+        return $this->tx(function () use ($empId, $cid, $texto, $motivo) {
+            $this->empAcesso($empId);
+            $db = $this->db();
+            $c = $this->contrato($empId, $cid, true);
+            $this->editavel($c);
+            $t = \App\Support\MinutaHtml::normalizar(rtrim(preg_replace('/[^\P{C}\n\t]+/u', '', str_replace(["\r\n", "\r"], "\n", $texto))));
+            if (mb_strlen(\App\Support\MinutaHtml::textoPuro($t)) < 300) { throw new TerrenoException('A minuta está curta demais (mínimo de 300 caracteres de texto).'); }
+            if (mb_strlen($t) > 600000) { throw new TerrenoException('A minuta passou do tamanho máximo (600.000 caracteres com a formatação).'); }
+            $motivo = trim((string) $motivo);
+            if (mb_strlen($motivo) < 5) { throw new TerrenoException('Informe o que foi ajustado na minuta (mínimo de 5 caracteres).'); }
+            $atual = (string) $db->table('com_contrato_versoes')->where('contrato_id', $cid)->where('versao', $c->minuta_versao)->value('conteudo');
+            if ($atual !== '' && hash('sha256', $atual) === hash('sha256', $t)) { throw new TerrenoException('O texto não foi alterado em relação à versão vigente.'); }
+            $v = $this->gravarMinuta($cid, $t);
+            $db->table('com_contratos')->where('id', $cid)->update(['updated_at' => now()]);
+            $this->registrar($empId, 'MINUTA AJUSTADA NA VENDA', ['versao' => (int) $c->minuta_versao], ['versao' => $v, 'sha256' => hash('sha256', $t)], $motivo, null, null, 'CONTRATO', $cid);
+            return $v;
+        });
+    }
+
+    /** Texto da versão da minuta (a vigente quando $versao = 0). */
+    public function minutaTexto(int $empId, int $cid, int $versao = 0): array
+    {
+        $this->exigir('visualizar'); $this->empAcesso($empId);
+        $db = $this->db(); $c = $this->contrato($empId, $cid);
+        $v = $versao ?: (int) $c->minuta_versao;
+        $t = $v ? $db->table('com_contrato_versoes')->where('contrato_id', $cid)->where('versao', $v)->value('conteudo') : null;
+        return ['texto' => $t !== null ? \App\Support\MinutaHtml::normalizar((string) $t) : null, 'versao' => $v];
+    }
+
+    /** Edita as formas de pagamento do contrato em rascunho: o preço total não muda; a soma das parcelas precisa fechar com ele. */
+    public function editarParcelas(int $empId, int $cid, array $linhas, ?string $motivo, array $extra = []): int
+    {
+        $this->exigir('contratar');
+        return $this->tx(function () use ($empId, $cid, $linhas, $motivo, $extra) {
+            $e = $this->empAcesso($empId);
+            $db = $this->db(); $cfg = config('comercial');
+            $c = $this->contrato($empId, $cid, true);
+            $this->editavel($c);
+            $motivo = trim((string) $motivo);
+            if ($motivo === '') { $motivo = 'Formas de pagamento alteradas.'; }
+            if (!$linhas || count($linhas) > 600) { throw new TerrenoException('Informe de 1 a 600 parcelas.'); }
+            $novas = []; $erros = []; $soma = 0.0;
+            foreach (array_values($linhas) as $i => $l) {
+                $n = $i + 1; $tipo = (string) ($l['tipo'] ?? ''); $valor = round((float) str_replace(',', '.', str_replace('.', '', (string) ($l['valor'] ?? '0'))), 2);
+                if (preg_match('/^-?\d+(\.\d+)?$/', (string) ($l['valor'] ?? '')) && strpos((string) $l['valor'], ',') === false) { $valor = round((float) $l['valor'], 2); }
+                $venc = $l['vencimento'] ?? null; $ind = trim((string) ($l['indice'] ?? ''));
+                if (!isset($cfg['tipos_parcela'][$tipo])) { $erros[] = 'Parcela ' . $n . ': tipo inválido.'; continue; }
+                if ($valor <= 0) { $erros[] = 'Parcela ' . $n . ': informe um valor maior que zero.'; continue; }
+                if ($venc === null || $venc === '' || !strtotime((string) $venc)) { $erros[] = 'Parcela ' . $n . ': informe o vencimento.'; continue; }
+                if ($ind !== '' && !in_array($ind, $cfg['indices_aceitos'], true)) { $erros[] = 'Parcela ' . $n . ': índice inválido.'; continue; }
+                $iAteReq = trim((string) ($extra['indice_ate'] ?? '')) ?: $c->indice_ate; if ($tipo !== 'PERMUTA' && $iAteReq) { $ind = $iAteReq; }
+                $novas[] = ['tipo' => $tipo, 'vencimento' => date('Y-m-d', strtotime((string) $venc)), 'valor' => $valor, 'indice' => $ind !== '' ? $ind : null]; $soma = round($soma + $valor, 2);
+            }
+            if (!$erros && abs($soma - (float) $c->preco) > 0.004) { $erros[] = 'As parcelas somam R$ ' . number_format($soma, 2, ',', '.') . ' e o preço do contrato é R$ ' . number_format((float) $c->preco, 2, ',', '.') . ' (diferença de R$ ' . number_format($soma - (float) $c->preco, 2, ',', '.') . ').'; }
+            $comp = trim((string) ($extra['competencia_base'] ?? ''));
+            if ($comp !== '' && !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $comp)) { $erros[] = 'Data-base do índice inválida (use mês/ano).'; }
+            $iAte = trim((string) ($extra['indice_ate'] ?? '')); $iApos = trim((string) ($extra['indice_apos'] ?? ''));
+            foreach ([$iAte, $iApos] as $x) { if ($x !== '' && !in_array($x, $cfg['indices_aceitos'], true)) { $erros[] = 'Índice inválido: ' . $x . '.'; } }
+            $bens = $this->bensPermuta($c, $extra['permutas'] ?? null, $erros);
+            if ($bens !== null) {
+                $somaP = round(array_sum(array_map(function ($x) { return $x['tipo'] === 'PERMUTA' ? $x['valor'] : 0; }, $novas)), 2);
+                $somaB = round(array_sum(array_column($bens, 'valor_plano')), 2);
+                if (!$erros && abs($somaP - $somaB) > 0.004) { $erros[] = 'As parcelas de permuta somam R$ ' . number_format($somaP, 2, ',', '.') . ' e os bens somam R$ ' . number_format($somaB, 2, ',', '.') . '.'; }
+            }
+            if ($erros) { throw new TerrenoException($erros); }
+            if ($bens !== null) { $this->gravarBensPermuta($empId, $c, $bens); }
+            usort($novas, function ($a, $b) { return strcmp($a['vencimento'], $b['vencimento']) ?: 0; });
+            $antes = $db->table('com_contrato_parcelas')->where('contrato_id', $cid)->orderBy('ordem')->get(['ordem', 'tipo', 'vencimento', 'valor', 'indice'])->map(function ($x) { return (array) $x; })->all();
+            $db->table('com_contrato_parcelas')->where('contrato_id', $cid)->delete();
+            foreach ($novas as $i => $x) { $db->table('com_contrato_parcelas')->insert(['contrato_id' => $cid, 'tipo' => $x['tipo'], 'ordem' => $i + 1, 'vencimento' => $x['vencimento'], 'valor' => $x['valor'], 'indice' => $x['indice']]); }
+            $up = ['versao' => (int) $c->versao + 1, 'updated_at' => now()];
+            if ($iAte !== '') { $up['indice_ate'] = $iAte; }
+            if ($iApos !== '') { $up['indice_apos'] = $iApos; }
+            if ($db->getSchemaBuilder()->hasColumn('com_contratos', 'competencia_base')) { $up['competencia_base'] = $comp !== '' ? $comp : null; }
+            $dch = trim((string) ($extra['data_chaves_prevista'] ?? '')); if ($dch !== '' && strtotime($dch)) { $up['data_chaves_prevista'] = date('Y-m-d', strtotime($dch)); }
+            if ($bens !== null) { $pv = round(array_sum(array_column($bens, 'valor_plano')), 2); $up['permuta_valor'] = $pv; $up['saldo_financeiro'] = round((float) $c->preco - $pv, 2); }
+            $db->table('com_contratos')->where('id', $cid)->update($up);
+            $n = $this->contrato($empId, $cid);
+            $db->table('com_contratos')->where('id', $cid)->update(['quadro_resumo' => json_encode($this->quadro($n, $e), JSON_UNESCAPED_UNICODE)]);
+            $this->ultimaMinuta = $this->minutaAutomatica($empId, $cid, 'Formas de pagamento alteradas: ' . $motivo);
+            $this->registrar($empId, 'CONTRATO: FORMAS DE PAGAMENTO ALTERADAS', ['parcelas' => $antes, 'indice_ate' => $c->indice_ate, 'indice_apos' => $c->indice_apos, 'competencia_base' => $c->competencia_base ?? null], ['parcelas' => $novas, 'indice_ate' => $iAte ?: $c->indice_ate, 'indice_apos' => $iApos ?: $c->indice_apos, 'competencia_base' => $comp ?: null], $motivo, null, null, 'CONTRATO', $cid);
+            return count($novas);
+        });
+    }
+
+    /** Bens em permuta enviados pela tela de formas de pagamento: valida e devolve a lista (null = não enviados). */
+    private function bensPermuta($c, $lista, array &$erros): ?array
+    {
+        if ($lista === null) { return null; }
+        if (!is_array($lista)) { $lista = []; }
+        $cfg = config('comercial'); $db = $this->db(); $out = [];
+        $atuais = $db->table('com_permutas')->where('proposta_id', $c->proposta_id)->whereNotIn('situacao', ['RECUSADA', 'CANCELADA'])->get()->keyBy('id');
+        foreach (array_values($lista) as $i => $b) {
+            $n = 'Permuta ' . ($i + 1); $id = (int) ($b['id'] ?? 0); $p = $id ? ($atuais[$id] ?? null) : null;
+            if ($id && !$p) { $erros[] = $n . ': bem não encontrado neste contrato.'; continue; }
+            $livre = !$p || in_array($p->situacao, ['OFERECIDO', 'DOCUMENTOS', 'EM_AVALIACAO', 'ANALISE_JURIDICA', 'AGUARDA_APROVACAO', 'APROVADA'], true);
+            $raw = (string) ($b['valor'] ?? '0'); $valor = strpos($raw, ',') !== false ? (float) str_replace(',', '.', str_replace('.', '', $raw)) : (float) $raw; $valor = round($valor, 2);
+            $d = ['tipo_bem' => (string) ($b['tipo_bem'] ?? ''), 'descricao' => $this->txt($b['descricao'] ?? '', 255), 'identificacao' => $this->txt($b['identificacao'] ?? '', 120), 'proprietario' => $this->txt($b['proprietario'] ?? '', 150),
+                'localizacao' => $this->txt($b['localizacao'] ?? '', 200), 'onus' => $this->txt($b['onus'] ?? '', 2000), 'condicao_transferencia' => (string) ($b['condicao_transferencia'] ?? 'NA_ASSINATURA'), 'prazo_transferencia' => ($b['prazo_transferencia'] ?? '') ?: null];
+            if ($this->db()->getSchemaBuilder()->hasColumn('com_permutas', 'cartorio')) { $d += ['cartorio' => $this->txt($b['cartorio'] ?? '', 120), 'situacao_bem' => $this->txt($b['situacao_bem'] ?? '', 30), 'referencia' => $this->txt($b['referencia'] ?? '', 150), 'observacoes' => $this->txt($b['observacoes'] ?? '', 1000), 'conta_saida_id' => ((int) ($b['conta_saida_id'] ?? 0)) ?: null]; }
+            if ($livre) {
+                if (!isset($cfg['tipos_bem_permuta'][$d['tipo_bem']])) { $erros[] = $n . ': informe o tipo do bem.'; }
+                if (!$d['descricao']) { $erros[] = $n . ': descreva o bem.'; }
+                if ($valor <= 0) { $erros[] = $n . ': informe o valor do bem.'; }
+                if (!isset($cfg['condicoes_transferencia'][$d['condicao_transferencia']])) { $erros[] = $n . ': condição de transferência inválida.'; }
+                if ($d['prazo_transferencia'] && !strtotime((string) $d['prazo_transferencia'])) { $erros[] = $n . ': data de entrega inválida.'; }
+                $out[] = ['id' => $id, 'livre' => true, 'dados' => $d + ['valor_informado' => $valor, 'valor_avaliado' => $valor, 'valor_aprovado' => $valor, 'diferenca' => 0, 'diferenca_pct' => 0, 'situacao' => 'APROVADA', 'decidido_por' => auth()->user()->name ?? null, 'decidido_por_id' => auth()->id(), 'decidido_em' => now(), 'data_avaliacao' => $p->data_avaliacao ?? now()->toDateString(), 'avaliador' => $p->avaliador ?? 'Valor acordado no contrato'], 'valor_plano' => $valor, 'antes' => $p];
+            } else {
+                // já avaliado/aprovado: os dados do bem ficam congelados e entra o valor aprovado
+                $out[] = ['id' => $id, 'livre' => false, 'dados' => [], 'valor_plano' => round((float) ($p->valor_aprovado ?? $p->valor_informado), 2), 'antes' => $p];
+            }
+        }
+        $enviados = array_filter(array_column($out, 'id'));
+        foreach ($atuais as $p) {
+            if (!in_array((int) $p->id, $enviados, true) && !in_array($p->situacao, ['OFERECIDO', 'DOCUMENTOS', 'EM_AVALIACAO', 'ANALISE_JURIDICA', 'AGUARDA_APROVACAO', 'APROVADA'], true)) { $erros[] = 'O bem ' . $p->numero . ' já está ' . mb_strtolower($cfg['situacoes_permuta'][$p->situacao] ?? $p->situacao) . ' e não pode ser retirado por aqui.'; }
+        }
+        return $out;
+    }
+
+    /** Grava os bens: o valor acordado no contrato já vale como aprovado (sem passar pela aba Permutas); retirados são cancelados. */
+    private function gravarBensPermuta(int $empId, $c, array $bens): void
+    {
+        $db = $this->db(); $u = auth()->user(); $enviados = [];
+        foreach ($bens as $b) {
+            if (!$b['livre']) { $enviados[] = (int) $b['id']; continue; }
+            if ($b['id']) {
+                $db->table('com_permutas')->where('id', $b['id'])->update($b['dados'] + ['contrato_id' => $c->id, 'versao' => (int) $b['antes']->versao + 1, 'updated_at' => now()]);
+                $this->registrar($empId, 'PERMUTA: DADOS ALTERADOS NO CONTRATO', (array) $b['antes'], $b['dados'], null, null, null, 'PERMUTA', (int) $b['id']);
+                $enviados[] = (int) $b['id'];
+            } else {
+                $n = (int) $db->table('com_permutas')->where('emp_id', $empId)->count() + 1;
+                do { $num = 'PMT-' . $empId . '-' . str_pad((string) $n++, 5, '0', STR_PAD_LEFT); } while ($db->table('com_permutas')->where('numero', $num)->exists());
+                $id = (int) $db->table('com_permutas')->insertGetId($b['dados'] + ['numero' => $num, 'emp_id' => $empId, 'proposta_id' => $c->proposta_id, 'contrato_id' => $c->id, 'unidade_id' => $c->unidade_id,
+                    'criado_por_id' => auth()->id(), 'criado_por' => $u->name ?? null, 'versao' => 1, 'created_at' => now(), 'updated_at' => now()]);
+                $this->registrar($empId, 'PERMUTA: BEM INCLUÍDO NO CONTRATO', null, $b['dados'] + ['contrato' => $c->numero], null, null, null, 'PERMUTA', $id);
+                $enviados[] = $id;
+            }
+        }
+        $sair = $db->table('com_permutas')->where('proposta_id', $c->proposta_id)->whereIn('situacao', ['OFERECIDO', 'DOCUMENTOS', 'EM_AVALIACAO', 'ANALISE_JURIDICA', 'AGUARDA_APROVACAO', 'APROVADA'])->whereNotIn('id', $enviados ?: [0])->get(['id', 'situacao', 'versao']);
+        foreach ($sair as $p) {
+            $db->table('com_permutas')->where('id', $p->id)->update(['situacao' => 'CANCELADA', 'motivo' => 'Retirado das formas de pagamento do contrato ' . $c->numero . '.', 'versao' => (int) $p->versao + 1, 'updated_at' => now()]);
+            $this->registrar($empId, 'PERMUTA: RETIRADA DO CONTRATO', ['situacao' => $p->situacao], ['situacao' => 'CANCELADA'], null, null, null, 'PERMUTA', (int) $p->id);
+        }
     }
 
     public function hashContrato(int $cid): string
@@ -198,6 +376,62 @@ class ComContratoService extends ComBase
         return hash('sha256', json_encode($pack, JSON_UNESCAPED_UNICODE));
     }
 
+    /**
+     * Regra sem parcela nas chaves (a data é incerta): o valor dela é somado ao saldo das parcelas mensais, que são
+     * redivididas em valores iguais nos mesmos vencimentos (a última fecha os centavos). Só em rascunho.
+     */
+    private function incorporarChaves(int $empId, $c): int
+    {
+        $db = $this->db();
+        $ch = $db->table('com_contrato_parcelas')->where('contrato_id', $c->id)->where('tipo', 'CHAVES')->get();
+        $ms = $db->table('com_contrato_parcelas')->where('contrato_id', $c->id)->where('tipo', 'MENSAL')->orderBy('vencimento')->orderBy('ordem')->get();
+        if ($ch->isEmpty() || $ms->isEmpty()) { return 0; }
+        $vch = round((float) $ch->sum('valor'), 2); $tot = round((float) $ms->sum('valor') + $vch, 2); $q = $ms->count();
+        $base = round($tot / $q, 2); $ac = 0.0;
+        foreach ($ms->values() as $i => $m) { $v = $i === $q - 1 ? round($tot - $ac, 2) : $base; $ac = round($ac + $v, 2); $db->table('com_contrato_parcelas')->where('id', $m->id)->update(['valor' => $v]); }
+        $db->table('com_contrato_parcelas')->where('contrato_id', $c->id)->where('tipo', 'CHAVES')->delete();
+        $i = 0; foreach ($db->table('com_contrato_parcelas')->where('contrato_id', $c->id)->orderBy('vencimento')->orderBy('id')->get(['id']) as $p) { $db->table('com_contrato_parcelas')->where('id', $p->id)->update(['ordem' => ++$i]); }
+        $this->registrar($empId, 'CONTRATO: PARCELA NAS CHAVES INCORPORADA ÀS MENSAIS', ['chaves' => $vch, 'mensal' => round((float) $ms->first()->valor, 2), 'qtd_mensais' => $q], ['mensal' => $base, 'qtd_mensais' => $q], 'Sem parcela nas chaves: o valor foi redistribuído nas parcelas mensais.', null, null, 'CONTRATO', (int) $c->id);
+        return $ch->count();
+    }
+
+    /**
+     * Regra do índice único: enquanto o contrato está em rascunho, toda parcela (menos permuta) fica no índice
+     * "até as chaves". A troca de índice acontece só na rotina de entrega das chaves. Devolve quantas parcelas mudaram.
+     */
+    private function normalizarIndices(int $empId, $c): int
+    {
+        if ($c->situacao !== 'RASCUNHO' || !$c->indice_ate) { return 0; }
+        $db = $this->db();
+        $n = $this->incorporarChaves($empId, $c);
+        $n += $db->table('com_contrato_parcelas')->where('contrato_id', $c->id)->where('tipo', '<>', 'PERMUTA')->where(function ($q) use ($c) { $q->whereNull('indice')->orWhere('indice', '<>', $c->indice_ate); })->update(['indice' => $c->indice_ate]);
+        if ($n) {
+            $e = $this->empAcesso($empId); $x = $this->contrato($empId, (int) $c->id);
+            $db->table('com_contratos')->where('id', $c->id)->update(['quadro_resumo' => json_encode($this->quadro($x, $e), JSON_UNESCAPED_UNICODE)]);
+            $this->registrar($empId, 'CONTRATO: ÍNDICE ÚNICO APLICADO', null, ['parcelas' => $n, 'indice' => $c->indice_ate], 'Todas as parcelas no índice até as chaves; a troca ocorre na entrega das chaves.', null, null, 'CONTRATO', (int) $c->id);
+        }
+        return $n;
+    }
+
+    /**
+     * Minuta sempre em dia: gera nova versão a partir do modelo quando o texto calculado difere da versão vigente.
+     * Devolve ['versao' => n|null, 'ajuste_perdido' => bool] (true quando a vigente tinha ajuste manual na venda).
+     */
+    private function minutaAutomatica(int $empId, int $cid, string $porque): array
+    {
+        $db = $this->db();
+        $this->normalizarIndices($empId, $db->table('com_contratos')->where('id', $cid)->first());
+        $c = $db->table('com_contratos')->where('id', $cid)->first(['minuta_versao']);
+        $t = app(ComContratoModelo::class)->texto($empId, $cid);
+        $atual = (string) $db->table('com_contrato_versoes')->where('contrato_id', $cid)->where('versao', (int) $c->minuta_versao)->value('conteudo');
+        if ($atual !== '' && hash('sha256', $atual) === hash('sha256', $t)) { return ['versao' => null, 'ajuste_perdido' => false]; }
+        $ult = $db->table('com_historicos')->where('entidade', 'CONTRATO')->where('entidade_id', $cid)->whereIn('acao', ['MINUTA GERADA', 'MINUTA AJUSTADA NA VENDA', 'MINUTA ATUALIZADA AUTOMATICAMENTE'])->orderByDesc('id')->value('acao');
+        $manual = (int) $c->minuta_versao > 0 && $ult === 'MINUTA AJUSTADA NA VENDA';   // a minuta atual tem texto ajustado à mão
+        $v = $this->gravarMinuta($cid, $t);
+        $this->registrar($empId, 'MINUTA ATUALIZADA AUTOMATICAMENTE', ['versao' => (int) $c->minuta_versao], ['versao' => $v, 'sha256' => hash('sha256', $t)], $porque, null, null, 'CONTRATO', $cid);
+        return ['versao' => $v, 'ajuste_perdido' => $manual];
+    }
+
     public function enviarAssinatura(int $empId, int $cid): void
     {
         $this->exigir('contratar');
@@ -207,8 +441,8 @@ class ComContratoService extends ComBase
             $c = $this->contrato($empId, $cid, true);
             $this->editavel($c);
             $erros = [];
-            if ((int) $c->minuta_versao < 1) { $erros[] = 'Gere a minuta do contrato antes de enviá-la à assinatura.'; }
-            foreach ($db->table('com_contrato_partes as p')->join('com_leads as l', 'l.id', '=', 'p.lead_id')->where('p.contrato_id', $cid)->get(['l.nome', 'l.cpf_cnpj', 'l.telefone', 'l.email']) as $l) { if (!$l->cpf_cnpj || (!$l->telefone && !$l->email)) { $erros[] = 'Cadastro incompleto de ' . $l->nome . ' (CPF/CNPJ e telefone ou e-mail).'; } }
+            if ((int) $c->minuta_versao < 1) { $this->minutaAutomatica($empId, $cid, 'Envio para assinatura sem minuta gerada.'); $c = $this->contrato($empId, $cid, true); }
+            foreach ($db->table('com_contrato_partes as p')->join('com_leads as l', 'l.id', '=', 'p.lead_id')->where('p.contrato_id', $cid)->get(['l.id', 'l.nome', 'l.cpf_cnpj', 'l.telefone', 'l.email']) as $l) { if (!$l->cpf_cnpj || (!$l->telefone && !$l->email)) { $falta = array_filter([!$l->cpf_cnpj ? 'CPF/CNPJ' : null, (!$l->telefone && !$l->email) ? 'telefone ou e-mail' : null]); $erros[] = 'Cadastro incompleto de ' . $l->nome . ': falta ' . implode(' e ', $falta) . '. [[corrigir:lead:' . (int) $l->id . ']]'; } }
             if ($erros) { throw new TerrenoException($erros); }
             $h = $this->hashContrato($cid);
             $db->table('com_contratos')->where('id', $cid)->update(['situacao' => 'AGUARDANDO_ASSINATURA', 'hash_conteudo' => $h, 'enviado_assinatura_em' => now(), 'versao' => (int) $c->versao + 1, 'updated_at' => now()]);
@@ -237,6 +471,55 @@ class ComContratoService extends ComBase
             $desfazer(function () use ($caminho) { Storage::disk('local')->delete($caminho); });
             $db->table('com_contrato_assinaturas')->where('id', $aid)->update(['situacao' => 'ASSINADO', 'assinado_em' => $data, 'nome_arquivo' => mb_substr($this->nomeArquivo($arq), 0, 200), 'caminho' => $caminho, 'hash_sha256' => $hash, 'usuario_id' => auth()->id(), 'usuario' => $this->usuario(), 'updated_at' => now()]);
             $this->registrar($empId, 'ASSINATURA REGISTRADA', null, ['parte' => $a->nome, 'papel' => $a->papel, 'data' => $data, 'sha256' => $hash], null, null, null, 'CONTRATO', (int) $c->id);
+        });
+    }
+
+    /**
+     * O cliente pediu alterações depois do envio: o contrato volta para rascunho. A minuta enviada fica preservada
+     * (imutável) e a próxima mudança gera uma nova versão. As assinaturas recomeçam (as registradas ficam na auditoria).
+     */
+    public function reabrir(int $empId, int $cid, ?string $motivo): void
+    {
+        $this->exigir('contratar');
+        $motivo = trim((string) $motivo);
+        if (mb_strlen($motivo) < 10) { throw new TerrenoException('Informe o que o cliente pediu para alterar (mínimo de 10 caracteres).'); }
+        $this->tx(function () use ($empId, $cid, $motivo) {
+            $e = $this->empAcesso($empId);
+            $db = $this->db();
+            $c = $this->contrato($empId, $cid, true);
+            if ($c->situacao !== 'AGUARDANDO_ASSINATURA') { throw new TerrenoException('Só um contrato aguardando assinatura pode voltar para alteração.'); }
+            $ass = $db->table('com_contrato_assinaturas')->where('contrato_id', $cid)->where('situacao', 'ASSINADO')->get(['nome', 'assinado_em', 'nome_arquivo', 'hash_sha256', 'caminho'])->map(function ($x) { return (array) $x; })->all();
+            $this->refazerAssinaturas($cid, $e);
+            $db->table('com_contratos')->where('id', $cid)->update(['situacao' => 'RASCUNHO', 'hash_conteudo' => null, 'versao' => (int) $c->versao + 1, 'updated_at' => now()]);
+            $this->registrar($empId, 'CONTRATO REABERTO PARA ALTERAÇÃO', ['situacao' => 'AGUARDANDO_ASSINATURA', 'minuta_enviada' => (int) $c->minuta_versao, 'assinaturas_registradas' => $ass], ['situacao' => 'RASCUNHO'], $motivo, null, null, 'CONTRATO', $cid);
+        });
+    }
+
+    /** Contrato assinado por todos num único PDF: registra de uma vez todas as assinaturas pendentes com o mesmo arquivo. */
+    public function registrarTodas(int $empId, int $cid, ?string $data, UploadedFile $arq): int
+    {
+        $this->exigir('contratar');
+        $cfg = config('comercial')['anexo_contrato'];
+        if (!$arq->isValid() || !in_array(strtolower($arq->getClientOriginalExtension()), $cfg['extensoes'], true)) { throw new TerrenoException('Anexe o contrato assinado em PDF.'); }
+        if ($arq->getSize() > $cfg['max_kb'] * 1024) { throw new TerrenoException('O arquivo excede ' . ($cfg['max_kb'] / 1024) . ' MB.'); }
+        return $this->tx(function ($desfazer) use ($empId, $cid, $data, $arq) {
+            $this->empAcesso($empId);
+            $db = $this->db();
+            $c = $this->contrato($empId, $cid, true);
+            if ($c->situacao !== 'AGUARDANDO_ASSINATURA') { throw new TerrenoException('O contrato não está aguardando assinaturas.'); }
+            $pend = $db->table('com_contrato_assinaturas')->where('contrato_id', $cid)->where('situacao', '<>', 'ASSINADO')->get();
+            if ($pend->isEmpty()) { throw new TerrenoException('Todas as assinaturas já foram registradas.'); }
+            $data = $data ?: date('Y-m-d');
+            if (!$this->dataValida($data) || $data > date('Y-m-d')) { throw new TerrenoException('A data da assinatura deve ser válida e não futura.'); }
+            $hash = hash_file('sha256', $arq->getRealPath());
+            $caminho = $arq->storeAs('empreendimentos/' . session('base') . '/' . $empId . '/contratos/' . $c->id, bin2hex(random_bytes(10)) . '.pdf', 'local');
+            $desfazer(function () use ($caminho) { Storage::disk('local')->delete($caminho); });
+            $nome = mb_substr($this->nomeArquivo($arq), 0, 200);
+            foreach ($pend as $a) {
+                $db->table('com_contrato_assinaturas')->where('id', $a->id)->update(['situacao' => 'ASSINADO', 'assinado_em' => $data, 'nome_arquivo' => $nome, 'caminho' => $caminho, 'hash_sha256' => $hash, 'usuario_id' => auth()->id(), 'usuario' => $this->usuario(), 'updated_at' => now()]);
+            }
+            $this->registrar($empId, 'CONTRATO ASSINADO IMPORTADO', null, ['partes' => $pend->pluck('nome')->all(), 'data' => $data, 'sha256' => $hash, 'arquivo' => $nome], null, null, null, 'CONTRATO', $cid);
+            return $pend->count();
         });
     }
 
@@ -278,14 +561,15 @@ class ComContratoService extends ComBase
             if ($c->situacao !== 'AGUARDANDO_ASSINATURA') { throw new TerrenoException('Só contratos aguardando assinatura podem ser ativados.'); }
             $erros = [];
             $pend = $db->table('com_contrato_assinaturas')->where('contrato_id', $cid)->where('obrigatoria', 1)->where('situacao', '<>', 'ASSINADO')->pluck('nome')->all();
-            if ($pend) { $erros[] = 'Assinaturas obrigatórias pendentes: ' . implode(', ', $pend) . '.'; }
+            if ($pend) { $erros[] = 'Assinaturas obrigatórias pendentes: ' . implode(', ', $pend) . '. [[corrigir:contrato:' . $cid . ']]'; }
             if ($this->hashContrato($cid) !== $c->hash_conteudo) { $erros[] = 'O conteúdo do contrato diverge do que foi enviado à assinatura.'; }
             $r = $db->table('com_reservas')->where('id', $c->reserva_id)->lockForUpdate()->first();
             if (!$r || $r->situacao !== 'APROVADA') { $erros[] = 'A reserva não está aprovada.'; }
             $p = $db->table('com_propostas')->where('id', $c->proposta_id)->first();
             if (!$p || app(ComPropostaService::class)->hashProposta((int) $p->id) !== $p->hash_conteudo) { $erros[] = 'A proposta diverge do que foi aprovado.'; }
             $soma = round((float) $db->table('com_contrato_parcelas')->where('contrato_id', $cid)->sum('valor'), 2);
-            if (abs($soma - (float) $c->preco) > 0.004) { $erros[] = 'As parcelas (R$ ' . number_format($soma, 2, ',', '.') . ') não fecham com o preço do contrato.'; }
+            if (abs($soma - (float) $c->preco) > 0.004) { $erros[] = 'As parcelas (R$ ' . number_format($soma, 2, ',', '.') . ') não fecham com o preço do contrato. [[corrigir:pagamento:' . $cid . ']]'; }
+            foreach (app(ComPermutaService::class)->pendenciasFluxo((int) $c->proposta_id) as $x) { $erros[] = $x . ' [[corrigir:permuta:' . $cid . ']]'; }
             if ($erros) { throw new TerrenoException(array_merge(['O contrato não pode ser ativado:'], $erros)); }
             // centro de custo valido antes de qualquer gravacao: ativar vende a unidade, cadastra cliente no legado e lanca titulos no fluxo
             CentroCustoGuarda::exigir($db, $e, 'ComContratoService::ativar');
@@ -310,15 +594,17 @@ class ComContratoService extends ComBase
             $ids = $c->complementos_ids ? json_decode($c->complementos_ids, true) : [];
             if ($ids) { $db->table('com_complementos')->whereIn('id', $ids)->update(['situacao' => 'VENDIDO', 'updated_at' => now()]); }
             app(ComPermutaService::class)->vincularContrato($empId, $cid, (int) $c->proposta_id);
+            // 5b. permuta no fluxo: entrada (receita) e saída (conta do bem), baixadas, e cadastro do bem — como a tela financeira da unidade
+            $pmtFluxo = app(ComPermutaService::class)->lancarFluxoAtivacao($empId, $c, $e, (int) $principal, $desfazer);
             $db->table('com_reservas')->where('id', $r->id)->update(['situacao' => 'CONVERTIDA', 'versao' => (int) $r->versao + 1, 'updated_at' => now()]);
             if ($c->oportunidade_id && $op && $op->etapa !== 'GANHO') { app(ComCrmService::class)->moverEtapa($empId, (int) $c->oportunidade_id, 'GANHO', [], 'FLUXO:contrato'); }
             $db->table('com_contratos')->where('id', $cid)->update(['situacao' => 'ATIVO', 'ativado_em' => now(), 'ativado_por' => $this->usuario(), 'versao' => (int) $c->versao + 1, 'updated_at' => now()]);
             // 6. financeiro (Contas a Receber): uma parcela financeira por recebivel, na MESMA transacao. Se falhar, a ativacao inteira
             //    e desfeita (InnoDB pelo rollback; cliente e titulos do legado MyISAM pelas compensacoes registradas em $desfazer).
             $fin = app(FinReceberService::class)->espelharNaAtivacao($e, $cid);
-            $this->registrar($empId, 'CONTRATO ATIVADO', ['situacao' => 'AGUARDANDO_ASSINATURA'], ['situacao' => 'ATIVO', 'recebiveis' => $ger, 'unidade' => 'VENDIDA', 'financeiro' => ['receber_id' => $fin['receber_id'], 'parcelas' => $fin['criadas']]], null, null, null, 'CONTRATO', $cid);
+            $this->registrar($empId, 'CONTRATO ATIVADO', ['situacao' => 'AGUARDANDO_ASSINATURA'], ['situacao' => 'ATIVO', 'recebiveis' => $ger, 'unidade' => 'VENDIDA', 'financeiro' => ['receber_id' => $fin['receber_id'], 'parcelas' => $fin['criadas']], 'permuta_fluxo' => $pmtFluxo], null, null, null, 'CONTRATO', $cid);
             $this->registrar($empId, 'EVENTO FINANCEIRO: RECEBÍVEIS GERADOS', null, $ger + ['preco' => (float) $c->preco], null, null, null, 'CONTRATO', $cid);
-            return ['recebiveis' => $ger];
+            return ['recebiveis' => $ger, 'permuta_fluxo' => $pmtFluxo];
         });
     }
 
@@ -341,7 +627,8 @@ class ComContratoService extends ComBase
     public function listar(int $empId): array
     {
         $db = $this->db();
-        $cs = $db->table('com_contratos as c')->join('emp_unidades as u', 'u.id', '=', 'c.unidade_id')->join('com_reservas as r', 'r.id', '=', 'c.reserva_id')->join('com_propostas as p', 'p.id', '=', 'c.proposta_id')->where('c.emp_id', $empId)->orderByDesc('c.id')
+        // leftJoin: o contrato gerado do cadastro antigo (origem LEGADO) não tem proposta nem reserva do funil
+        $cs = $db->table('com_contratos as c')->join('emp_unidades as u', 'u.id', '=', 'c.unidade_id')->leftJoin('com_reservas as r', 'r.id', '=', 'c.reserva_id')->leftJoin('com_propostas as p', 'p.id', '=', 'c.proposta_id')->where('c.emp_id', $empId)->orderByDesc('c.id')
             ->get(['c.*', 'u.numero as unidade_numero', 'r.numero as reserva_numero', 'p.numero as proposta_numero']);
         $ids = $cs->pluck('id')->all() ?: [0];
         $pt = $db->table('com_contrato_partes as x')->join('com_leads as l', 'l.id', '=', 'x.lead_id')->whereIn('x.contrato_id', $ids)->get(['x.contrato_id', 'x.lead_id', 'x.papel', 'x.cli_cod', 'l.nome', 'l.cpf_cnpj'])->groupBy('contrato_id');
@@ -349,8 +636,26 @@ class ComContratoService extends ComBase
         $pa = $db->table('com_contrato_parcelas')->whereIn('contrato_id', $ids)->orderBy('ordem')->get()->groupBy('contrato_id');
         $vs = $db->table('com_contrato_versoes')->whereIn('contrato_id', $ids)->orderBy('versao')->get(['contrato_id', 'versao', 'tipo', 'hash_sha256', 'usuario', 'created_at'])->groupBy('contrato_id');
         $cm = $db->table('com_comissoes')->whereIn('contrato_id', $ids)->get()->keyBy('contrato_id');
+        // NF-e ABI de cada contrato (situação no ambiente configurado); sem a tabela na base, fica vazio
+        try { $nfe = app(\App\Services\Nfeabi\NfeAbiContrato::class)->situacoes($ids); } catch (\Throwable $e) { report($e); $nfe = []; }
+        foreach ($cs as $c) { $c->nfe = $nfe[$c->id] ?? null; }
+        // contrato gerado do cadastro antigo: a nota pode ter sido emitida pela reserva antiga (nfeabi_notas.id_reserva); vale ela, para não emitir de novo
+        $leg = $cs->filter(function ($c) { return ($c->origem ?? '') === 'LEGADO' && !$c->nfe; });
+        if ($leg->count() && $db->getSchemaBuilder()->hasTable('com_leg_contratos') && $db->getSchemaBuilder()->hasTable('nfeabi_notas')) {
+            $porRes = $db->table('com_leg_contratos')->whereIn('contrato_id', $leg->pluck('id')->all())->pluck('contrato_id', 'reserva_id');
+            $notas = $porRes->count() ? $db->table('nfeabi_notas')->whereIn('id_reserva', $porRes->keys()->all())->where('situacao', '<>', 'CANCELADA')->orderByDesc('id')->get(['id', 'id_reserva', 'situacao', 'serie', 'numero']) : collect();
+            foreach ($notas as $n) { $c = $cs->firstWhere('id', $porRes[$n->id_reserva]); if ($c && !$c->nfe) { $c->nfe = ['id' => (int) $n->id, 'situacao' => $n->situacao, 'serie' => (int) $n->serie, 'numero' => (int) $n->numero, 'legado' => true]; } }
+        }
         foreach ($cs as $c) { $c->partes = ($pt[$c->id] ?? collect())->values()->all(); $c->assinaturas = ($as[$c->id] ?? collect())->values()->all(); $c->parcelas = ($pa[$c->id] ?? collect())->values()->all(); $c->versoes = ($vs[$c->id] ?? collect())->values()->all(); $c->comissao = $cm[$c->id] ?? null; $c->quadro_resumo = $c->quadro_resumo ? json_decode($c->quadro_resumo, true) : null; }
         return $cs->all();
+    }
+
+    /** Prévia em PDF do texto ainda não salvo da minuta (marca d'água PRÉVIA). */
+    public function minutaPreviaPdf(int $empId, int $cid, string $texto)
+    {
+        $this->exigir('visualizar'); $this->empAcesso($empId);
+        $c = $this->contrato($empId, $cid);
+        return \App\Support\PdfSaida::contrato(\App\Support\MinutaHtml::normalizar($texto), 'Prévia da minuta — ' . $c->numero, 'previa-minuta-' . $cid . '.pdf', true, []);
     }
 
     public function minuta(int $empId, int $cid, int $versao): string

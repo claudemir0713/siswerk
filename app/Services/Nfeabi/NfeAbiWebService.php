@@ -172,14 +172,24 @@ class NfeAbiWebService
             $corpo = curl_exec($ch);
             $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $erro = curl_error($ch);
+            $errno = curl_errno($ch);
             curl_close($ch);
         } finally {
             @unlink($fc);
             @unlink($fk);
         }
 
+        // conexão que nem abriu (endereço, rede, TLS): a mensagem não saiu daqui
+        if ($corpo === false && in_array($errno, [CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT, CURLE_SSL_CONNECT_ERROR], true)) {
+            throw new NfeAbiForaDoAr('Não foi possível conectar à SEFAZ ('.($erro ?: 'sem conexão').'). Verifique a internet e o certificado; nada foi enviado.');
+        }
+        // tempo esgotado ou queda no meio: pode ter chegado
         if ($corpo === false) throw new RuntimeException('Falha de comunicação com a SEFAZ: '.($erro ?: 'sem resposta'));
-        if ($http < 200 || $http >= 300) throw new RuntimeException('A SEFAZ respondeu HTTP '.$http.'.');
+        // 503 do servidor da SEFAZ: serviço parado (manutenção ou instabilidade), recusado antes de processar
+        if ($http === 503) {
+            throw new NfeAbiForaDoAr('O serviço da NF-e ABI da SEFAZ está fora do ar neste momento (manutenção ou instabilidade do lado da SEFAZ). Nada foi recebido.');
+        }
+        if ($http < 200 || $http >= 300) throw new RuntimeException('A SEFAZ respondeu com erro HTTP '.$http.'.');
 
         return $corpo;
     }

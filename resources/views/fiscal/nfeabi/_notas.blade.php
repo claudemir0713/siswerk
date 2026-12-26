@@ -26,7 +26,7 @@
                             </td>
                         @endif
                         <td class="text-nowrap"><b>{{ $n->serie }} / {{ $n->numero }}</b></td>
-                        <td><b>{{ $n->empreendimento }}</b><span class="nfe-sub">Unidade {{ $n->no_apto }}</span></td>
+                        <td><b>{{ $n->empreendimento }}</b><span class="nfe-sub">Unidade {{ $n->no_apto }}{{ $n->contrato_id ? ' · contrato '.$n->contrato_numero : '' }}</span></td>
                         <td>{{ $n->imovel }}@if ($n->matricula)<span class="nfe-sub">Matrícula {{ $n->matricula }}</span>@endif</td>
                         <td class="text-right text-nowrap"><b>R$ {{ number_format($n->valor, 2, ',', '.') }}</b></td>
                         <td class="text-nowrap"><span class="nfe-situacao nfe-situacao-{{ $estado[0] }}"><span class="fas {{ $estado[1] }}"></span> {{ ucfirst(strtolower($n->situacao)) }}</span>
@@ -43,7 +43,7 @@
                                     @endif
                                 </div>
                                 <div class="nfe-icones" role="group" aria-label="Ações da nota">
-                                    <a class="btn nfeabi-abrir" data-titulo="Unidade {{ $n->no_apto }}" href="{{ route('nfeabi.unidade', ['id' => $n->id_reserva]) }}" title="Abrir" aria-label="Abrir"><span class="fas fa-pen"></span></a>
+                                    <a class="btn nfeabi-abrir" data-titulo="Unidade {{ $n->no_apto }}{{ $n->contrato_id ? ' · contrato '.$n->contrato_numero : '' }}" href="{{ $n->contrato_id ? route('nfeabi.contrato', ['id' => $n->contrato_id]) : route('nfeabi.unidade', ['id' => $n->id_reserva]) }}" title="Abrir" aria-label="Abrir"><span class="fas fa-pen"></span></a>
                                     <button type="button" class="btn nfeabi-consultar" data-url="{{ route('nfeabi.consultar', ['id' => $n->id]) }}" title="Consultar na SEFAZ" aria-label="Consultar na SEFAZ"><span class="fas fa-sync-alt"></span></button>
                                     <a class="btn" href="{{ route('nfeabi.xml', ['id' => $n->id]) }}" title="Baixar XML" aria-label="Baixar XML"><span class="fas fa-download"></span></a>
                                     @if ($n->situacao === 'AUTORIZADA')

@@ -1,5 +1,5 @@
 {{-- modal localiza produto --}}
-<div class="modal fade" id="modalBaixaChequePrePgto" tabindex="-1" role="dialog" aria-labelledby="modalBaixaChequePrePgto" aria-hidden="true" data-backdrop="static">
+<div class="modal fade schmitt-sem-financeiro schmitt-managed-modal" id="modalBaixaChequePrePgto" tabindex="-1" role="dialog" aria-labelledby="modalBaixaChequePrePgto" aria-hidden="true" data-backdrop="static">
     <div class="modal-dialog modal-dialog modal-dialog-scrollable modal-xl"  role="document">
         <div class="modal-content">
             <div class="modal-header">

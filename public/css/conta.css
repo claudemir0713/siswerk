@@ -119,3 +119,24 @@
 .conta-sync-result{background:#f5f8fa;border:1px solid #e1e8ee;border-radius:9px;text-align:left;padding:12px 16px;line-height:1.8;font-size:13px}
 @media(max-width:900px){.conta-sync-checks{grid-template-columns:1fr}}
 @media(max-width:650px){.conta-sync-bar,.conta-sync-footer{display:block;position:static}.conta-sync-chips,.conta-sync-footer .conta-actions{margin-top:10px;flex-wrap:wrap}.conta-sync-summary{grid-template-columns:70px 50px 1fr 1fr}.conta-sync-summary>div{padding:8px;font-size:12px}}
+
+/* opção marcada fica evidente: cartão destacado, ícone preenchido e chave ligada */
+.conta-options .conta-option{justify-content:flex-start;cursor:pointer;transition:.15s}
+.conta-options .conta-option>div{flex:1}
+.conta-options .conta-option:has(input:checked){border-color:var(--conta-primary);background:#e8f7f6;box-shadow:0 0 0 2px rgba(16,167,165,.18)}
+.conta-options .conta-option:has(input:checked)>span{background:var(--conta-primary);color:#fff}
+.conta-options .conta-option:has(input:checked) strong{color:var(--conta-primary-dark)}
+.conta-options .conta-option:has(input:checked) strong:after{content:"  ✓ marcado";font-size:12px;font-weight:700;color:var(--conta-primary)}
+
+/* chave dentro da listagem: tamanho compacto, cores vivas e Sim/Não ao lado */
+.conta-tg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin:0}
+.conta-tg input{position:absolute;opacity:0;width:0;height:0}
+.conta-tg .conta-switch{width:28px;height:16px;border-radius:10px;background:#aab6c1}
+.conta-tg .conta-switch:after{top:2px;left:2px;width:12px;height:12px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.conta-tg input:checked~.conta-switch{background:#0e9f6e}
+.conta-tg input:checked~.conta-switch:after{left:14px}
+.conta-tg input:focus-visible~.conta-switch{box-shadow:0 0 0 3px rgba(14,159,110,.3)}
+.conta-tg input:disabled~.conta-switch{opacity:.5}
+.conta-tg-t{font-weight:800;font-size:12.5px;min-width:26px;color:#e0584f}
+.conta-tg input:checked~.conta-tg-t{color:#0b8a5f}
+.conta-tg:hover .conta-switch{filter:brightness(.92)}

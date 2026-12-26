@@ -192,7 +192,7 @@ class ComRenegociacaoService extends ComBase
         } elseif ($tipo === 'ANTECIPACAO') {
             $pg = (string) ($in['data_pagamento'] ?? ''); $t = $this->num($in['taxa_desconto_pct'] ?? 0) / 100;
             if (!$this->dataValida($pg) || $pg < $base) { $erros[] = 'Informe a data do pagamento (válida e não anterior à data-base).'; }
-            if ($t <= 0 || $t > 0.2) { $erros[] = 'Taxa de desconto mensal entre 0,01% e 20%.'; }
+            if ($t < 0 || $t > 0.2) { $erros[] = 'Campo "Taxa de desconto (% a.m.)": informe de 0% a 20% (0% antecipa sem desconto).'; }
             if ($erros) { throw new TerrenoException($erros); }
             $dp = $this->data($pg); $novo = 0;
             foreach ($antes as $a) {
@@ -388,7 +388,7 @@ class ComRenegociacaoService extends ComBase
 
     public function acao(int $empId, int $id, string $acao, array $in = []): array
     {
-        $perm = ['enviar_aprovacao' => 'renegociar', 'cancelar' => 'renegociar', 'gerar_termo' => 'renegociar', 'aprovar' => 'aprovar_renegociacao', 'recusar' => 'aprovar_renegociacao', 'aplicar' => 'aplicar_renegociacao'];
+        $perm = ['enviar_aprovacao' => 'renegociar', 'cancelar' => 'renegociar', 'excluir' => 'renegociar', 'gerar_termo' => 'renegociar', 'aprovar' => 'aprovar_renegociacao', 'recusar' => 'aprovar_renegociacao', 'aplicar' => 'aplicar_renegociacao'];
         if (!isset($perm[$acao])) { throw new TerrenoException('Ação inválida.'); }
         $this->exigir($perm[$acao]);
         return $this->tx(function ($desfazer) use ($empId, $id, $acao, $in) {
@@ -396,6 +396,17 @@ class ComRenegociacaoService extends ComBase
             $x = $this->reneg($empId, $id, true);
             $up = ['versao' => (int) $x->versao + 1, 'updated_at' => now()]; $hist = ''; $just = null; $msg = '';
             $exige = function (array $de) use ($x) { if (!in_array($x->situacao, $de, true)) { throw new TerrenoException('A renegociação está ' . $this->nome($x->situacao) . ': esta etapa não está disponível agora.'); } };
+            if ($acao === 'excluir') {
+                if ($x->situacao === 'APLICADA' || $x->situacao === 'APROVADA' || $x->termo_versao) { throw new TerrenoException('Só é possível excluir renegociação que ainda não foi aprovada.'); }
+                if ($db->table('com_recebiveis')->where('reneg_id', $id)->exists()) { throw new TerrenoException('Esta renegociação já gerou parcelas e não pode ser excluída.'); }
+                $arqs = $db->table('com_reneg_documentos')->where('reneg_id', $id)->pluck('caminho')->all();
+                $db->table('com_reneg_documentos')->where('reneg_id', $id)->delete();
+                $db->table('com_reneg_parcelas')->where('reneg_id', $id)->delete();
+                $db->table('com_renegociacoes')->where('id', $id)->delete();
+                $this->registrar($empId, 'RENEGOCIAÇÃO: EXCLUÍDA ' . $x->numero, ['situacao' => $x->situacao], null, trim((string) ($in['motivo'] ?? '')) ?: 'Excluída antes da aprovação.', null, null, 'RENEGOCIACAO', $id);
+                foreach ($arqs as $a) { try { Storage::disk('local')->delete($a); } catch (\Throwable $e2) {} }
+                return ['message' => 'Renegociação ' . $x->numero . ' excluída.'];
+            }
             switch ($acao) {
                 case 'enviar_aprovacao':
                     $exige(['SIMULADA']);
